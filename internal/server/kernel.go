@@ -147,13 +147,13 @@ func insertKernelMiddleware(chain *mw.Chain, resolver amw.PrincipalResolver, ste
 
 // NewHTTPServer registers the kernel's and the business's permission declarations (Register), seals the registry and
 // builds the default HTTP server: the kernel's services and then the modules' on the chain, the business raw routes
-// (webhooks, downloads: http.Handlers that skip the chain), and the SPA last.
+// (webhooks, downloads: http.Handlers that skip most of the chain), and the SPA last.
 //
 // Seal checks that every operation of the mounted services is bound or anonymous: failing at startup beats an
 // endpoint that answers 403 to everyone. The SPA goes last because it catches everything with HandlePrefix("/") and
 // gorilla mux matches in registration order: before the raw routes it would shadow them, and a webhook would get the
 // SPA's 404.
-func (k *Kernel) NewHTTPServer(chain *mw.Chain, business Business, raw ...api.StreamRegister) (keel.Server, error) {
+func (k *Kernel) NewHTTPServer(chain *mw.Chain, business Business, raw ...api.RawRegister) (keel.Server, error) {
 	served, err := ServedOperations(business)
 	if err != nil {
 		return nil, err
@@ -163,8 +163,8 @@ func (k *Kernel) NewHTTPServer(chain *mw.Chain, business Business, raw ...api.St
 		return nil, err
 	}
 	services := append(kernelServices(k), business.httpServices()...)
-	streams := append(append([]api.StreamRegister{}, raw...), RegisterSPA(k.Brand))
-	return api.NewHTTPServer(k.config.GetServer().GetHttp()["default"], NewHTTPServerRegister(services...), chain, streams...)
+	streams := append(append([]api.RawRegister{}, raw...), RegisterSPA(k.Brand))
+	return api.NewHTTPServer(k.config, "default", NewHTTPServerRegister(services...), chain, streams...)
 }
 
 // ServedOperations lists every operation of the kernel's and the modules' HTTP services, the operations Seal checks.

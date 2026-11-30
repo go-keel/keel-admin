@@ -20,7 +20,8 @@ then reads it with `perm.Current(r.Context())`, as a contract endpoint does, res
 request with no principal never reaches the handler; the wrapper answers it as the chain answers a bound operation, in
 the same structured error format (`401 UNAUTHENTICATED`, `401 SESSION_EXPIRED`, `500`, and `403` for the OTP binding
 flow's bind-scope token). Never resolve the principal another way: a second copy of the rule drifts from the kernel's.
-Raw routes skip the chain's locale step, so these answers' messages are always English.
+Raw routes run the chain's locale link, so these answers, like the handler's own text, follow the request's
+language.
 
 A raw route writes no audit record, and the kernel gives it no way to: the audit log records write operations, and
 management writes always go through contract endpoints, so a raw route (a download, a stream) has nothing to record.
@@ -46,9 +47,9 @@ The cost is that the frontend **cannot have a page route named `/health`**: it w
 
 ```go
 // internal/service/module.go (business area; a fictional payment callback and report download)
-func NewStreamRegister(webhook *WebhookHandler, reports *ReportHandler,
-    requirePrincipal func(http.Handler) http.Handler) api.StreamRegister {
-    return func(sc *api.StreamContext) {
+func NewRawRegister(webhook *WebhookHandler, reports *ReportHandler,
+    requirePrincipal func(http.Handler) http.Handler) api.RawRegister {
+    return func(sc *api.RawContext) {
         // The signature is the credential itself; no framework authentication at all: sc.Server()
         sc.Server().HandleFunc("/v1/payment/hooks", webhook.HandlePayment)
         // Checks a permission: login required, then the principal
@@ -69,7 +70,7 @@ func (h *ReportHandler) Download(w http.ResponseWriter, r *http.Request) {
 // cmd/<app>/di.go: further arguments after business (the kernel adds the SPA itself; do not write it); the kernel's
 // wrapper is handed in like kernel.Scope, since only di.go holds the kernel
 httpSrv, err := kernel.NewHTTPServer(chain, business,
-    nsvc.NewStreamRegister(webhookHandler, reportHandler, kernel.RequirePrincipal))
+    nsvc.NewRawRegister(webhookHandler, reportHandler, kernel.RequirePrincipal))
 ```
 
 Never write it in `internal/server/` (kernel, overwritten whole). **The SPA always comes last**: it is a fallback on

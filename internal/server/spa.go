@@ -48,8 +48,8 @@ const (
 // Both brand paths are registered in both forms, so dev (go run without the embedded UI) behaves like the embedded
 // deployment: the embedded logo fallback does not depend on embed_ui (see web/logo.go), and dev reaches the backend
 // through the existing /v1 proxy in web/vite.config.ts, with no extra proxy for the brand.
-func RegisterSPA(brand *conf.Brand) api.StreamRegister {
-	return func(sc *api.StreamContext) {
+func RegisterSPA(brand *conf.Brand) api.RawRegister {
+	return func(sc *api.RawContext) {
 		title := brand.GetTitle()
 		// The logo setting is tri-state: empty = embedded default; http(s):// = external URL; anything else = disk path.
 		var diskPath, logoURL string
@@ -78,7 +78,7 @@ func RegisterSPA(brand *conf.Brand) api.StreamRegister {
 			_, _ = w.Write(brandJSON)
 		}
 
-		// StreamRegister runs after the proto handlers and gorilla mux matches in registration order: these two
+		// RawRegister runs after the proto handlers and gorilla mux matches in registration order: these two
 		// overlap no proto route and are registered before HandlePrefix("/") below, so both are reachable. All three
 		// declare anonymous access explicitly with sc.Anonymous(): the login page needs the logo and the frontend
 		// shell itself. A request with credentials still has its identity resolved as usual, so logged-in users are

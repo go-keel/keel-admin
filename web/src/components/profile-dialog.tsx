@@ -38,6 +38,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useProfile } from '@/hooks/use-profile';
+import { performErrorAction } from '@/lib/api';
 import {
   optionalEmail,
   optionalPhone,
@@ -415,9 +416,10 @@ function PasswordForm({
       success={t('profile.passwordChanged')}
       onSubmit={async (v, otp) => {
         await changeMyPassword(v.oldPassword, v.newPassword, otp);
-        // Changing the password bumps token_version: the next request is sent back to login by the session-invalid
-        // rule; no redirect here, that rule handles it uniformly.
-        await refreshProfile();
+        // Changing the password ends this session. Go to login through the same exit as an ended session, but
+        // without its text: a further request would come back SESSION_EXPIRED and repeat the success message as an
+        // error.
+        performErrorAction({ kind: 'login' });
       }}
     >
       <Controller

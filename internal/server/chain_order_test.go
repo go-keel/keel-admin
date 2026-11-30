@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-keel/keel/core/kconfig"
+
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 
 	"github.com/go-keel/keel-admin/internal/core/audit"
@@ -104,7 +106,8 @@ func startChainOrderServer(t *testing.T, chain *mw.Chain) (base string) {
 			JwtSecret: chainOrderTestSecret,
 		},
 	}
-	srvT, err := api.NewHTTPServer(cfg, registerProbeRoute, chain)
+	config := &kconfig.Config{Config: &kconf.Config{Server: &kconf.Server{Http: map[string]*kconf.Server_HTTP{"default": cfg}}}}
+	srvT, err := api.NewHTTPServer(config, "default", registerProbeRoute, chain)
 	if err != nil {
 		t.Fatalf("api.NewHTTPServer: %v", err)
 	}

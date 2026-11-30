@@ -60,11 +60,11 @@ func Principal(resolver PrincipalResolver) mw.Middleware {
 	}
 }
 
-// RequirePrincipal wraps a raw route (an http.Handler that skips the chain) so its handler gets the principal the
-// way a contract endpoint does, with perm.Current, resolved by Principal's rule. A request with no principal is
-// answered as the chain answers a bound operation, with the same structured errors: no token is 401 UNAUTHENTICATED,
-// an ended session 401 SESSION_EXPIRED, a server fault 500, and a bind-scope token 403 (Authz confines it to the
-// binding operations). Mount it inside sc.RequireLogin().
+// RequirePrincipal wraps a raw route (an http.Handler that skips most of the chain) so its handler gets the principal
+// the way a contract endpoint does, with perm.Current, resolved by Principal's rule. A request with no principal is
+// answered as the chain answers a bound operation, with the same structured errors: no token is 401 UNAUTHENTICATED, an
+// ended session 401 SESSION_EXPIRED, a server fault 500, and a bind-scope token 403 (Authz confines it to the binding
+// operations). Mount it inside sc.RequireLogin().
 func RequirePrincipal(resolver PrincipalResolver) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

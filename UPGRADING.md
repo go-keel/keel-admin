@@ -3,6 +3,30 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-01 · 1
+
+> Follows keel-layout 8edbd5e
+
+**What changed.** The template follows Keel v0.3.0 (its `UPGRADING.md`, section "v0.3.0"): the kernel builds its
+HTTP server with `api.NewHTTPServer(config, "default", ...)` and uses the renamed raw-route types `api.RawRegister`,
+`api.RawContext` and `api.RawRoute`. Raw routes now run the chain's locale link, so `docs/admin/raw-http.md` says
+their kernel answers follow the request's language, and its example uses the new type names. The shared guides teach
+`kasynq.HandlerResult` task handlers and the new server constructors. Unrelated to Keel, the kernel's profile dialog
+goes to the login page right after a password change instead of requesting the profile again, so the user sees only
+"password changed" and no "session expired" after it. `go.mod` names Keel `v0.3.0`, and the optional modules
+(`core/kdb/mysql`, `core/kdb/postgres`, `core/khttpclient`) the pseudo-version of that tag's commit,
+`v0.0.0-20261130161312-824e0e6ad72a`.
+
+**Why.** Keel builds servers from the config and a section name, renamed the raw-route types after the glossary and
+runs raw routes inside the chain's tracing, metadata and locale links.
+
+**How to apply.**
+
+1. Set the Keel versions in `go.mod` to the ones above, run `go mod tidy`, and apply Keel's own `UPGRADING.md`
+   section "v0.3.0" to your own code; `go vet ./...` and `go vet -tags e2e ./...` list the call sites.
+2. Take the kernel and the shared guides with `make sync-upstream`.
+3. Drop any workaround of your own for raw routes answering in English or without the `x-keel-*` metadata.
+
 ## 2026-11-30 · 5
 
 **What changed.** A business module now hands the kernel one `server.Module` (groups, permission codes, bindings,

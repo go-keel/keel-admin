@@ -88,8 +88,8 @@ func wireApp(bootstrap *kconfig.Dynamic[conf.Bootstrap]) (*keel.App, func(), err
 	chain := mw.Default(config)
 	kernel.Middleware(chain, business)
 
-	// The business area's raw routes (http.Handlers that skip the chain, such as webhooks and downloads) are passed
-	// after business as further arguments; the kernel mounts the SPA after them.
+	// The business area's raw routes (http.Handlers that skip most of the chain, such as webhooks and downloads) are
+	// passed after business as further arguments; the kernel mounts the SPA after them.
 	httpSrv, err := kernel.NewHTTPServer(chain, business)
 	if err != nil {
 		return nil, cleanup, err
