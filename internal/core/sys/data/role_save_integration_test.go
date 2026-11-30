@@ -264,3 +264,23 @@ func TestRoleSaveCreateDuplicateCode(t *testing.T) {
 		}
 	})
 }
+
+// Role codes that differ only in case collide on uk_code on every dialect (MySQL's utf8mb4_0900_ai_ci, PostgreSQL's
+// ci collation), so a code cannot be registered twice by changing its case.
+func TestRoleSaveCreateDuplicateCodeIgnoresCase(t *testing.T) {
+	forEachDB(t, func(t *testing.T, db *gorm.DB) {
+		repo := NewRoleRepo(&coredata.Data{DB: db})
+		ctx := context.Background()
+
+		upper := configA(0)
+		upper.Code = "X"
+		if err := repo.Save(ctx, upper); err != nil {
+			t.Fatalf("Save(create X): %v", err)
+		}
+		lower := configA(0)
+		lower.Code = "x"
+		if err := repo.Save(ctx, lower); !errors.Is(err, biz.ErrDuplicateRole) {
+			t.Fatalf("create x after X = %v, want ErrDuplicateRole", err)
+		}
+	})
+}

@@ -24,9 +24,10 @@ type round struct {
 	business string // database.default: migrations/business/<driver>/0_schema.sql
 }
 
+// One round: whole features do not depend on the dialect, and the narrow integration tests keep the dialects
+// consistent (docs/guides/testing.md, "Rounds").
 var rounds = []round{
 	{name: "mysql", admin: "mysql", business: "mysql"},
-	{name: "postgres", admin: "postgres", business: "postgres"},
 }
 
 // timeout is the default wait for anything a test waits on.

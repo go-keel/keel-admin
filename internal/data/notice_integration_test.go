@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -398,6 +399,45 @@ func TestNoticeDeleteCategoryEmpty(t *testing.T) {
 		}
 		if err := repo.DeleteCategory(ctx, 2); err != nil {
 			t.Fatalf("DeleteCategory(emptied category) = %v, want nil", err)
+		}
+	})
+}
+
+// Category names that differ only in case collide on uk_name on every dialect (MySQL's utf8mb4_0900_ai_ci, PostgreSQL's
+// ci collation).
+func TestNoticeCreateCategoryDuplicateNameIgnoresCase(t *testing.T) {
+	forEachDB(t, func(t *testing.T, db *gorm.DB) {
+		repo := newNoticeRepo(t, db) // seeds "Operations"
+		err := repo.CreateCategory(context.Background(), &biz.NoticeCategory{Name: "operations"})
+		if !errors.Is(err, biz.ErrNoticeCategoryExists) {
+			t.Fatalf("creating category operations after Operations = %v, want ErrNoticeCategoryExists", err)
+		}
+	})
+}
+
+// LIKE wildcards in the title keyword match literally on every dialect: "u_" finds u_a, not uxa, and "%" finds nothing.
+func TestNoticeListKeywordIsLiteral(t *testing.T) {
+	forEachDB(t, func(t *testing.T, db *gorm.DB) {
+		repo := newNoticeRepo(t, db)
+		rows := []notice{
+			{Title: "u_a", Content: "c", CategoryID: 1, OwnerUserID: 1, OwnerDeptID: 10},
+			{Title: "uxa", Content: "c", CategoryID: 1, OwnerUserID: 1, OwnerDeptID: 10},
+		}
+		if err := db.Create(&rows).Error; err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		for keyword, want := range map[string][]string{"u_": {"u_a"}, "%": {}} {
+			got, _, err := repo.List(context.Background(), allCat, allCat, biz.NoticeFilter{Keyword: keyword}, 0, 20)
+			if err != nil {
+				t.Fatalf("List(%q): %v", keyword, err)
+			}
+			titles := []string{}
+			for _, n := range got {
+				titles = append(titles, n.Title)
+			}
+			if !slices.Equal(titles, want) {
+				t.Errorf("keyword %q => %v, want %v", keyword, titles, want)
+			}
 		}
 	})
 }

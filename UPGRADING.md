@@ -36,6 +36,26 @@ acceptance run.
 5. Code that matched `biz.ErrInvalidCredential` (or `INVALID_CREDENTIAL`) for a missing user: match
    `biz.ErrUserNotFound` (`USER_NOT_FOUND`).
 
+## 2026-11-30 · 2
+
+**What changed.** End-to-end tests run on one database. The template's `rounds` in `e2e/main_test.go` has one row,
+both databases on MySQL; the PostgreSQL round is gone. `docs/guides/testing.md` and `GLOSSARY.md` say where the dialects
+are kept consistent: the narrow integration tests, each of which runs on every dialect the repository keeps schema
+scripts for. `make e2e` checks only `TEST_REDIS_ADDR` and `TEST_NATS_URL`; a database variable is checked by
+`internal/testdb` when a round uses it.
+
+**Why.** A dialect difference is a data-layer matter. Tested end to end it costs a full second run of every feature,
+and a failure there does not point at the query; a narrow integration test on both dialects does. Whole features do not
+depend on the dialect, so one database is enough for them.
+
+**How to apply.**
+
+1. Take the shared guides and `internal/testdb` with `make sync-upstream`. In your `Makefile`'s `e2e` target, check
+   only `TEST_REDIS_ADDR` and `TEST_NATS_URL`.
+2. If your `rounds` has a row per dialect, check that every piece of your data-layer code that behaves differently per
+   dialect (case sensitivity, `LIKE`, locking, time types, unique conflicts) has a narrow integration test asserting
+   it; add the missing ones, then keep the row for the database you deploy on and delete the others.
+
 ## 2026-11-30 · 1
 
 **What changed.** `MyAccountReply` (`GetMyAccount`) has `perms`: the caller's effective permissions as code and display

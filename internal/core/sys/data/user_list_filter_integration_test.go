@@ -135,3 +135,19 @@ func TestUserListKeywordMatchesContact(t *testing.T) {
 		}
 	})
 }
+
+// LIKE wildcards in the keyword match literally on every dialect: "u_" finds u_a, not uxa, and "%" finds nobody.
+func TestUserListKeywordIsLiteral(t *testing.T) {
+	forEachDB(t, func(t *testing.T, db *gorm.DB) {
+		if err := db.Exec(`INSERT INTO sys_user (id,username,password,nickname,dept_id) VALUES (1,'u_a','x','',1),(2,'uxa','x','',1)`).Error; err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		repo := NewUserAdminRepo(&coredata.Data{DB: db})
+		if got := listIDs(t, repo, nil, biz.UserFilter{Keyword: "u_"}); !eq(got, []int64{1}) {
+			t.Errorf("keyword u_ => %v, want [1]", got)
+		}
+		if got := listIDs(t, repo, nil, biz.UserFilter{Keyword: "%"}); !eq(got, []int64{}) {
+			t.Errorf("keyword %% => %v, want []", got)
+		}
+	})
+}
