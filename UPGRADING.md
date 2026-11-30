@@ -3,6 +3,52 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-11-30 · 3
+
+**What changed.** Login log reasons are stored as codes (`biz.LoginMsg`: `bad_password`, `otp_used_up`, ...) instead of
+English phrases, and `LoginLogListItem` has `msg_name`, the reason translated by the request language
+(`loginlog.msg.<code>` in `internal/i18n/sys.*.toml`); the login log page shows it. A user ID or username with no
+account is `404 USER_NOT_FOUND` (`biz.ErrUserNotFound`, what the user repo now returns for "not found") instead of `401
+INVALID_CREDENTIAL`; `ErrInvalidCredential` means only a wrong password for one's own account and says "The password is
+incorrect."; a failing user lookup during sign-in is a server fault, no longer an unknown account. The role and
+department forms label the status switch "Enabled" instead of "Active"; `profile.editBase` is removed from the locales;
+after a failed sign-in the new captcha is not flagged as missing until the next click. Switching the UI language
+refetches cached data, so text the server translates (audit and login log names, permission names) follows at once.
+
+A session ended on purpose (password changed or reset, authenticator reset, kicked out), or of an account since
+disabled or deleted, is now answered `401 SESSION_EXPIRED` instead of `401 UNAUTHENTICATED`, and the frontend toasts
+that message on the way to the login page. A database fault while resolving the signed-in user is a `500` instead of
+`401 UNAUTHENTICATED`, so it no longer sends everyone to the login page. When the profile refetched on returning to
+the tab no longer allows the current page, the shell goes to `/403`; that page shows the preview badge and its exit
+while previewing.
+
+**Why.** The log showed raw English phrases in every UI language. The other changes fix wording found in the page
+acceptance run.
+
+**How to apply.**
+
+1. Take the kernel with `make sync-upstream`, then `make all`.
+2. Rows written before this change keep the old phrases and show them untranslated; update them if that matters:
+   `UPDATE sys_login_log SET msg = REPLACE(msg, ' ', '_')` maps every old phrase to its code.
+3. If your code read `LoginLogListItem.msg` for display, show `msg_name` instead.
+4. Tests or clients that expect `UNAUTHENTICATED` after a kick, password reset, authenticator reset or disable:
+   expect `SESSION_EXPIRED`.
+5. Code that matched `biz.ErrInvalidCredential` (or `INVALID_CREDENTIAL`) for a missing user: match
+   `biz.ErrUserNotFound` (`USER_NOT_FOUND`).
+
+## 2026-11-30 · 1
+
+**What changed.** `MyAccountReply` (`GetMyAccount`) has `perms`: the caller's effective permissions as code and display
+name, localized like `ListPermissions`, ordered by code, empty for root. The profile dialog shows the names, with the
+code in a tooltip, instead of bare codes.
+
+**Why.** Only root may read the permission registry, so everyone else saw codes such as `sys:dept:view` under "My
+permissions".
+
+**How to apply.**
+
+1. Take the kernel with `make sync-upstream`, then `make all`.
+
 ## 2026-11-27 · 2
 
 **What changed.** The login IP allowlist is entered as tags (`IpTagInput` in `web/src/components/fields.tsx`): Enter,

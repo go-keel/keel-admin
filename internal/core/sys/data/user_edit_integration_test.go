@@ -161,8 +161,8 @@ func TestUserRepoEditMissingUser(t *testing.T) {
 		repo := NewUserAdminRepo(&coredata.Data{DB: db})
 
 		nickname := "ghost"
-		if err := repo.Edit(context.Background(), 404, biz.UserEditChanges{Nickname: &nickname}); !errors.Is(err, biz.ErrInvalidCredential) {
-			t.Fatalf("Edit error = %v, want ErrInvalidCredential", err)
+		if err := repo.Edit(context.Background(), 404, biz.UserEditChanges{Nickname: &nickname}); !errors.Is(err, biz.ErrUserNotFound) {
+			t.Fatalf("Edit error = %v, want ErrUserNotFound", err)
 		}
 	})
 }

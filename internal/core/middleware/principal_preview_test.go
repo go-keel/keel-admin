@@ -12,18 +12,22 @@ import (
 	kauth "github.com/go-keel/keel/middleware/auth"
 )
 
-// fakeResolver is controllable: ResolveWithVersion always returns a copy of the principal, and RolePerms records
-// its arguments and returns the preset set or error.
+// fakeResolver is controllable: ResolveWithVersion returns a copy of the principal or the preset error, and RolePerms
+// records its arguments and returns the preset set or error.
 type fakeResolver struct {
-	principal *perm.Principal
-	perms     perm.Set
-	permsErr  error
-	gotRoles  []int64
+	principal  *perm.Principal
+	resolveErr error // when set, ResolveWithVersion fails with it
+	perms      perm.Set
+	permsErr   error
+	gotRoles   []int64
 }
 
 var _ PrincipalResolver = (*fakeResolver)(nil)
 
 func (f *fakeResolver) ResolveWithVersion(context.Context, int64, int) (*perm.Principal, error) {
+	if f.resolveErr != nil {
+		return nil, f.resolveErr
+	}
 	cp := *f.principal
 	return &cp, nil
 }

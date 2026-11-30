@@ -139,7 +139,16 @@ func (s *AuditService) ListLogin(ctx context.Context, req *v1.ListLoginRequest) 
 		items = append(items, &v1.LoginLogListItem{
 			Id: l.ID, UserId: l.UserID, Username: l.Username,
 			Success: l.Success, Ip: l.IP, Msg: l.Msg, CreatedAt: l.CreatedAt,
+			MsgName: loginMsgName(ctx, l.Msg),
 		})
 	}
 	return &v1.ListLoginReply{Items: items, Total: total}, nil
+}
+
+// loginMsgName translates a login log reason; an ordinary success has none.
+func loginMsgName(ctx context.Context, msg string) string {
+	if msg == "" {
+		return ""
+	}
+	return displayName(ctx, biz.LoginMsgNameKey(msg), msg)
 }

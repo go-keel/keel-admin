@@ -91,7 +91,7 @@ function useLoginColumns(): DataTableColumn<LoginLogListItem>[] {
         id: 'msg',
         header: t('audit.reason'),
         size: 280,
-        cell: ({ row }) => row.original.msg || '-',
+        cell: ({ row }) => row.original.msgName || '-',
       },
       { id: 'ip', accessorKey: 'ip', header: 'IP', size: 140 },
       {

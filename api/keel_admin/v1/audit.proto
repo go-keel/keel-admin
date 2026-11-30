@@ -57,9 +57,13 @@ message LoginLogListItem {
   string username = 3;
   bool   success = 4;
   string ip = 5;
+  // Why the attempt ended as it did: a stable code (such as bad_password), empty for an ordinary success. Display it
+  // as msg_name.
   string msg = 6;
   // UTC RFC3339, converted by the frontend to the display time zone the user chose.
   string created_at = 7;
+  // msg translated by Accept-Language, like AuditLogListItem.action_name; a code with no entry falls back to the code.
+  string msg_name = 8;
 }
 
 // A zero value in any filter = no filter.

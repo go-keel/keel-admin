@@ -179,6 +179,22 @@ func ErrorAuditLogNotFound(format string, args ...interface{}) *errors.Error {
 	return errors.New(404, ErrorReason_AUDIT_LOG_NOT_FOUND.String(), fmt.Sprintf(format, args...))
 }
 
+// USER_NOT_FOUND: no such account (never login: there an unknown account is INVALID_CREDENTIAL like a wrong
+// password, so the answer does not reveal which accounts exist).
+func IsUserNotFound(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == ErrorReason_USER_NOT_FOUND.String() && e.Code == 404
+}
+
+// USER_NOT_FOUND: no such account (never login: there an unknown account is INVALID_CREDENTIAL like a wrong
+// password, so the answer does not reveal which accounts exist).
+func ErrorUserNotFound(format string, args ...interface{}) *errors.Error {
+	return errors.New(404, ErrorReason_USER_NOT_FOUND.String(), fmt.Sprintf(format, args...))
+}
+
 // Conflict
 // DEPT_NOT_EMPTY: only an empty department can be deleted; all three kinds of occupancy (child departments, users,
 // resources) report this reason without telling them apart (see docs/admin/permission-model/management-boundary.md).

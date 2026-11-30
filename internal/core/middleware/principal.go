@@ -2,13 +2,17 @@ package middleware
 
 import (
 	"context"
+	stderrors "errors"
+	"log/slog"
 	"strconv"
 	"strings"
 
+	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 
 	"github.com/go-keel/keel-admin/internal/core/perm"
+	"github.com/go-keel/keel-admin/internal/core/sys/biz"
 	kauth "github.com/go-keel/keel/middleware/auth"
 	"github.com/go-keel/keel/mw"
 )
@@ -47,7 +51,9 @@ func Principal(resolver PrincipalResolver) mw.Middleware {
 			ver, _ := claims["ver"].(float64)
 			p, err := resolver.ResolveWithVersion(ctx, id, int(ver))
 			if err != nil {
-				return next(ctx, req)
+				// No principal, but leave the answer for it: an anonymous operation (Login with a stale cookie) must
+				// still run, and for the rest Authz returns this answer instead of a bare "login required".
+				return next(context.WithValue(ctx, sessionFailureKey{}, sessionFailure(ctx, err)), req)
 			}
 			if p.IsRoot {
 				if tr, ok := transport.FromServerContext(ctx); ok {
@@ -56,6 +62,33 @@ func Principal(resolver PrincipalResolver) mw.Middleware {
 			}
 			return next(perm.NewContext(ctx, p), req)
 		}
+	}
+}
+
+var (
+	// ErrSessionEnded: the token is valid, but the account ended its sessions on purpose (token_version bumped by a
+	// password change or reset, an authenticator reset, a kick), was disabled or no longer exists. Not UNAUTHENTICATED: the frontend
+	// tells the user their session was ended, which "login required" (also a first visit) cannot. Disabled gets the
+	// same answer, so a stale cookie learns nothing about the account's state.
+	ErrSessionEnded = errors.Unauthorized("SESSION_EXPIRED", "session expired")
+	// ErrPrincipalUnavailable: resolving the principal failed on the server (the database). Answering "login required"
+	// would send every signed-in user to the login page over a passing fault; it is a server fault, failing closed.
+	ErrPrincipalUnavailable = errors.InternalServer("UNEXPECTED_ERROR", "principal unavailable")
+)
+
+// sessionFailureKey holds the answer for a verified token that resolved to no principal (see sessionFailure).
+type sessionFailureKey struct{}
+
+// sessionFailure turns why a verified token gave no principal into the answer for an operation that needs one. Only
+// the resolver's caller knows the cause, so the cause is classified here and Authz just returns the result.
+func sessionFailure(ctx context.Context, err error) *errors.Error {
+	switch {
+	case stderrors.Is(err, biz.ErrSessionExpired), stderrors.Is(err, biz.ErrUserDisabled),
+		stderrors.Is(err, biz.ErrUserNotFound):
+		return localized(ctx, ErrSessionEnded, "ErrSessionExpired")
+	default:
+		slog.ErrorContext(ctx, "resolve principal failed", "error", err)
+		return localized(ctx, ErrPrincipalUnavailable, "ErrUnexpectedError")
 	}
 }
 

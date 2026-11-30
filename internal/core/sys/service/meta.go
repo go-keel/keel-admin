@@ -154,6 +154,7 @@ func (s *MetaService) MyPermissions(ctx context.Context, _ *v1.MyPermissionsRequ
 	for c := range p.Perms {
 		codes = append(codes, string(c))
 	}
+	sort.Strings(codes) // a stable reply: p.Perms is a map
 	return &v1.MyPermissionsReply{IsRoot: p.IsRoot, Codes: codes}, nil
 }
 

@@ -39,8 +39,28 @@ type LoginEntry struct {
 	Username string
 	Success  bool
 	IP       string
-	Msg      string
+	Msg      LoginMsg
 }
+
+// LoginMsg is why a login attempt ended as it did: a stable code stored in sys_login_log.msg and translated when read
+// (LoginMsgNameKey), so the log reads in each viewer's language and rewording changes no stored row. Empty for an
+// ordinary success.
+type LoginMsg string
+
+const (
+	LoginMsgOTPBootstrap LoginMsg = "otp_bootstrap" // signed in by confirming a first, forced authenticator binding
+	LoginMsgUserNotFound LoginMsg = "user_not_found"
+	LoginMsgDisabled     LoginMsg = "disabled"
+	LoginMsgLocked       LoginMsg = "locked"
+	LoginMsgIPNotAllowed LoginMsg = "ip_not_allowed"
+	LoginMsgOTPMissing   LoginMsg = "otp_missing"
+	LoginMsgOTPUsedUp    LoginMsg = "otp_used_up"
+	LoginMsgBadOTP       LoginMsg = "bad_otp"
+	LoginMsgBadPassword  LoginMsg = "bad_password"
+)
+
+// LoginMsgNameKey is the i18n message id of a login log reason's display name.
+func LoginMsgNameKey(msg string) string { return "loginlog.msg." + msg }
 
 // AccountChange is a security-related change to an account (UserRepo.UpdateAccount); a nil pointer field is not
 // changed. The use case decides whether to revoke sessions; storage only writes what it is given.
@@ -214,7 +234,7 @@ func (uc *AuthUseCase) CompleteOTPBootstrap(ctx context.Context, userID int64, i
 	if err != nil {
 		return "", err
 	}
-	uc.loginLog.Log(ctx, LoginEntry{UserID: u.ID, Username: u.Username, Success: true, IP: ip, Msg: "otp bootstrap"})
+	uc.loginLog.Log(ctx, LoginEntry{UserID: u.ID, Username: u.Username, Success: true, IP: ip, Msg: LoginMsgOTPBootstrap})
 	return token, nil
 }
 
@@ -280,11 +300,14 @@ func (uc *AuthUseCase) Login(ctx context.Context, username, password, otpCode, c
 
 	// Step 1: the account exists and may log in (not disabled, not locked after consecutive failures).
 	u, err := uc.users.FindByUsername(ctx, username)
+	if errors.Is(err, ErrUserNotFound) {
+		return "", "", nil, reject(LoginEntry{Msg: LoginMsgUserNotFound})
+	}
 	if err != nil {
-		return "", "", nil, reject(LoginEntry{Msg: "user not found"})
+		return "", "", nil, err // a failing query is a server fault, not an unknown account
 	}
 	if u.Status != 1 {
-		return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: "disabled"})
+		return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: LoginMsgDisabled})
 	}
 	// Brute-force lockout is checked before any factor, so a locked account never reaches the code or the
 	// password. An error from Failures lets the login through (see LockoutGuard): a Redis outage must not lock
@@ -294,7 +317,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, username, password, otpCode, c
 		if ferr != nil {
 			slog.WarnContext(ctx, "lockout guard Failures failed, failing open", "username", username, "error", ferr)
 		} else if failures >= uc.cfg.LockoutMaxFailures {
-			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: "locked"})
+			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: LoginMsgLocked})
 		}
 	}
 
@@ -306,7 +329,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, username, password, otpCode, c
 	// !! Same deployment precondition as lockoutSubject: this gate holds only when nginx overwrites XFF as
 	// docs/guides/deploy-nginx.md says; otherwise the client's own XFF is trusted and bypasses it; see AGENTS.md.
 	if !ipAllowed(u.IPWhitelist, ip) {
-		uc.loginLog.Log(ctx, LoginEntry{UserID: u.ID, Username: username, Success: false, IP: ip, Msg: "ip not allowed"})
+		uc.loginLog.Log(ctx, LoginEntry{UserID: u.ID, Username: username, Success: false, IP: ip, Msg: LoginMsgIPNotAllowed})
 		return "", "", nil, ErrIPNotAllowed
 	}
 
@@ -334,13 +357,13 @@ func (uc *AuthUseCase) Login(ctx context.Context, username, password, otpCode, c
 	// but unbound account has no code to give, so it skips this step and gets the binding guide after the password.
 	if bound {
 		if otpCode == "" {
-			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: "otp missing"})
+			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: LoginMsgOTPMissing})
 		}
 		valid, err := uc.otp.Verify(ctx, u.ID, otpCode)
 		if errors.Is(err, ErrOTPUsed) {
 			// The code is right but its uses are spent: it does not count towards lockout, but must not be
 			// revealed either.
-			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: "otp used up"})
+			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: LoginMsgOTPUsedUp})
 		}
 		if err != nil {
 			return "", "", nil, err
@@ -349,14 +372,14 @@ func (uc *AuthUseCase) Login(ctx context.Context, username, password, otpCode, c
 			// A wrong OTP counts towards lockout like a wrong password: a 6-digit code has only 10^6 values, and
 			// without counting one could retry codes endlessly.
 			recordFailure(u)
-			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: "bad otp"})
+			return "", "", nil, reject(LoginEntry{UserID: u.ID, Msg: LoginMsgBadOTP})
 		}
 	}
 
 	// Step 4: the password.
 	if ok, _ := passwordVerify(password, u.Password); !ok {
 		recordFailure(u)
-		uc.loginLog.Log(ctx, LoginEntry{UserID: u.ID, Username: username, Success: false, IP: ip, Msg: "bad password"})
+		uc.loginLog.Log(ctx, LoginEntry{UserID: u.ID, Username: username, Success: false, IP: ip, Msg: LoginMsgBadPassword})
 		return "", "", nil, ErrLoginRejected
 	}
 
@@ -429,7 +452,7 @@ func (uc *AuthUseCase) RecentLogins(ctx context.Context, userID int64, n int) ([
 func (uc *AuthUseCase) VerifyPassword(ctx context.Context, userID int64, password string) error {
 	u, err := uc.users.FindByID(ctx, userID)
 	if err != nil {
-		return ErrInvalidCredential
+		return err
 	}
 	if ok, _ := pwd.VerifyPassword(password, u.Password); !ok {
 		return ErrInvalidCredential
@@ -441,7 +464,7 @@ func (uc *AuthUseCase) VerifyPassword(ctx context.Context, userID int64, passwor
 func (uc *AuthUseCase) ChangeMyPassword(ctx context.Context, userID int64, oldPassword, newPassword string) error {
 	u, err := uc.users.FindByID(ctx, userID)
 	if err != nil {
-		return ErrInvalidCredential
+		return err
 	}
 	if ok, _ := pwd.VerifyPassword(oldPassword, u.Password); !ok {
 		return ErrInvalidCredential

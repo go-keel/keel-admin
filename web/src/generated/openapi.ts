@@ -1306,9 +1306,15 @@ export interface components {
             username?: string;
             success?: boolean;
             ip?: string;
+            /**
+             * @description Why the attempt ended as it did: a stable code (such as bad_password), empty for an ordinary success. Display it
+             *      as msg_name.
+             */
             msg?: string;
             /** @description UTC RFC3339, converted by the frontend to the display time zone the user chose. */
             createdAt?: string;
+            /** @description msg translated by Accept-Language, like AuditLogListItem.action_name; a code with no entry falls back to the code. */
+            msgName?: string;
         };
         "api.keel_admin.v1.LoginMetaReply": {
             captchaEnabled?: boolean;
@@ -1371,6 +1377,19 @@ export interface components {
              *      is needed.
              */
             recentLogins?: components["schemas"]["api.keel_admin.v1.RecentLogin"][];
+            /**
+             * @description The caller's effective permissions with display names (localized by Accept-Language, the same names as
+             *      ListPermissions), ordered by code. Empty for root, who has every permission (ProfileReply.is_root).
+             */
+            perms?: components["schemas"]["api.keel_admin.v1.MyPermission"][];
+        };
+        /**
+         * @description MyPermission is one entry of "my permissions" in the personal center: the code plus its display name, so the UI
+         *      does not need the root-only permission registry to show names.
+         */
+        "api.keel_admin.v1.MyPermission": {
+            code?: string;
+            name?: string;
         };
         "api.keel_admin.v1.MyPermissionsReply": {
             isRoot?: boolean;

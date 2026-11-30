@@ -666,7 +666,10 @@ type MyAccountReply struct {
 	IpWhitelist string `protobuf:"bytes,11,opt,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"`
 	// The most recent login attempts (successes and failures), newest first. One's own, so no login log view permission
 	// is needed.
-	RecentLogins  []*RecentLogin `protobuf:"bytes,12,rep,name=recent_logins,json=recentLogins,proto3" json:"recent_logins,omitempty"`
+	RecentLogins []*RecentLogin `protobuf:"bytes,12,rep,name=recent_logins,json=recentLogins,proto3" json:"recent_logins,omitempty"`
+	// The caller's effective permissions with display names (localized by Accept-Language, the same names as
+	// ListPermissions), ordered by code. Empty for root, who has every permission (ProfileReply.is_root).
+	Perms         []*MyPermission `protobuf:"bytes,13,rep,name=perms,proto3" json:"perms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -785,6 +788,67 @@ func (x *MyAccountReply) GetRecentLogins() []*RecentLogin {
 	return nil
 }
 
+func (x *MyAccountReply) GetPerms() []*MyPermission {
+	if x != nil {
+		return x.Perms
+	}
+	return nil
+}
+
+// MyPermission is one entry of "my permissions" in the personal center: the code plus its display name, so the UI
+// does not need the root-only permission registry to show names.
+type MyPermission struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MyPermission) Reset() {
+	*x = MyPermission{}
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MyPermission) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MyPermission) ProtoMessage() {}
+
+func (x *MyPermission) ProtoReflect() protoreflect.Message {
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MyPermission.ProtoReflect.Descriptor instead.
+func (*MyPermission) Descriptor() ([]byte, []int) {
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *MyPermission) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *MyPermission) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 // RecentLogin is one entry of "recent logins" in the personal center: one's own, so it carries no account; only the
 // result, time and client IP the UI shows. It does not reuse the login log list's row type LoginLogListItem.
 type RecentLogin struct {
@@ -800,7 +864,7 @@ type RecentLogin struct {
 
 func (x *RecentLogin) Reset() {
 	*x = RecentLogin{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[13]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -812,7 +876,7 @@ func (x *RecentLogin) String() string {
 func (*RecentLogin) ProtoMessage() {}
 
 func (x *RecentLogin) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[13]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -825,7 +889,7 @@ func (x *RecentLogin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecentLogin.ProtoReflect.Descriptor instead.
 func (*RecentLogin) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{13}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecentLogin) GetId() int64 {
@@ -864,7 +928,7 @@ type LoginMetaRequest struct {
 
 func (x *LoginMetaRequest) Reset() {
 	*x = LoginMetaRequest{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[14]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -876,7 +940,7 @@ func (x *LoginMetaRequest) String() string {
 func (*LoginMetaRequest) ProtoMessage() {}
 
 func (x *LoginMetaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[14]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -889,7 +953,7 @@ func (x *LoginMetaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoginMetaRequest.ProtoReflect.Descriptor instead.
 func (*LoginMetaRequest) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{14}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{15}
 }
 
 type LoginMetaReply struct {
@@ -905,7 +969,7 @@ type LoginMetaReply struct {
 
 func (x *LoginMetaReply) Reset() {
 	*x = LoginMetaReply{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[15]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +981,7 @@ func (x *LoginMetaReply) String() string {
 func (*LoginMetaReply) ProtoMessage() {}
 
 func (x *LoginMetaReply) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[15]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +994,7 @@ func (x *LoginMetaReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoginMetaReply.ProtoReflect.Descriptor instead.
 func (*LoginMetaReply) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{15}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *LoginMetaReply) GetCaptchaEnabled() bool {
@@ -962,7 +1026,7 @@ type IssueCaptchaRequest struct {
 
 func (x *IssueCaptchaRequest) Reset() {
 	*x = IssueCaptchaRequest{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[16]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -974,7 +1038,7 @@ func (x *IssueCaptchaRequest) String() string {
 func (*IssueCaptchaRequest) ProtoMessage() {}
 
 func (x *IssueCaptchaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[16]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -987,7 +1051,7 @@ func (x *IssueCaptchaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueCaptchaRequest.ProtoReflect.Descriptor instead.
 func (*IssueCaptchaRequest) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{16}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{17}
 }
 
 type IssueCaptchaReply struct {
@@ -1001,7 +1065,7 @@ type IssueCaptchaReply struct {
 
 func (x *IssueCaptchaReply) Reset() {
 	*x = IssueCaptchaReply{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[17]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1013,7 +1077,7 @@ func (x *IssueCaptchaReply) String() string {
 func (*IssueCaptchaReply) ProtoMessage() {}
 
 func (x *IssueCaptchaReply) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[17]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1026,7 +1090,7 @@ func (x *IssueCaptchaReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueCaptchaReply.ProtoReflect.Descriptor instead.
 func (*IssueCaptchaReply) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{17}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *IssueCaptchaReply) GetCaptchaId() string {
@@ -1064,7 +1128,7 @@ type ProfileReply struct {
 
 func (x *ProfileReply) Reset() {
 	*x = ProfileReply{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[18]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1076,7 +1140,7 @@ func (x *ProfileReply) String() string {
 func (*ProfileReply) ProtoMessage() {}
 
 func (x *ProfileReply) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[18]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1089,7 +1153,7 @@ func (x *ProfileReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileReply.ProtoReflect.Descriptor instead.
 func (*ProfileReply) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{18}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ProfileReply) GetUserId() int64 {
@@ -1174,7 +1238,7 @@ type UserSettings struct {
 
 func (x *UserSettings) Reset() {
 	*x = UserSettings{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[19]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1186,7 +1250,7 @@ func (x *UserSettings) String() string {
 func (*UserSettings) ProtoMessage() {}
 
 func (x *UserSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[19]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1199,7 +1263,7 @@ func (x *UserSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserSettings.ProtoReflect.Descriptor instead.
 func (*UserSettings) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{19}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UserSettings) GetFavoriteMenus() []string {
@@ -1218,7 +1282,7 @@ type AddFavoriteRequest struct {
 
 func (x *AddFavoriteRequest) Reset() {
 	*x = AddFavoriteRequest{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[20]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1230,7 +1294,7 @@ func (x *AddFavoriteRequest) String() string {
 func (*AddFavoriteRequest) ProtoMessage() {}
 
 func (x *AddFavoriteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[20]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1243,7 +1307,7 @@ func (x *AddFavoriteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddFavoriteRequest.ProtoReflect.Descriptor instead.
 func (*AddFavoriteRequest) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{20}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AddFavoriteRequest) GetPath() string {
@@ -1262,7 +1326,7 @@ type RemoveFavoriteRequest struct {
 
 func (x *RemoveFavoriteRequest) Reset() {
 	*x = RemoveFavoriteRequest{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[21]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1274,7 +1338,7 @@ func (x *RemoveFavoriteRequest) String() string {
 func (*RemoveFavoriteRequest) ProtoMessage() {}
 
 func (x *RemoveFavoriteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[21]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1287,7 +1351,7 @@ func (x *RemoveFavoriteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFavoriteRequest.ProtoReflect.Descriptor instead.
 func (*RemoveFavoriteRequest) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{21}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RemoveFavoriteRequest) GetPath() string {
@@ -1307,7 +1371,7 @@ type ReorderFavoritesRequest struct {
 
 func (x *ReorderFavoritesRequest) Reset() {
 	*x = ReorderFavoritesRequest{}
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[22]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1319,7 +1383,7 @@ func (x *ReorderFavoritesRequest) String() string {
 func (*ReorderFavoritesRequest) ProtoMessage() {}
 
 func (x *ReorderFavoritesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_keel_admin_v1_auth_proto_msgTypes[22]
+	mi := &file_keel_admin_v1_auth_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1332,7 +1396,7 @@ func (x *ReorderFavoritesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderFavoritesRequest.ProtoReflect.Descriptor instead.
 func (*ReorderFavoritesRequest) Descriptor() ([]byte, []int) {
-	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{22}
+	return file_keel_admin_v1_auth_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ReorderFavoritesRequest) GetPaths() []string {
@@ -1383,7 +1447,7 @@ const file_keel_admin_v1_auth_proto_rawDesc = "" +
 	"\x05email\x18\x03 \x01(\tB\r\xbaH\n" +
 	"\xd8\x01\x01r\x05\x18\xfe\x01`\x01R\x05email\x12;\n" +
 	"\x05phone\x18\x04 \x01(\tB%\xbaH\"\xd8\x01\x01r\x1d\x10\x05\x18\x142\x17^\\+?[0-9][0-9 -]*[0-9]$R\x05phone\"\x15\n" +
-	"\x13GetMyAccountRequest\"\xaa\x03\n" +
+	"\x13GetMyAccountRequest\"\xe1\x03\n" +
 	"\x0eMyAccountReply\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bnickname\x18\x02 \x01(\tR\bnickname\x12\x1e\n" +
@@ -1399,7 +1463,11 @@ const file_keel_admin_v1_auth_proto_rawDesc = "" +
 	" \x01(\tR\n" +
 	"otpBoundAt\x12!\n" +
 	"\fip_whitelist\x18\v \x01(\tR\vipWhitelist\x12C\n" +
-	"\rrecent_logins\x18\f \x03(\v2\x1e.api.keel_admin.v1.RecentLoginR\frecentLogins\"f\n" +
+	"\rrecent_logins\x18\f \x03(\v2\x1e.api.keel_admin.v1.RecentLoginR\frecentLogins\x125\n" +
+	"\x05perms\x18\r \x03(\v2\x1f.api.keel_admin.v1.MyPermissionR\x05perms\"6\n" +
+	"\fMyPermission\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"f\n" +
 	"\vRecentLogin\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x18\n" +
 	"\asuccess\x18\x02 \x01(\bR\asuccess\x12\x0e\n" +
@@ -1465,7 +1533,7 @@ func file_keel_admin_v1_auth_proto_rawDescGZIP() []byte {
 	return file_keel_admin_v1_auth_proto_rawDescData
 }
 
-var file_keel_admin_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_keel_admin_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_keel_admin_v1_auth_proto_goTypes = []any{
 	(*BindOTPRequest)(nil),          // 0: api.keel_admin.v1.BindOTPRequest
 	(*UnbindOTPRequest)(nil),        // 1: api.keel_admin.v1.UnbindOTPRequest
@@ -1480,56 +1548,58 @@ var file_keel_admin_v1_auth_proto_goTypes = []any{
 	(*UpdateMyProfileRequest)(nil),  // 10: api.keel_admin.v1.UpdateMyProfileRequest
 	(*GetMyAccountRequest)(nil),     // 11: api.keel_admin.v1.GetMyAccountRequest
 	(*MyAccountReply)(nil),          // 12: api.keel_admin.v1.MyAccountReply
-	(*RecentLogin)(nil),             // 13: api.keel_admin.v1.RecentLogin
-	(*LoginMetaRequest)(nil),        // 14: api.keel_admin.v1.LoginMetaRequest
-	(*LoginMetaReply)(nil),          // 15: api.keel_admin.v1.LoginMetaReply
-	(*IssueCaptchaRequest)(nil),     // 16: api.keel_admin.v1.IssueCaptchaRequest
-	(*IssueCaptchaReply)(nil),       // 17: api.keel_admin.v1.IssueCaptchaReply
-	(*ProfileReply)(nil),            // 18: api.keel_admin.v1.ProfileReply
-	(*UserSettings)(nil),            // 19: api.keel_admin.v1.UserSettings
-	(*AddFavoriteRequest)(nil),      // 20: api.keel_admin.v1.AddFavoriteRequest
-	(*RemoveFavoriteRequest)(nil),   // 21: api.keel_admin.v1.RemoveFavoriteRequest
-	(*ReorderFavoritesRequest)(nil), // 22: api.keel_admin.v1.ReorderFavoritesRequest
-	(*NamedRef)(nil),                // 23: api.keel_admin.v1.NamedRef
-	(*emptypb.Empty)(nil),           // 24: google.protobuf.Empty
+	(*MyPermission)(nil),            // 13: api.keel_admin.v1.MyPermission
+	(*RecentLogin)(nil),             // 14: api.keel_admin.v1.RecentLogin
+	(*LoginMetaRequest)(nil),        // 15: api.keel_admin.v1.LoginMetaRequest
+	(*LoginMetaReply)(nil),          // 16: api.keel_admin.v1.LoginMetaReply
+	(*IssueCaptchaRequest)(nil),     // 17: api.keel_admin.v1.IssueCaptchaRequest
+	(*IssueCaptchaReply)(nil),       // 18: api.keel_admin.v1.IssueCaptchaReply
+	(*ProfileReply)(nil),            // 19: api.keel_admin.v1.ProfileReply
+	(*UserSettings)(nil),            // 20: api.keel_admin.v1.UserSettings
+	(*AddFavoriteRequest)(nil),      // 21: api.keel_admin.v1.AddFavoriteRequest
+	(*RemoveFavoriteRequest)(nil),   // 22: api.keel_admin.v1.RemoveFavoriteRequest
+	(*ReorderFavoritesRequest)(nil), // 23: api.keel_admin.v1.ReorderFavoritesRequest
+	(*NamedRef)(nil),                // 24: api.keel_admin.v1.NamedRef
+	(*emptypb.Empty)(nil),           // 25: google.protobuf.Empty
 }
 var file_keel_admin_v1_auth_proto_depIdxs = []int32{
-	23, // 0: api.keel_admin.v1.MyAccountReply.roles:type_name -> api.keel_admin.v1.NamedRef
-	13, // 1: api.keel_admin.v1.MyAccountReply.recent_logins:type_name -> api.keel_admin.v1.RecentLogin
-	19, // 2: api.keel_admin.v1.ProfileReply.settings:type_name -> api.keel_admin.v1.UserSettings
-	5,  // 3: api.keel_admin.v1.AuthService.Login:input_type -> api.keel_admin.v1.LoginRequest
-	14, // 4: api.keel_admin.v1.AuthService.LoginMeta:input_type -> api.keel_admin.v1.LoginMetaRequest
-	8,  // 5: api.keel_admin.v1.AuthService.Logout:input_type -> api.keel_admin.v1.LogoutRequest
-	9,  // 6: api.keel_admin.v1.AuthService.Profile:input_type -> api.keel_admin.v1.ProfileRequest
-	11, // 7: api.keel_admin.v1.AuthService.GetMyAccount:input_type -> api.keel_admin.v1.GetMyAccountRequest
-	0,  // 8: api.keel_admin.v1.AuthService.BindOTP:input_type -> api.keel_admin.v1.BindOTPRequest
-	1,  // 9: api.keel_admin.v1.AuthService.UnbindOTP:input_type -> api.keel_admin.v1.UnbindOTPRequest
-	3,  // 10: api.keel_admin.v1.AuthService.ConfirmOTP:input_type -> api.keel_admin.v1.ConfirmOTPRequest
-	10, // 11: api.keel_admin.v1.AuthService.UpdateMyProfile:input_type -> api.keel_admin.v1.UpdateMyProfileRequest
-	7,  // 12: api.keel_admin.v1.AuthService.ChangeMyPassword:input_type -> api.keel_admin.v1.ChangeMyPasswordRequest
-	20, // 13: api.keel_admin.v1.AuthService.AddFavorite:input_type -> api.keel_admin.v1.AddFavoriteRequest
-	21, // 14: api.keel_admin.v1.AuthService.RemoveFavorite:input_type -> api.keel_admin.v1.RemoveFavoriteRequest
-	22, // 15: api.keel_admin.v1.AuthService.ReorderFavorites:input_type -> api.keel_admin.v1.ReorderFavoritesRequest
-	16, // 16: api.keel_admin.v1.AuthService.IssueCaptcha:input_type -> api.keel_admin.v1.IssueCaptchaRequest
-	6,  // 17: api.keel_admin.v1.AuthService.Login:output_type -> api.keel_admin.v1.LoginReply
-	15, // 18: api.keel_admin.v1.AuthService.LoginMeta:output_type -> api.keel_admin.v1.LoginMetaReply
-	24, // 19: api.keel_admin.v1.AuthService.Logout:output_type -> google.protobuf.Empty
-	18, // 20: api.keel_admin.v1.AuthService.Profile:output_type -> api.keel_admin.v1.ProfileReply
-	12, // 21: api.keel_admin.v1.AuthService.GetMyAccount:output_type -> api.keel_admin.v1.MyAccountReply
-	2,  // 22: api.keel_admin.v1.AuthService.BindOTP:output_type -> api.keel_admin.v1.BindOTPReply
-	24, // 23: api.keel_admin.v1.AuthService.UnbindOTP:output_type -> google.protobuf.Empty
-	4,  // 24: api.keel_admin.v1.AuthService.ConfirmOTP:output_type -> api.keel_admin.v1.ConfirmOTPReply
-	24, // 25: api.keel_admin.v1.AuthService.UpdateMyProfile:output_type -> google.protobuf.Empty
-	24, // 26: api.keel_admin.v1.AuthService.ChangeMyPassword:output_type -> google.protobuf.Empty
-	19, // 27: api.keel_admin.v1.AuthService.AddFavorite:output_type -> api.keel_admin.v1.UserSettings
-	19, // 28: api.keel_admin.v1.AuthService.RemoveFavorite:output_type -> api.keel_admin.v1.UserSettings
-	19, // 29: api.keel_admin.v1.AuthService.ReorderFavorites:output_type -> api.keel_admin.v1.UserSettings
-	17, // 30: api.keel_admin.v1.AuthService.IssueCaptcha:output_type -> api.keel_admin.v1.IssueCaptchaReply
-	17, // [17:31] is the sub-list for method output_type
-	3,  // [3:17] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	24, // 0: api.keel_admin.v1.MyAccountReply.roles:type_name -> api.keel_admin.v1.NamedRef
+	14, // 1: api.keel_admin.v1.MyAccountReply.recent_logins:type_name -> api.keel_admin.v1.RecentLogin
+	13, // 2: api.keel_admin.v1.MyAccountReply.perms:type_name -> api.keel_admin.v1.MyPermission
+	20, // 3: api.keel_admin.v1.ProfileReply.settings:type_name -> api.keel_admin.v1.UserSettings
+	5,  // 4: api.keel_admin.v1.AuthService.Login:input_type -> api.keel_admin.v1.LoginRequest
+	15, // 5: api.keel_admin.v1.AuthService.LoginMeta:input_type -> api.keel_admin.v1.LoginMetaRequest
+	8,  // 6: api.keel_admin.v1.AuthService.Logout:input_type -> api.keel_admin.v1.LogoutRequest
+	9,  // 7: api.keel_admin.v1.AuthService.Profile:input_type -> api.keel_admin.v1.ProfileRequest
+	11, // 8: api.keel_admin.v1.AuthService.GetMyAccount:input_type -> api.keel_admin.v1.GetMyAccountRequest
+	0,  // 9: api.keel_admin.v1.AuthService.BindOTP:input_type -> api.keel_admin.v1.BindOTPRequest
+	1,  // 10: api.keel_admin.v1.AuthService.UnbindOTP:input_type -> api.keel_admin.v1.UnbindOTPRequest
+	3,  // 11: api.keel_admin.v1.AuthService.ConfirmOTP:input_type -> api.keel_admin.v1.ConfirmOTPRequest
+	10, // 12: api.keel_admin.v1.AuthService.UpdateMyProfile:input_type -> api.keel_admin.v1.UpdateMyProfileRequest
+	7,  // 13: api.keel_admin.v1.AuthService.ChangeMyPassword:input_type -> api.keel_admin.v1.ChangeMyPasswordRequest
+	21, // 14: api.keel_admin.v1.AuthService.AddFavorite:input_type -> api.keel_admin.v1.AddFavoriteRequest
+	22, // 15: api.keel_admin.v1.AuthService.RemoveFavorite:input_type -> api.keel_admin.v1.RemoveFavoriteRequest
+	23, // 16: api.keel_admin.v1.AuthService.ReorderFavorites:input_type -> api.keel_admin.v1.ReorderFavoritesRequest
+	17, // 17: api.keel_admin.v1.AuthService.IssueCaptcha:input_type -> api.keel_admin.v1.IssueCaptchaRequest
+	6,  // 18: api.keel_admin.v1.AuthService.Login:output_type -> api.keel_admin.v1.LoginReply
+	16, // 19: api.keel_admin.v1.AuthService.LoginMeta:output_type -> api.keel_admin.v1.LoginMetaReply
+	25, // 20: api.keel_admin.v1.AuthService.Logout:output_type -> google.protobuf.Empty
+	19, // 21: api.keel_admin.v1.AuthService.Profile:output_type -> api.keel_admin.v1.ProfileReply
+	12, // 22: api.keel_admin.v1.AuthService.GetMyAccount:output_type -> api.keel_admin.v1.MyAccountReply
+	2,  // 23: api.keel_admin.v1.AuthService.BindOTP:output_type -> api.keel_admin.v1.BindOTPReply
+	25, // 24: api.keel_admin.v1.AuthService.UnbindOTP:output_type -> google.protobuf.Empty
+	4,  // 25: api.keel_admin.v1.AuthService.ConfirmOTP:output_type -> api.keel_admin.v1.ConfirmOTPReply
+	25, // 26: api.keel_admin.v1.AuthService.UpdateMyProfile:output_type -> google.protobuf.Empty
+	25, // 27: api.keel_admin.v1.AuthService.ChangeMyPassword:output_type -> google.protobuf.Empty
+	20, // 28: api.keel_admin.v1.AuthService.AddFavorite:output_type -> api.keel_admin.v1.UserSettings
+	20, // 29: api.keel_admin.v1.AuthService.RemoveFavorite:output_type -> api.keel_admin.v1.UserSettings
+	20, // 30: api.keel_admin.v1.AuthService.ReorderFavorites:output_type -> api.keel_admin.v1.UserSettings
+	18, // 31: api.keel_admin.v1.AuthService.IssueCaptcha:output_type -> api.keel_admin.v1.IssueCaptchaReply
+	18, // [18:32] is the sub-list for method output_type
+	4,  // [4:18] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_keel_admin_v1_auth_proto_init() }
@@ -1544,7 +1614,7 @@ func file_keel_admin_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_keel_admin_v1_auth_proto_rawDesc), len(file_keel_admin_v1_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

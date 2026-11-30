@@ -46,7 +46,7 @@ func testSessionsEnd(t *testing.T, e *env) {
 
 	root.post(t, path("/v1/sys/users", u.id, "kick"), nil, root.otp(t)...).want(t, 200)
 	for _, j := range []*user{u, u2} {
-		j.get(t, "/v1/sys/auth/profile").wantError(t, 401, "UNAUTHENTICATED")
+		j.get(t, "/v1/sys/auth/profile").wantError(t, 401, "SESSION_EXPIRED")
 	}
 	u.mustLogin(t)
 
@@ -57,7 +57,7 @@ func testSessionsEnd(t *testing.T, e *env) {
 	u.mustLogin(t)
 
 	root.post(t, path("/v1/sys/users", u.id, "disable"), nil, root.otp(t)...).want(t, 200)
-	u.get(t, "/v1/sys/auth/profile").wantError(t, 401, "UNAUTHENTICATED")
+	u.get(t, "/v1/sys/auth/profile").wantError(t, 401, "SESSION_EXPIRED")
 	u.as().login(t).wantError(t, 401, "INVALID_CREDENTIAL")
 	eq(t, "msg", e.lastLogin(t, u.name).str("msg"), "disabled")
 	root.post(t, path("/v1/sys/users", u.id, "enable"), nil, root.otp(t)...).want(t, 200)
@@ -109,6 +109,10 @@ func testProfileAndMyPermissions(t *testing.T, e *env) {
 		t.Fatalf("profile lacks settings: %v", p)
 	}
 	mustHave(t, "perms", p.strs("perms"), "sys:dept:view")
+	// In code order: the frontend takes a reordered reply for a permission change (auth.go Profile).
+	if !slices.IsSorted(p.strs("perms")) {
+		t.Fatalf("profile perms not sorted: %v", p.strs("perms"))
+	}
 	my := e.fx.ed1.get(t, "/v1/sys/meta/my-permissions").ok(t)
 	eq(t, "isRoot", my.boolean("isRoot"), false)
 	a, b := slices.Sorted(slices.Values(p.strs("perms"))), slices.Sorted(slices.Values(my.strs("codes")))
@@ -118,8 +122,8 @@ func testProfileAndMyPermissions(t *testing.T, e *env) {
 	eq(t, "root my-permissions", e.root().get(t, "/v1/sys/meta/my-permissions").ok(t).boolean("isRoot"), true)
 }
 
-// Basis: auth.proto MyAccountReply (createdAt in UTC RFC 3339; recentLogins newest first, failures included, only
-// one's own).
+// Basis: auth.proto MyAccountReply (createdAt in UTC RFC 3339; perms with display names, empty for root;
+// recentLogins newest first, failures included, only one's own).
 func testMyAccount(t *testing.T, e *env) {
 	u := e.mkAccount(t, uniq("acct"), e.fx.dSH, e.fx.rView, e.fx.rEd)
 	u.loginWith(t, "wrong-password", "").want(t, 401)
@@ -140,6 +144,20 @@ func testMyAccount(t *testing.T, e *env) {
 	rl := a.list("recentLogins")
 	if len(rl) != 2 || !rl[0].boolean("success") || rl[1].boolean("success") || rl[0].id("id") < rl[1].id("id") {
 		t.Fatalf("recentLogins: want this account's success then its failure: %v", rl)
+	}
+	// perms: the same codes as the profile, each with its localized display name.
+	ps := a.list("perms")
+	if want := slices.Sorted(slices.Values(u.get(t, "/v1/sys/auth/profile").ok(t).strs("perms"))); !slices.Equal(col(ps, "code"), want) {
+		t.Fatalf("perms codes %v, want the profile's %v in code order", col(ps, "code"), want)
+	}
+	for _, p := range ps {
+		if p.str("code") == "sys:dept:view" {
+			eq(t, "sys:dept:view name", p.str("name"), "查看部门")
+		}
+	}
+	mustHave(t, "perm codes", col(ps, "code"), "sys:dept:view")
+	if n := len(e.root().get(t, "/v1/sys/auth/account").ok(t).list("perms")); n != 0 {
+		t.Fatalf("root perms: want empty (root has all), got %d", n)
 	}
 }
 

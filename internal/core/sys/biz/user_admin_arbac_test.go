@@ -202,7 +202,7 @@ func TestCreateRequiresRole(t *testing.T) {
 func TestCreateIPWhitelist(t *testing.T) {
 	root := &perm.Principal{UserID: 1, IsRoot: true}
 	newUC := func() (*UserAdminUseCase, *fakeAdminRepo) {
-		repo := &fakeAdminRepo{fakeUserRepo: fakeUserRepo{findByUsernameErr: ErrInvalidCredential}}
+		repo := &fakeAdminRepo{fakeUserRepo: fakeUserRepo{findByUsernameErr: ErrUserNotFound}}
 		return NewUserAdminUseCase(repo, NewARBACUseCase(&fakeARBACRepoDept{}, repo), nil), repo
 	}
 
@@ -224,7 +224,7 @@ func TestCreateIPWhitelist(t *testing.T) {
 }
 
 // TestCreateUsernameLookup: looking up the username before creating only serves to reject early: insert only
-// when it is not found (ErrInvalidCredential), reject with ErrUserExists when found, and return a failing
+// when it is not found (ErrUserNotFound), reject with ErrUserExists when found, and return a failing
 // lookup's error unchanged instead of treating it as "does not exist" and inserting.
 func TestCreateUsernameLookup(t *testing.T) {
 	lookupErr := errors.New("connection lost")
@@ -235,7 +235,7 @@ func TestCreateUsernameLookup(t *testing.T) {
 		wantErr    error
 		wantCreate int
 	}{
-		{name: "insert only when absent", findErr: ErrInvalidCredential, wantCreate: 1},
+		{name: "insert only when absent", findErr: ErrUserNotFound, wantCreate: 1},
 		{name: "already exists", user: &User{ID: 9, Username: "u"}, wantErr: ErrUserExists},
 		{name: "lookup fails", findErr: lookupErr, wantErr: lookupErr},
 	}

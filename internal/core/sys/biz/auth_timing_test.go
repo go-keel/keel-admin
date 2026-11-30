@@ -2,7 +2,6 @@ package biz
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/go-keel/keel/pkg/pwd"
@@ -41,7 +40,7 @@ func swapCountingPasswordVerify(t *testing.T) *countingVerifier {
 type notFoundUserRepo struct{}
 
 func (notFoundUserRepo) FindByUsername(context.Context, string) (*User, error) {
-	return nil, errors.New("not found")
+	return nil, ErrUserNotFound // the repo's "not found"
 }
 func (notFoundUserRepo) FindByID(context.Context, int64) (*User, error) { panic("unused") }
 func (notFoundUserRepo) RolePermCodesByRole(context.Context, int64) ([]string, error) {

@@ -40,6 +40,9 @@ enum ErrorReason {
   DEPT_NOT_FOUND = 100 [(errors.code) = 404];
   ROLE_NOT_FOUND = 101 [(errors.code) = 404];
   AUDIT_LOG_NOT_FOUND = 102 [(errors.code) = 404];
+  // USER_NOT_FOUND: no such account (never login: there an unknown account is INVALID_CREDENTIAL like a wrong
+  // password, so the answer does not reveal which accounts exist).
+  USER_NOT_FOUND = 103 [(errors.code) = 404];
 
   // Conflict
   // DEPT_NOT_EMPTY: only an empty department can be deleted; all three kinds of occupancy (child departments, users,

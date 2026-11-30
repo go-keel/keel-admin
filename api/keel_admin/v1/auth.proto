@@ -233,6 +233,16 @@ message MyAccountReply {
   // The most recent login attempts (successes and failures), newest first. One's own, so no login log view permission
   // is needed.
   repeated RecentLogin recent_logins = 12;
+  // The caller's effective permissions with display names (localized by Accept-Language, the same names as
+  // ListPermissions), ordered by code. Empty for root, who has every permission (ProfileReply.is_root).
+  repeated MyPermission perms = 13;
+}
+
+// MyPermission is one entry of "my permissions" in the personal center: the code plus its display name, so the UI
+// does not need the root-only permission registry to show names.
+message MyPermission {
+  string code = 1;
+  string name = 2;
 }
 
 // RecentLogin is one entry of "recent logins" in the personal center: one's own, so it carries no account; only the

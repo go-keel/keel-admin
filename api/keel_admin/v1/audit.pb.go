@@ -228,9 +228,13 @@ type LoginLogListItem struct {
 	Username string                 `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"`
 	Success  bool                   `protobuf:"varint,4,opt,name=success,proto3" json:"success,omitempty"`
 	Ip       string                 `protobuf:"bytes,5,opt,name=ip,proto3" json:"ip,omitempty"`
-	Msg      string                 `protobuf:"bytes,6,opt,name=msg,proto3" json:"msg,omitempty"`
+	// Why the attempt ended as it did: a stable code (such as bad_password), empty for an ordinary success. Display it
+	// as msg_name.
+	Msg string `protobuf:"bytes,6,opt,name=msg,proto3" json:"msg,omitempty"`
 	// UTC RFC3339, converted by the frontend to the display time zone the user chose.
-	CreatedAt     string `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CreatedAt string `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// msg translated by Accept-Language, like AuditLogListItem.action_name; a code with no entry falls back to the code.
+	MsgName       string `protobuf:"bytes,8,opt,name=msg_name,json=msgName,proto3" json:"msg_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -310,6 +314,13 @@ func (x *LoginLogListItem) GetMsg() string {
 func (x *LoginLogListItem) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *LoginLogListItem) GetMsgName() string {
+	if x != nil {
+		return x.MsgName
 	}
 	return ""
 }
@@ -977,7 +988,7 @@ const file_keel_admin_v1_audit_proto_rawDesc = "" +
 	"\aactions\x18\x03 \x03(\v2$.api.keel_admin.v1.AuditActionOptionR\aactions\"?\n" +
 	"\x11AuditActionOption\x12\x16\n" +
 	"\x06action\x18\x01 \x01(\tR\x06action\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xb2\x01\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xcd\x01\n" +
 	"\x10LoginLogListItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x1a\n" +
@@ -986,7 +997,8 @@ const file_keel_admin_v1_audit_proto_rawDesc = "" +
 	"\x02ip\x18\x05 \x01(\tR\x02ip\x12\x10\n" +
 	"\x03msg\x18\x06 \x01(\tR\x03msg\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\a \x01(\tR\tcreatedAt\"\xa4\x02\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12\x19\n" +
+	"\bmsg_name\x18\b \x01(\tR\amsgName\"\xa4\x02\n" +
 	"\x10ListLoginRequest\x12\x1f\n" +
 	"\x06offset\x18\x01 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\x06offset\x12 \n" +
 	"\x05limit\x18\x02 \x01(\x05B\n" +

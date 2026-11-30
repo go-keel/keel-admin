@@ -68,7 +68,8 @@ func NewErrorSentinel() *sentinel.Group {
 		OnMessage(timefmt.ErrBadRange, &goi18n.Message{ID: "ErrInvalidArgument", Other: "Invalid request. Please check your input."}, v1.ErrorInvalidArgument).
 		OnMessage(biz.ErrAvatarTooLarge, &goi18n.Message{ID: "ErrAvatarTooLarge", Other: "Avatar image is too large. Compress it or pick a smaller one."}, v1.ErrorAvatarTooLarge).
 		OnMessage(biz.ErrFavoriteLimit, &goi18n.Message{ID: "ErrFavoriteLimit", Other: "You have reached the maximum number of favorites. Remove one before adding another."}, v1.ErrorFavoriteLimit).
-		OnMessage(biz.ErrInvalidCredential, &goi18n.Message{ID: "ErrInvalidCredential", Other: "Invalid username or password."}, v1.ErrorInvalidCredential).
+		// Only a password the caller typed for their own account; sign-in itself returns ErrLoginRejected.
+		OnMessage(biz.ErrInvalidCredential, &goi18n.Message{ID: "ErrInvalidCredential", Other: "The password is incorrect."}, v1.ErrorInvalidCredential).
 		// The same reason as ErrInvalidCredential: to the caller both mean "credentials not valid"; login's message
 		// just also mentions the one-time code.
 		OnMessage(biz.ErrLoginRejected, &goi18n.Message{ID: "ErrLoginRejected", Other: "Sign-in failed. Check your username and password; if your account uses an authenticator, also enter the code it currently shows."}, v1.ErrorInvalidCredential).
@@ -83,6 +84,7 @@ func NewErrorSentinel() *sentinel.Group {
 		OnMessage(biz.ErrOTPNotBound, &goi18n.Message{ID: "ErrOTPNotBound", Other: "No authenticator is bound yet."}, v1.ErrorOtpNotBound).
 		OnMessage(biz.ErrOTPRequired, &goi18n.Message{ID: "ErrOTPRequired", Other: "An authenticator must be bound first."}, v1.ErrorOtpRequired).
 		OnMessage(biz.ErrOTPAlreadyBound, &goi18n.Message{ID: "ErrOTPAlreadyBound", Other: "An authenticator is already bound. Unbind it, then bind the new one."}, v1.ErrorOtpAlreadyBound).
+		OnMessage(biz.ErrUserNotFound, &goi18n.Message{ID: "ErrUserNotFound", Other: "User not found."}, v1.ErrorUserNotFound).
 		OnMessage(biz.ErrDeptNotFound, &goi18n.Message{ID: "ErrDeptNotFound", Other: "Department not found."}, v1.ErrorDeptNotFound).
 		OnMessage(biz.ErrRoleNotFound, &goi18n.Message{ID: "ErrRoleNotFound", Other: "Role not found."}, v1.ErrorRoleNotFound).
 		OnMessage(biz.ErrAuditLogNotFound, &goi18n.Message{ID: "ErrAuditLogNotFound", Other: "Audit record not found."}, v1.ErrorAuditLogNotFound).

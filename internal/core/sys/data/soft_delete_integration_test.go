@@ -55,8 +55,8 @@ func testUserModelHasDatabaseSoftDeleteWithoutDeleteOperation(t *testing.T, db *
 		t.Fatalf("soft delete user model: %v", err)
 	}
 	repo := NewUserAdminRepo(&coredata.Data{DB: db})
-	if _, err := repo.FindByID(context.Background(), 1); !errors.Is(err, biz.ErrInvalidCredential) {
-		t.Fatalf("active FindByID after soft delete = %v, want ErrInvalidCredential", err)
+	if _, err := repo.FindByID(context.Background(), 1); !errors.Is(err, biz.ErrUserNotFound) {
+		t.Fatalf("active FindByID after soft delete = %v, want ErrUserNotFound", err)
 	}
 	var row sysUser
 	if err := db.Unscoped().Where("id = ?", 1).First(&row).Error; err != nil {

@@ -19,16 +19,15 @@ afterEach(() => {
 });
 
 describe('dispatchError: only two rules', () => {
-  it('the three SESSION_KILLED reasons go to login without a toast', () => {
-    for (const reason of [
-      'UNAUTHORIZED',
-      'UNAUTHENTICATED',
-      'SESSION_EXPIRED',
-    ]) {
-      expect(dispatchError({ reason, message: 'Session expired' })).toEqual({
+  it('the three SESSION_KILLED reasons go to login; only SESSION_EXPIRED also says why', () => {
+    for (const reason of ['UNAUTHORIZED', 'UNAUTHENTICATED']) {
+      expect(dispatchError({ reason, message: 'Not signed in' })).toEqual({
         kind: 'login',
       });
     }
+    expect(
+      dispatchError({ reason: 'SESSION_EXPIRED', message: 'Session ended' }),
+    ).toEqual({ kind: 'login', text: 'Session ended' });
   });
 
   it('401s from the login flow and step-up are not session kills: decided by reason, not status code', () => {

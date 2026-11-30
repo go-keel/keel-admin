@@ -3,7 +3,12 @@ package biz
 import "errors"
 
 var (
-	ErrInvalidCredential = errors.New("invalid username or password")
+	// ErrInvalidCredential means a password the caller typed does not match their own (changing it, unbinding the
+	// authenticator). Login does not return it: every login rejection is ErrLoginRejected.
+	ErrInvalidCredential = errors.New("invalid password")
+	// ErrUserNotFound means no (live) account has that ID or username: the repo's "not found". Login folds it into
+	// ErrLoginRejected; everywhere else it is reported as is.
+	ErrUserNotFound = errors.New("user not found")
 	// ErrLoginRejected is every login rejection after the captcha check except the IP allowlist: an unknown,
 	// disabled or locked account, a missing, wrong or used-up one-time code and a wrong password look the same
 	// to the caller (see AuthUseCase.Login).

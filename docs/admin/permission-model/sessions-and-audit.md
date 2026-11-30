@@ -15,7 +15,8 @@ Read this before relying on when a permission change takes effect, kicking sessi
   O(number of roles).
 - **token_version session invalidation**: each user has a token version, written into the `ver` claim
   at issue; principal compares `claims.ver == user.token_version` on every request (it loads the user row anyway), and a
-  mismatch → no principal → 401. The following operations do `token_version + 1`, invalidating all of that user's old
+  mismatch → no principal → 401 `SESSION_EXPIRED` (also for a disabled or deleted account; the frontend tells the user
+  their session ended, which `UNAUTHENTICATED`, "login required", cannot). The following operations do `token_version + 1`, invalidating all of that user's old
   tokens on the next request:
   - **KickUser** (`sys:account:kick`, ARBAC boundary + audit): an administrator kicks a user out;
   - **ChangeMyPassword**: after changing their own password, all the user's other devices are signed out (the current
@@ -67,7 +68,9 @@ Read this before relying on when a permission change takes effect, kicking sessi
   cost is that the audit of a delete keeps only `target_id` and cannot say what the deleted object was; the trade-off
   and the path to adding it back are in the package comment of `internal/core/audit`.
 - Login attempts (success / failure / failure reason / lock events) all go to `sys_login_log`. A request that fails
-  the captcha is not recorded: it reaches no account, and it does not count towards the lockout either.
+  the captcha is not recorded: it reaches no account, and it does not count towards the lockout either. The reason is
+  stored as a code (`biz.LoginMsg`, such as `bad_password`) and translated when the list is read (`msg_name`), as
+  audit action names are.
 - Each query endpoint is bound to one view code: `ListAudit`, the detail `GetAudit` and the action candidates
   `ListAuditActions` are bound to `sys:audit:view` (list rows carry no request body or reason; the detail fetches them
   by ID), `ListLogin` is bound to `sys:login_log:view`; whoever has the code sees everything, with no data scope, so

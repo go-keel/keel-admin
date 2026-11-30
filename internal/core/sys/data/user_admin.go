@@ -155,7 +155,7 @@ func (r *userRepo) Edit(ctx context.Context, id int64, changes biz.UserEditChang
 		err := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
 			Select("id").Where("id = ?", id).First(&m).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return biz.ErrInvalidCredential // The same error as FindByID's "not found".
+			return biz.ErrUserNotFound
 		}
 		if err != nil {
 			return err

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -209,6 +210,10 @@ func (s *AuthService) Profile(ctx context.Context, _ *v1.ProfileRequest) (*v1.Pr
 	for c := range p.Perms {
 		perms = append(perms, string(c))
 	}
+	// Sorted: p.Perms is a map, and the frontend refetches the profile on every return to the tab and keeps the cached
+	// object only when the reply is equal, so a new order each time would read as a permission change (and re-run the
+	// page gate).
+	sort.Strings(perms)
 	return &v1.ProfileReply{
 		UserId:   u.ID,
 		Username: u.Username,
@@ -267,6 +272,13 @@ func (s *AuthService) GetMyAccount(ctx context.Context, _ *v1.GetMyAccountReques
 			Id: l.ID, Success: l.Success, Ip: l.IP, CreatedAt: l.CreatedAt,
 		})
 	}
+	// The principal's set, not u's roles: like Profile, it is this request's effective identity (narrowed in a
+	// reduced-permission preview). Root's set is empty; the UI shows "all permissions" from ProfileReply.is_root.
+	perms := make([]*v1.MyPermission, 0, len(p.Perms))
+	for c := range p.Perms {
+		perms = append(perms, &v1.MyPermission{Code: string(c), Name: displayName(ctx, c.NameKey(), c.Action())})
+	}
+	sort.Slice(perms, func(i, j int) bool { return perms[i].GetCode() < perms[j].GetCode() })
 	return &v1.MyAccountReply{
 		Username:     u.Username,
 		Nickname:     u.Nickname,
@@ -280,6 +292,7 @@ func (s *AuthService) GetMyAccount(ctx context.Context, _ *v1.GetMyAccountReques
 		OtpBoundAt:   u.OTPBoundAt,
 		IpWhitelist:  u.IPWhitelist,
 		RecentLogins: recent,
+		Perms:        perms,
 	}, nil
 }
 

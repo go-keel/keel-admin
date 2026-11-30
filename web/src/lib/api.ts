@@ -81,7 +81,8 @@ export function isSessionKilled(error: unknown): boolean {
 }
 
 export type ErrorAction =
-  | { kind: 'login' }
+  // text: said on the way to the login page, only for SESSION_EXPIRED (see dispatchError)
+  | { kind: 'login'; text?: string }
   | { kind: 'toast'; text: string }
   | { kind: 'none' };
 
@@ -91,7 +92,12 @@ export function dispatchError(
   fallbackText?: string,
 ): ErrorAction {
   if (body?.reason && SESSION_KILLED.has(body.reason as ErrorReason)) {
-    return { kind: 'login' };
+    // SESSION_EXPIRED means the session was ended on purpose (password changed or reset, authenticator reset, account
+    // disabled, kicked out): say so, or the user is just dropped on the login page with no idea why. The other two also
+    // mean "never signed in" (a first visit, an expired cookie), where such a sentence would only confuse.
+    return body.reason === 'SESSION_EXPIRED' && body.message
+      ? { kind: 'login', text: body.message }
+      : { kind: 'login' };
   }
   const text = body?.message || fallbackText;
   return text ? { kind: 'toast', text } : { kind: 'none' };
@@ -150,6 +156,8 @@ export function performErrorAction(action: ErrorAction): void {
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     }).catch(() => {});
+    // The text itself is the toast ID: every request in flight fails at once, and the sentence shows once.
+    if (action.text) toast.error(action.text, { id: action.text });
     goLogin();
     return;
   }

@@ -23,6 +23,7 @@ export type ProtoErrorReason =
   | 'DEPT_NOT_FOUND'
   | 'ROLE_NOT_FOUND'
   | 'AUDIT_LOG_NOT_FOUND'
+  | 'USER_NOT_FOUND'
   | 'DEPT_NOT_EMPTY'
   | 'DUPLICATE_ROLE'
   | 'USER_EXISTS'

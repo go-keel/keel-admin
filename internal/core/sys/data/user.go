@@ -28,7 +28,7 @@ func (r *userRepo) FindByUsername(ctx context.Context, username string) (*biz.Us
 	var m sysUser
 	err := r.data.DB.WithContext(ctx).Where("username = ?", username).First(&m).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, biz.ErrInvalidCredential
+		return nil, biz.ErrUserNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -40,7 +40,7 @@ func (r *userRepo) FindByID(ctx context.Context, id int64) (*biz.User, error) {
 	var m sysUser
 	err := r.data.DB.WithContext(ctx).Where("id = ?", id).First(&m).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, biz.ErrInvalidCredential
+		return nil, biz.ErrUserNotFound
 	}
 	if err != nil {
 		return nil, err

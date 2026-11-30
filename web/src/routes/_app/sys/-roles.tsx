@@ -297,7 +297,7 @@ export function RoleForm({
                 render={({ field }) => (
                   <SwitchRow
                     id="role-status"
-                    label={t('users.enabled')}
+                    label={t('roles.status')}
                     checked={field.value === 1}
                     onChange={(c) => field.onChange(c ? 1 : 0)}
                   />

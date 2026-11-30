@@ -255,7 +255,7 @@ the existing policies in `sys_role_data_scope`.
 
 ### 4.7 Permission preview (root reduced-permission preview)
 
-root can enter "Permission preview" from the avatar menu to view the whole system as a set of roles. The mechanism is a
+root can enter "Permission preview" from its button in the header to view the whole system as a set of roles. The mechanism is a
 **request-header reduced-permission preview**: the frontend sends `X-Preview-Roles: 1,2` (CSV role IDs) on every
 request, and after the principal middleware resolves the principal, it recomputes a non-root principal from those roles
 **only when the real identity is root**.
@@ -265,7 +265,8 @@ request, and after the principal middleware resolves the principal, it recompute
   endpoint.
 - **The whole chain really applies**: permission codes, RootOnly rejection and ScopeSpec data scope all run with the
   reduced principal; writes really execute with the selected roles' permissions, hence the warning button that stays at
-  the top.
+  the top. The 403 page, which is outside the shell, shows the same button: entering preview on a page the roles
+  cannot open lands there, and the preview must stay visible and exitable; exiting from there goes to the home page.
 - `UserID`/`DeptID` stay root's own: audit attribution must be real, and the simulation is "only these roles", not
   becoming another user.
 - Resolved on every request, so a changed or deleted role is followed at once; an unknown role ID resolves to no codes,

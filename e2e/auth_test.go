@@ -59,8 +59,11 @@ func testLoginBasics(t *testing.T, e *env) {
 	}
 	last := e.lastLogin(t, nobody.name)
 	eq(t, "unknown user userId", last.id("userId"), 0)
-	eq(t, "unknown user msg", last.str("msg"), "user not found")
-	eq(t, "wrong password msg", e.lastLogin(t, "u_view").str("msg"), "bad password")
+	eq(t, "unknown user msg", last.str("msg"), "user_not_found")
+	bad := e.lastLogin(t, "u_view")
+	eq(t, "wrong password msg", bad.str("msg"), "bad_password")
+	// The stored code is translated when read (audit.proto LoginLogListItem.msg_name), in the request's language.
+	eq(t, "wrong password msgName", bad.str("msgName"), "密码错误")
 }
 
 // Basis: docs/admin/errors.md, "Contract-layer validation messages"; keel:docs/middleware.md, "Validate".
@@ -103,7 +106,7 @@ func testLockout(t *testing.T, e *env) {
 	for range 6 {
 		m.loginWith(t, password, "", ip...).wantError(t, 401, "INVALID_CREDENTIAL")
 	}
-	eq(t, "msg", e.lastLogin(t, m.name).str("msg"), "otp missing")
+	eq(t, "msg", e.lastLogin(t, m.name).str("msg"), "otp_missing")
 	m.login(t, ip...).want(t, 200)
 	ip = xff()
 	for range 5 {
@@ -134,7 +137,7 @@ func testIPAllowList(t *testing.T, e *env) {
 	if !strings.Contains(msg, "203.0.113.5") {
 		t.Fatalf("message does not name the IP: %q", msg)
 	}
-	eq(t, "msg", e.lastLogin(t, u.name).str("msg"), "ip not allowed")
+	eq(t, "msg", e.lastLogin(t, u.name).str("msg"), "ip_not_allowed")
 	other.login(t, "X-Forwarded-For", "198.51.100.20").want(t, 200)
 	u.get(t, "/v1/sys/auth/profile").want(t, 200) // the session from before is not kicked
 

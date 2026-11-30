@@ -128,9 +128,7 @@ export function DeptForm({
                 checked={field.value === 1}
                 onCheckedChange={(c) => field.onChange(c ? 1 : 0)}
               />
-              <FieldLabel htmlFor="dept-status">
-                {t('users.enabled')}
-              </FieldLabel>
+              <FieldLabel htmlFor="dept-status">{t('roles.status')}</FieldLabel>
             </Field>
           )}
         />

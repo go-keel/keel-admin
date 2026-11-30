@@ -53,6 +53,9 @@ const (
 	ErrorReason_DEPT_NOT_FOUND      ErrorReason = 100
 	ErrorReason_ROLE_NOT_FOUND      ErrorReason = 101
 	ErrorReason_AUDIT_LOG_NOT_FOUND ErrorReason = 102
+	// USER_NOT_FOUND: no such account (never login: there an unknown account is INVALID_CREDENTIAL like a wrong
+	// password, so the answer does not reveal which accounts exist).
+	ErrorReason_USER_NOT_FOUND ErrorReason = 103
 	// Conflict
 	// DEPT_NOT_EMPTY: only an empty department can be deleted; all three kinds of occupancy (child departments, users,
 	// resources) report this reason without telling them apart (see docs/admin/permission-model/management-boundary.md).
@@ -104,6 +107,7 @@ var (
 		100: "DEPT_NOT_FOUND",
 		101: "ROLE_NOT_FOUND",
 		102: "AUDIT_LOG_NOT_FOUND",
+		103: "USER_NOT_FOUND",
 		110: "DEPT_NOT_EMPTY",
 		111: "DUPLICATE_ROLE",
 		112: "USER_EXISTS",
@@ -134,6 +138,7 @@ var (
 		"DEPT_NOT_FOUND":        100,
 		"ROLE_NOT_FOUND":        101,
 		"AUDIT_LOG_NOT_FOUND":   102,
+		"USER_NOT_FOUND":        103,
 		"DEPT_NOT_EMPTY":        110,
 		"DUPLICATE_ROLE":        111,
 		"USER_EXISTS":           112,
@@ -184,7 +189,7 @@ var File_keel_admin_v1_error_reason_proto protoreflect.FileDescriptor
 
 const file_keel_admin_v1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	" keel_admin/v1/error_reason.proto\x12\x11api.keel_admin.v1\x1a\x13errors/errors.proto*\x85\x06\n" +
+	" keel_admin/v1/error_reason.proto\x12\x11api.keel_admin.v1\x1a\x13errors/errors.proto*\x9f\x06\n" +
 	"\vErrorReason\x12\x1a\n" +
 	"\x10UNEXPECTED_ERROR\x10\x00\x1a\x04\xa8E\xf4\x03\x12\x1a\n" +
 	"\x10INVALID_ARGUMENT\x10\x01\x1a\x04\xa8E\x90\x03\x12\x1c\n" +
@@ -199,6 +204,7 @@ const file_keel_admin_v1_error_reason_proto_rawDesc = "" +
 	"\x0eDEPT_NOT_FOUND\x10d\x1a\x04\xa8E\x94\x03\x12\x18\n" +
 	"\x0eROLE_NOT_FOUND\x10e\x1a\x04\xa8E\x94\x03\x12\x1d\n" +
 	"\x13AUDIT_LOG_NOT_FOUND\x10f\x1a\x04\xa8E\x94\x03\x12\x18\n" +
+	"\x0eUSER_NOT_FOUND\x10g\x1a\x04\xa8E\x94\x03\x12\x18\n" +
 	"\x0eDEPT_NOT_EMPTY\x10n\x1a\x04\xa8E\x9c\x03\x12\x18\n" +
 	"\x0eDUPLICATE_ROLE\x10o\x1a\x04\xa8E\x99\x03\x12\x15\n" +
 	"\vUSER_EXISTS\x10p\x1a\x04\xa8E\x99\x03\x12\x17\n" +

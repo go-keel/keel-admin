@@ -20,7 +20,8 @@ func newUser(name string, dept int64, roles ...int64) obj {
 	return obj{"username": name, "password": password, "nickname": name, "deptId": dept, "roleIds": roles}
 }
 
-// Basis: user.proto ListUser, UserListItem, UserInfo; docs/admin/api-endpoint.md, "List endpoints" (limit at most 200).
+// Basis: user.proto ListUser, UserListItem, UserInfo; docs/admin/api-endpoint.md, "List endpoints" (limit at most 200);
+// error_reason.proto USER_NOT_FOUND.
 func testUserListAndDetail(t *testing.T, e *env) {
 	root := e.root()
 	r := root.get(t, "/v1/sys/users"+q("limit", 20)).ok(t)
@@ -56,6 +57,10 @@ func testUserListAndDetail(t *testing.T, e *env) {
 		eq(t, "deptName", it.str("deptName"), "QA-华南")
 		eq(t, "role name", it.list("roles")[0].str("name"), "qa_viewer")
 	}
+	// An ID with no account is "not found", like a department or role, not a credential error (error_reason.proto
+	// USER_NOT_FOUND).
+	root.get(t, path("/v1/sys/users", int64(1)<<53)).wantError(t, 404, "USER_NOT_FOUND")
+	root.post(t, path("/v1/sys/users", int64(1)<<53, "kick"), nil, root.otp(t)...).wantError(t, 404, "USER_NOT_FOUND")
 }
 
 // Basis: user.proto ListUserRequest (status, otpBound, roleId, deptId, keyword over username, nickname, email and

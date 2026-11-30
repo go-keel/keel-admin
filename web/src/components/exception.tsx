@@ -31,13 +31,16 @@ function ExceptionPanel({
   );
 }
 
-export function Forbidden() {
+/** children: another way out beside "Back to home" (the 403 route adds "exit preview" while previewing). */
+export function Forbidden({ children }: { children?: React.ReactNode }) {
   const { t } = useTranslation();
   return (
     <ExceptionPanel
       status={t('error.forbidden.title')}
       desc={t('error.forbidden.desc')}
-    />
+    >
+      {children}
+    </ExceptionPanel>
   );
 }
 

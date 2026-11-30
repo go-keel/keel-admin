@@ -38,7 +38,7 @@ type UserAdminRepo interface {
 	// guarantee by calling several SetXxx field by field.
 	//
 	// Inside the transaction it first locks the user's sys_user row by primary key (a missing user is
-	// ErrInvalidCredential). When changes.Roles is not nil, it then reads the roles the user currently holds
+	// ErrUserNotFound). When changes.Roles is not nil, it then reads the roles the user currently holds
 	// (disabled included, deleted excluded), passes them to it and replaces sys_user_role as a whole if the result
 	// says so. An error from it rolls back the whole edit.
 	Edit(ctx context.Context, id int64, changes UserEditChanges) error
@@ -210,11 +210,11 @@ func (uc *UserAdminUseCase) Create(ctx context.Context, actor *perm.Principal, i
 	}
 	// This lookup only rejects early and cannot stop concurrent creation of the same name: sys_user.uk_username
 	// decides in the end, and repo.Create returns ErrUserExists on the key conflict. FindByUsername returns
-	// ErrInvalidCredential when nothing is found (the same sentinel login uses against enumeration), and only that
-	// lets creation continue; a failing query is returned as is and must not be taken as "does not exist".
+	// ErrUserNotFound when nothing is found, and only that lets creation continue; a failing query is returned as is
+	// and must not be taken as "does not exist".
 	if _, err := uc.repo.FindByUsername(ctx, username); err == nil {
 		return nil, ErrUserExists
-	} else if !errors.Is(err, ErrInvalidCredential) {
+	} else if !errors.Is(err, ErrUserNotFound) {
 		return nil, err
 	}
 	hash, err := pwd.HashPassword(in.Password)

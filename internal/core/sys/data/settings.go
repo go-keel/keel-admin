@@ -42,7 +42,7 @@ func (r *userRepo) UpdateSettings(ctx context.Context, id int64, mutate func(*bi
 		err := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
 			Where("id = ?", id).First(&m).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return biz.ErrInvalidCredential
+			return biz.ErrUserNotFound
 		}
 		if err != nil {
 			return err

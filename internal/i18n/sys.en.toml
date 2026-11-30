@@ -40,7 +40,7 @@ other = "Something went wrong. Please try again later."
 # ============ Auth / login domain (core/sys auth) ============
 
 [ErrInvalidCredential]
-other = "Invalid username or password."
+other = "The password is incorrect."
 
 [ErrLoginRejected]
 other = "Sign-in failed. Check your username and password; if your account uses an authenticator, also enter the code it currently shows."
@@ -88,6 +88,9 @@ other = "Avatar image is too large. Compress it or pick a smaller one."
 
 [ErrFavoriteLimit]
 other = "You have reached the maximum number of favorites. Remove one before adding another."
+
+[ErrUserNotFound]
+other = "User not found."
 
 [ErrDeptNotFound]
 other = "Department not found."
@@ -199,6 +202,35 @@ other = "User"
 
 [audit.tt.Role]
 other = "Role"
+
+# ============ Login log reasons (localized at read time by ListLogin, see biz.LoginMsgNameKey) ============
+
+["loginlog.msg.otp_bootstrap"]
+other = "Signed in after binding an authenticator"
+
+["loginlog.msg.user_not_found"]
+other = "Account does not exist"
+
+["loginlog.msg.disabled"]
+other = "Account disabled"
+
+["loginlog.msg.locked"]
+other = "Locked after too many failures"
+
+["loginlog.msg.ip_not_allowed"]
+other = "IP not allowed"
+
+["loginlog.msg.otp_missing"]
+other = "One-time code missing"
+
+["loginlog.msg.otp_used_up"]
+other = "One-time code used up"
+
+["loginlog.msg.bad_otp"]
+other = "Wrong one-time code"
+
+["loginlog.msg.bad_password"]
+other = "Wrong password"
 
 # ============ Permission tree display names (localized at read time by ListPermissions, see perm.Code.NameKey) ============
 # Keys derive from the code/group slug: business domain "sys" → perm.sys, feature module "sys:dept" →

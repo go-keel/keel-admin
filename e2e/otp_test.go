@@ -129,7 +129,7 @@ func testResetOTP(t *testing.T, e *env) {
 	u.bind(t, "", false).want(t, 200)
 	root.post(t, path("/v1/sys/users", u.id, "reset_otp"), nil, root.otp(t)...).want(t, 200)
 	eq(t, "otpBound", root.get(t, path("/v1/sys/users", u.id)).ok(t).boolean("otpBound"), false)
-	u.get(t, "/v1/sys/auth/profile").wantError(t, 401, "UNAUTHENTICATED")
+	u.get(t, "/v1/sys/auth/profile").wantError(t, 401, "SESSION_EXPIRED")
 	u.secret = ""
 	u.mustLogin(t)
 	u.post(t, "/v1/sys/users", obj{"username": uniq("x"), "password": password, "deptId": e.fx.dEast, "roleIds": []int64{e.fx.rView}},

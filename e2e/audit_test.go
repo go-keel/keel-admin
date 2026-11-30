@@ -209,7 +209,7 @@ func testLoginLog(t *testing.T, e *env) {
 			break
 		}
 	}
-	for _, m := range []string{"bad password", "user not found", "locked", "ip not allowed", "otp missing", "bad otp", "disabled"} {
+	for _, m := range []string{"bad_password", "user_not_found", "locked", "ip_not_allowed", "otp_missing", "bad_otp", "disabled"} {
 		mustHave(t, "login messages", msgs, m)
 	}
 

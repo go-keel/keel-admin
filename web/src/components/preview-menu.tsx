@@ -45,7 +45,14 @@ export function PreviewMenu() {
   return <PreviewPicker />;
 }
 
-function PreviewExit({ roles }: { roles: string[] }) {
+/** after: what follows clearing the preview; a full reload of the same URL by default. */
+export function PreviewExit({
+  roles,
+  after = () => window.location.reload(),
+}: {
+  roles: string[];
+  after?: () => void;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -71,7 +78,7 @@ function PreviewExit({ roles }: { roles: string[] }) {
         confirmLabel={t('preview.exit')}
         onConfirm={() => {
           clearPreview();
-          window.location.reload();
+          after();
         }}
       />
     </>

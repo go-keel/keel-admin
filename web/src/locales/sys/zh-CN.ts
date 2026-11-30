@@ -52,7 +52,7 @@ const zhCN: Translations<typeof sysEnUS> = {
     confirm: '确定',
     otp: '动态验证码',
     otpBindFirst: '此操作需要动态验证码，您的账号尚未绑定认证器。',
-    otpBindLink: '请先在个人中心（右上角头像菜单）的「安全」里绑定。',
+    otpBindLink: '请先在个人中心（右上角头像菜单）的「安全设置」里绑定。',
     save: '保存',
     saving: '保存中…',
     edit: '编辑',
@@ -208,7 +208,6 @@ const zhCN: Translations<typeof sysEnUS> = {
   profile: {
     saved: '资料已保存。',
     base: '基本资料',
-    editBase: '编辑资料',
     security: '安全设置',
     password: '登录密码',
     passwordHint: '改密后当前会话与其他设备都会结束，需要重新登录。',

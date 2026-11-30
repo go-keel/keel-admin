@@ -30,7 +30,7 @@ func (l *loginLogger) Log(ctx context.Context, e biz.LoginEntry) {
 		Username: e.Username,
 		Status:   status,
 		IP:       e.IP,
-		Msg:      e.Msg,
+		Msg:      string(e.Msg),
 	}
 	if err := l.data.DB.WithContext(ctx).Create(&m).Error; err != nil {
 		slog.ErrorContext(ctx, "write login log failed", "error", err)

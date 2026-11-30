@@ -32,6 +32,11 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useProfile } from '@/hooks/use-profile';
 import {
   optionalEmail,
@@ -323,14 +328,19 @@ function SecuritySection() {
               <div>
                 <Badge>{t('profile.allPerms')}</Badge>
               </div>
-            ) : (me.perms ?? []).length === 0 ? (
+            ) : (a.perms ?? []).length === 0 ? (
               <p className="text-muted-foreground text-sm">{t('roles.none')}</p>
             ) : (
               <div className="flex flex-wrap gap-1">
-                {(me.perms ?? []).map((p) => (
-                  <Badge key={p} variant="secondary">
-                    {p}
-                  </Badge>
+                {(a.perms ?? []).map((p) => (
+                  <Tooltip key={p.code}>
+                    <TooltipTrigger render={<Badge variant="secondary" />}>
+                      {p.name || p.code}
+                    </TooltipTrigger>
+                    <TooltipContent className="font-mono">
+                      {p.code}
+                    </TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
             )}

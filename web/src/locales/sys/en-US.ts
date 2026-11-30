@@ -217,7 +217,6 @@ export default {
   profile: {
     saved: 'Profile saved.',
     base: 'Basic info',
-    editBase: 'Edit profile',
     security: 'Security',
     password: 'Password',
     passwordHint: 'Changing it signs out this session and every other device.',

@@ -1920,9 +1920,15 @@ components:
                     type: string
                 msg:
                     type: string
+                    description: |-
+                        Why the attempt ended as it did: a stable code (such as bad_password), empty for an ordinary success. Display it
+                         as msg_name.
                 createdAt:
                     type: string
                     description: UTC RFC3339, converted by the frontend to the display time zone the user chose.
+                msgName:
+                    type: string
+                    description: msg translated by Accept-Language, like AuditLogListItem.action_name; a code with no entry falls back to the code.
             description: |-
                 LoginLogListItem is one row of the login log list. "Recent logins" in the personal center uses RecentLogin from
                  auth.proto rather than sharing this type.
@@ -2017,6 +2023,23 @@ components:
                     description: |-
                         The most recent login attempts (successes and failures), newest first. One's own, so no login log view permission
                          is needed.
+                perms:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/api.keel_admin.v1.MyPermission'
+                    description: |-
+                        The caller's effective permissions with display names (localized by Accept-Language, the same names as
+                         ListPermissions), ordered by code. Empty for root, who has every permission (ProfileReply.is_root).
+        api.keel_admin.v1.MyPermission:
+            type: object
+            properties:
+                code:
+                    type: string
+                name:
+                    type: string
+            description: |-
+                MyPermission is one entry of "my permissions" in the personal center: the code plus its display name, so the UI
+                 does not need the root-only permission registry to show names.
         api.keel_admin.v1.MyPermissionsReply:
             type: object
             properties:

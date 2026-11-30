@@ -56,6 +56,15 @@ func localized(ctx context.Context, proto *errors.Error, msgID string) *errors.E
 	return errors.New(int(proto.Code), proto.Reason, locale.Localize(ctx, &goi18n.Message{ID: msgID, Other: proto.Message}))
 }
 
+// noPrincipal answers an operation that needs a principal and has none: with the answer Principal left for a token
+// that resolved to no principal (sessionFailure), or else "login required".
+func noPrincipal(ctx context.Context) error {
+	if e, ok := ctx.Value(sessionFailureKey{}).(*errors.Error); ok {
+		return e
+	}
+	return localized(ctx, ErrUnauthenticated, "ErrUnauthenticated")
+}
+
 // StepUpVerifier verifies a fresh OTP code for sensitive (require_otp)
 // operations, and reports whether the operator has an authenticator at all.
 type StepUpVerifier interface {
@@ -93,7 +102,7 @@ func Authz(stepUp StepUpVerifier) mw.Middleware {
 			}
 			p, ok := perm.FromContext(ctx)
 			if !ok {
-				return nil, localized(ctx, ErrUnauthenticated, "ErrUnauthenticated")
+				return nil, noPrincipal(ctx)
 			}
 			// A restricted bind-scope token (OTP binding bootstrap) may call only the binding operations.
 			if claims, has := kauth.FromContext(ctx); has {

@@ -40,7 +40,7 @@ other = "出错了，请稍后再试。"
 # ============ Auth / login domain (core/sys auth) ============
 
 [ErrInvalidCredential]
-other = "用户名或密码错误。"
+other = "密码不正确。"
 
 [ErrLoginRejected]
 other = "登录失败，请核对用户名和密码；账号已绑定认证器的，还需填写认证器当前显示的动态验证码。"
@@ -88,6 +88,9 @@ other = "头像图片过大，请压缩或换一张更小的。"
 
 [ErrFavoriteLimit]
 other = "收藏数量已达上限，请先取消一个再收藏。"
+
+[ErrUserNotFound]
+other = "用户不存在。"
 
 [ErrDeptNotFound]
 other = "部门不存在。"
@@ -199,6 +202,35 @@ other = "用户"
 
 [audit.tt.Role]
 other = "角色"
+
+# ============ Login log reasons (localized at read time by ListLogin, see biz.LoginMsgNameKey) ============
+
+["loginlog.msg.otp_bootstrap"]
+other = "绑定认证器后登录"
+
+["loginlog.msg.user_not_found"]
+other = "账号不存在"
+
+["loginlog.msg.disabled"]
+other = "账号已禁用"
+
+["loginlog.msg.locked"]
+other = "失败次数过多，已锁定"
+
+["loginlog.msg.ip_not_allowed"]
+other = "IP 不在白名单内"
+
+["loginlog.msg.otp_missing"]
+other = "缺少动态验证码"
+
+["loginlog.msg.otp_used_up"]
+other = "动态验证码已用完"
+
+["loginlog.msg.bad_otp"]
+other = "动态验证码错误"
+
+["loginlog.msg.bad_password"]
+other = "密码错误"
 
 # ============ Permission tree display names (localized at read time by ListPermissions, see perm.Code.NameKey) ============
 # How keys derive and why they are quoted: see the comment of the same section in sys.en.toml.

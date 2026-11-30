@@ -103,6 +103,9 @@ export function LoginForm({ heading }: { heading?: ReactNode }) {
         // slip past the check above and be rejected by the server.
         setCaptcha(EMPTY_CAPTCHA);
         setAttempt((n) => n + 1);
+        // The new challenge is a field the user has not touched yet: say "not done" only after the next click, not at
+        // once beside the toast that already explains the failure.
+        setSubmitted(false);
         return;
       }
       if (reply.bindToken) {

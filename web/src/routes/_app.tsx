@@ -2,14 +2,16 @@ import {
   createFileRoute,
   Outlet,
   redirect,
+  useRouter,
   useRouterState,
 } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { ServerError } from '@/components/exception';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useProfile } from '@/hooks/use-profile';
 import { isSessionKilled } from '@/lib/api';
 import type { Profile } from '@/lib/perm';
 import { profileQueryOptions, systemInfoQueryOptions } from '@/lib/query';
@@ -69,6 +71,7 @@ function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Once a new version has been detected, turn this page change into a full page load (see lib/update.ts)
   reloadIfUpdatePending(pathname);
+  useRecheckGateOnProfileChange();
   // Collapse state is controlled: shell preferences all live in localStorage, not the cookie built into SidebarProvider
   // (see lib/sidebar.ts).
   const [sidebarOpen, setOpen] = useState(getSidebarOpen);
@@ -105,6 +108,23 @@ function AppShell() {
       </SidebarInset>
     </SidebarProvider>
   );
+}
+
+/**
+ * beforeLoad is the only 403 gate. The profile is refetched when the tab regains focus (permission-model/frontend.md
+ * §14); when it changes, have the router run beforeLoad again (TanStack Router's way to re-check after an auth change),
+ * so a page whose permission was just revoked goes to /403 instead of staying open with its old data. Skipped on the
+ * first render: beforeLoad has just run with this very profile.
+ */
+function useRecheckGateOnProfileChange() {
+  const profile = useProfile();
+  const router = useRouter();
+  const checked = useRef(profile);
+  useEffect(() => {
+    if (checked.current === profile) return;
+    checked.current = profile;
+    void router.invalidate();
+  }, [profile, router]);
 }
 
 function ShellSkeleton() {
