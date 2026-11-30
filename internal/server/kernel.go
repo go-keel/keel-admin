@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/http"
 	"time"
 
 	"github.com/go-keel/keel"
@@ -130,6 +131,13 @@ func RegisterKernelPermissions() {
 // last. Your own middleware goes in afterwards, before or after the named links "principal", "authz" and "audit".
 func (k *Kernel) Middleware(chain *mw.Chain, sg *sentinel.Group) {
 	insertKernelMiddleware(chain, k.authUC, k.otpUC, k.audit, sg)
+}
+
+// RequirePrincipal wraps a raw route registered with sc.RequireLogin() so its handler reads the principal with
+// perm.Current, as a contract endpoint does (amw.RequirePrincipal). di.go passes it to the business area's
+// stream register: docs/admin/raw-http.md.
+func (k *Kernel) RequirePrincipal(h http.Handler) http.Handler {
+	return amw.RequirePrincipal(k.authUC)(h)
 }
 
 // insertKernelMiddleware takes interfaces, so the chain order test runs the real insertion with test doubles.

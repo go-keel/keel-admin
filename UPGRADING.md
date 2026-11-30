@@ -3,6 +3,24 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-11-30 · 4
+
+**What changed.** `*server.Kernel` has `RequirePrincipal(http.Handler) http.Handler`: wrapped inside
+`sc.RequireLogin()`, a raw route's handler reads the principal with `perm.Current(r.Context())`, resolved by the
+same rule as the `principal` middleware link. A request with no principal is answered as the chain answers a bound
+operation (`401 UNAUTHENTICATED`, `401 SESSION_EXPIRED`, `500`, `403` for a bind-scope token) and never reaches the
+handler. `docs/admin/raw-http.md` shows how di.go hands it to the business area's stream register.
+
+**Why.** Raw routes that check permissions had to take the principal themselves, but the kernel offered no way to:
+derived repositories rebuilt `biz.AuthUseCase` and copied the middleware's rule, which drifts from the kernel's.
+
+**How to apply.**
+
+1. Take the kernel with `make sync-upstream`, then `make all`.
+2. If your code resolves the principal for a raw route itself (its own `biz.NewAuthUseCase`, a copy of the claims
+   checks), pass `kernel.RequirePrincipal` from di.go to your stream register, wrap the route in it, read the
+   principal with `perm.Current`, and delete the copy.
+
 ## 2026-11-30 · 3
 
 **What changed.** Login log reasons are stored as codes (`biz.LoginMsg`: `bad_password`, `otp_used_up`, ...) instead of

@@ -50,7 +50,8 @@ kconfig.NewConfig → kotel.Setup → keel.SetupLogger
 - **The kernel is built in one call and its wiring is not in di.go**: `server.NewKernel` returns a `*server.Kernel`
   and a cleanup (append it to the cleanups at once, even on error). Its exported fields are what the business area may
   take: `ScopeUseCase` (`perm.ScopeResolver` and `perm.GrantRevoker`), `RefRepo` (ID → display name), `BusinessZone`,
-  `Brand`. An upgrade that rewires the kernel therefore leaves di.go alone.
+  `Brand`; for raw routes it gives the wrapper `RequirePrincipal` (`docs/admin/raw-http.md`). An upgrade that rewires
+  the kernel therefore leaves di.go alone.
 - **`perm.Seal()` runs once in `kernel.NewHTTPServer`, after every `MustRegister*`**: it freezes the registry and
   checks that every code's business domain and feature module have a declared group, and that every operation of the
   mounted HTTP services (the kernel's and `httpServices`') is bound or allow_anonymous; a missing one fails startup on

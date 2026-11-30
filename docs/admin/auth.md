@@ -28,7 +28,7 @@ The whole chain of login, issuing, invalidation and logout lives in the kernel (
   cannot steal it. The cookie name comes from `server.http.default.auth.cookie_name`; issuing, clearing and the
   authentication middleware share that one name (how Keel reads a token from a cookie:
   `keel:docs/auth.md#token-from-a-cookie`). **An `Authorization` header still wins over the cookie** (the
-  restricted token of the OTP binding flow relies on that and is sent in an explicit header). `SameSite=Strict`;
+  bind-scope token of the OTP binding flow relies on that and is sent in an explicit header). `SameSite=Strict`;
   `Secure` comes from `sys.cookie_secure` and is not sniffed from TLS (behind a reverse proxy, sniffing would turn
   it off silently).
 - **Claims hold only `sub` / `iat` / `exp` (plus the token version); permissions never go into the token**; the
@@ -59,8 +59,13 @@ is required.
   `docs/admin/permission.md`.
 - **Anonymous endpoints**: the kernel has login, login-meta, captcha and logout. Before adding an anonymous endpoint, make sure it
   really needs no identity: it also leaves `principal` / `authz`, and permission bindings have no effect on it.
+- **The current user is the principal**: read it with `perm.Current(ctx)` in `internal/service/` and pass the
+  `*perm.Principal` to biz (`docs/admin/permission.md`, step 5), not the guide's `auth.FromContext`. The claims hold
+  only the user ID, unchecked against ended sessions and without permissions; `principal` has already checked and
+  resolved them.
 - **Raw routes skip all three links**: `sc.RequireLogin()` only checks the login state; it checks no permission and
-  writes no audit record. See `docs/admin/raw-http.md`.
+  writes no audit record. A raw route that checks permissions gets the principal from `kernel.RequirePrincipal`; see
+  `docs/admin/raw-http.md`.
 
 ## Captcha (captcha provider)
 

@@ -4,12 +4,14 @@ import (
 	"context"
 	stderrors "errors"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
 
 	"github.com/go-keel/keel-admin/internal/core/perm"
 	"github.com/go-keel/keel-admin/internal/core/sys/biz"
@@ -39,30 +41,73 @@ type PrincipalResolver interface {
 func Principal(resolver PrincipalResolver) mw.Middleware {
 	return func(next middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req any) (any, error) {
-			claims, ok := kauth.FromContext(ctx)
-			if !ok {
-				return next(ctx, req) // anonymous (e.g. Login); Authz decides
+			var hdr string
+			if tr, ok := transport.FromServerContext(ctx); ok {
+				hdr = tr.RequestHeader().Get(PreviewHeader)
 			}
-			sub, _ := claims["sub"].(string)
-			id, err := strconv.ParseInt(sub, 10, 64)
-			if err != nil || id == 0 {
-				return next(ctx, req)
-			}
-			ver, _ := claims["ver"].(float64)
-			p, err := resolver.ResolveWithVersion(ctx, id, int(ver))
-			if err != nil {
+			p, err := resolve(ctx, resolver, hdr)
+			switch {
+			case err != nil:
 				// No principal, but leave the answer for it: an anonymous operation (Login with a stale cookie) must
 				// still run, and for the rest Authz returns this answer instead of a bare "login required".
-				return next(context.WithValue(ctx, sessionFailureKey{}, sessionFailure(ctx, err)), req)
+				return next(context.WithValue(ctx, sessionFailureKey{}, err), req)
+			case p == nil:
+				return next(ctx, req) // anonymous (e.g. Login); Authz decides
+			default:
+				return next(perm.NewContext(ctx, p), req)
 			}
-			if p.IsRoot {
-				if tr, ok := transport.FromServerContext(ctx); ok {
-					p = preview(ctx, resolver, p, tr.RequestHeader().Get(PreviewHeader))
-				}
-			}
-			return next(perm.NewContext(ctx, p), req)
 		}
 	}
+}
+
+// RequirePrincipal wraps a raw route (an http.Handler that skips the chain) so its handler gets the principal the
+// way a contract endpoint does, with perm.Current, resolved by Principal's rule. A request with no principal is
+// answered as the chain answers a bound operation, with the same structured errors: no token is 401 UNAUTHENTICATED,
+// an ended session 401 SESSION_EXPIRED, a server fault 500, and a bind-scope token 403 (Authz confines it to the
+// binding operations). Mount it inside sc.RequireLogin().
+func RequirePrincipal(resolver PrincipalResolver) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+			if claims, ok := kauth.FromContext(ctx); ok && claims["scope"] == biz.BindScope {
+				khttp.DefaultErrorEncoder(w, r, localized(ctx, ErrForbidden, "ErrForbidden"))
+				return
+			}
+			p, err := resolve(ctx, resolver, r.Header.Get(PreviewHeader))
+			if err == nil && p == nil {
+				err = noPrincipal(ctx)
+			}
+			if err != nil {
+				khttp.DefaultErrorEncoder(w, r, err)
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(perm.NewContext(ctx, p)))
+		})
+	}
+}
+
+// resolve turns the verified claims in ctx into a principal. None, or a sub that is not a user ID, is anonymous (nil,
+// nil); a verified token that resolves to no principal returns the answer for it (sessionFailure). previewHdr is the
+// PreviewHeader value, honored only for root.
+func resolve(ctx context.Context, resolver PrincipalResolver, previewHdr string) (*perm.Principal, error) {
+	claims, ok := kauth.FromContext(ctx)
+	if !ok {
+		return nil, nil
+	}
+	sub, _ := claims["sub"].(string)
+	id, err := strconv.ParseInt(sub, 10, 64)
+	if err != nil || id == 0 {
+		return nil, nil
+	}
+	ver, _ := claims["ver"].(float64)
+	p, err := resolver.ResolveWithVersion(ctx, id, int(ver))
+	if err != nil {
+		return nil, sessionFailure(ctx, err)
+	}
+	if p.IsRoot {
+		p = preview(ctx, resolver, p, previewHdr)
+	}
+	return p, nil
 }
 
 var (

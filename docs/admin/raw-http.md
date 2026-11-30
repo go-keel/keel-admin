@@ -12,11 +12,19 @@ webhook; this page covers only the rules an admin built on keel-admin adds. `<ap
 ## They bypass the whole permission middleware
 
 In the admin, a raw route bypasses not only encoding and decoding but also `principal` (the principal), `authz`
-(permission-code bindings and step-up) and `audit` (write-operation audit): nothing in `perm.Bindings` applies to
-it, and its operations never reach the audit log. `sc.RequireLogin()` / `sc.Anonymous()` only settle whether login
-is required. A raw route that needs a permission check must take the principal, check it and write the audit record
-itself in the handler. **That is the strongest reason to prefer contract endpoints in the admin**; management writes
-always go through contract endpoints.
+(permission-code bindings and step-up) and `audit` (write-operation audit): nothing in `perm.Bindings` applies to it,
+and its operations never reach the audit log. `sc.RequireLogin()` / `sc.Anonymous()` only settle whether login is
+required. A raw route that needs a permission check checks the principal in the handler. It gets the principal by
+wrapping the handler in `kernel.RequirePrincipal` inside `sc.RequireLogin()` (passed in as shown below): the handler
+then reads it with `perm.Current(r.Context())`, as a contract endpoint does, resolved by the `principal` link's rule. A
+request with no principal never reaches the handler; the wrapper answers it as the chain answers a bound operation, in
+the same structured error format (`401 UNAUTHENTICATED`, `401 SESSION_EXPIRED`, `500`, and `403` for the OTP binding
+flow's bind-scope token). Never resolve the principal another way: a second copy of the rule drifts from the kernel's.
+Raw routes skip the chain's locale step, so these answers' messages are always English.
+
+A raw route writes no audit record, and the kernel gives it no way to: the audit log records write operations, and
+management writes always go through contract endpoints, so a raw route (a download, a stream) has nothing to record.
+**Skipping the three links is the strongest reason to prefer contract endpoints in the admin.**
 
 The kernel itself has a single raw-route user: `server.RegisterSPA` (`internal/server/spa.go`) mounts the frontend
 pages and the two brand paths (`/v1/sys/brand`, `/v1/sys/brand/logo`) on the same HTTP server, all with
@@ -37,17 +45,27 @@ The cost is that the frontend **cannot have a page route named `/health`**: it w
 ## Registered in the business area, passed to kernel.NewHTTPServer
 
 ```go
-// internal/service/http.go (business area; a fictional payment callback)
-func NewStreamRegister(webhook *WebhookHandler) api.StreamRegister {
+// internal/service/http.go (business area; a fictional payment callback and report download)
+func NewStreamRegister(webhook *WebhookHandler, reports *ReportHandler,
+    requirePrincipal func(http.Handler) http.Handler) api.StreamRegister {
     return func(sc *api.StreamContext) {
         // The signature is the credential itself; no framework authentication at all: sc.Server()
         sc.Server().HandleFunc("/v1/payment/hooks", webhook.HandlePayment)
+        // Checks a permission: login required, then the principal
+        sc.RequireLogin().Handle("/v1/report/download", requirePrincipal(http.HandlerFunc(reports.Download)))
     }
 }
 
-// cmd/<app>/di.go: further arguments after httpServices(...) (the kernel adds the SPA itself; do not write it)
+// internal/service/report.go: behind requirePrincipal the principal is always there
+func (h *ReportHandler) Download(w http.ResponseWriter, r *http.Request) {
+    p, _ := perm.Current(r.Context())
+    // check p's permissions, then serve the file
+}
+
+// cmd/<app>/di.go: further arguments after httpServices(...) (the kernel adds the SPA itself; do not write it);
+// the kernel's wrapper is handed in like kernel.ScopeUseCase, since only di.go holds the kernel
 httpSrv, err := kernel.NewHTTPServer(chain, httpServices(/* … */),
-    nsvc.NewStreamRegister(webhookHandler))
+    nsvc.NewStreamRegister(webhookHandler, reportHandler, kernel.RequirePrincipal))
 ```
 
 Never write it in `internal/server/` (kernel, overwritten whole). **The SPA always comes last**: it is a fallback on
