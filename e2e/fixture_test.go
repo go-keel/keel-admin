@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// fixture is the data every round starts with, built through the API as an operator would: departments, notice
-// categories, roles and accounts. Cases that change it put it back; cases that need to break something make their
+// fixture is the data every round starts with, built through the API as an operator would: departments, roles and
+// accounts. Cases that change it put it back; cases that need to break something make their
 // own.
 type fixture struct {
 	root *user
@@ -19,7 +19,7 @@ type fixture struct {
 	// roles
 	rView  int64 // sys:account:view
 	rAud   int64 // audit and login log view
-	rEd    int64 // sys:dept:create; the notice example adds notice create/delete, notice SELF, catA granted
+	rEd    int64 // sys:dept:create
 	rND    int64 // notice view and categories; notice ALL_SUB, categories ALL. Example: delete after forking
 	rSens  int64 // sensitive
 	rForce int64 // forces an authenticator
@@ -55,6 +55,7 @@ func (e *env) buildFixture(t *testing.T) fixture {
 	// as the data scope under test, its scopes.
 	ed := obj{"perms": []string{"sys:dept:create"}}
 	// Example: delete after forking (through "Example end")
+	// The notice example adds notice create/delete, notice SELF and the grant of catA to rEd.
 	ed = obj{
 		"perms": []string{"sys:dept:create", "ops:notice:create", "ops:notice:delete"},
 		"scopes": []obj{

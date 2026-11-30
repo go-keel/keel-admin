@@ -50,7 +50,7 @@ Read this before relying on when a permission change takes effect, kicking sessi
   operator through the `X-Audit-Reason` header).
 - **Target extraction rules**: `target_type` is derived only from the operation (the service name without `Service`),
   so the request cannot change it, and **one service holds one audited entity** (a second entity, such as a
-  category, gets its own service: `NoticeCategoryService`); `target_id` first uses the request's `AuditTarget() string` if implemented, otherwise
+  category, gets its own service: `ArticleCategoryService` beside `ArticleService`); `target_id` first uses the request's `AuditTarget() string` if implemented, otherwise
   the resource primary key field `id`; if neither yields anything it stays empty and the entry is still written (better
   incomplete than missing). `AuditTarget` is for requests whose object is identified only by several fields (such as
   `COLLECTION/WAKEUP/3`), truncated beyond the column width of 64.
