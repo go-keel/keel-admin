@@ -111,7 +111,9 @@ group of checkboxes carries `data-required` on its `FieldSet`), and the label ge
 the right.** A form of labels stacked above controls in a narrow dialog is a tall strip that takes twice the scrolling.
 Write it with shadcn's own `orientation="responsive"` on `Field`, which turns back to stacked on a narrow screen;
 the name column's width is the container's, and pages pass none. A control that needs room (a list of checkboxes, a
-tree, multi-line text) keeps the default stacked layout and takes the whole row.
+tree, multi-line text) keeps the default stacked layout and takes the whole row. **One field per row**: values that
+belong side by side (a start and end date, an amount and its currency) are one field with a composite control, under
+one name.
 
 **Form initial values always come fresh from the detail endpoint (`Get<Resource>`), never from list rows or frontend
 cache; correspondingly, list endpoints send only the fields the list shows.** Writing stale data back is data loss,
