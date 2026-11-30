@@ -64,60 +64,6 @@ func (s *NoticeService) CreateNotice(ctx context.Context, req *v1.CreateNoticeRe
 	return toNoticeReply(n), nil
 }
 
-// ListNoticeCategoryOptions is the category selector's option set (bound to ops:notice:view): the notice page's filter
-// dropdown, submission form and category names of list rows all need it, so whoever can open the page can fetch it.
-func (s *NoticeService) ListNoticeCategoryOptions(ctx context.Context, _ *v1.ListNoticeCategoryOptionsRequest) (*v1.ListNoticeCategoryOptionsReply, error) {
-	actor, err := perm.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	cs, err := s.uc.CategoryOptions(ctx, actor)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]*v1.NoticeCategoryOption, 0, len(cs))
-	for _, c := range cs {
-		items = append(items, &v1.NoticeCategoryOption{Id: c.ID, Name: c.Name})
-	}
-	return &v1.ListNoticeCategoryOptionsReply{Items: items}, nil
-}
-
-// ListNoticeCategory is the category management list (bound to ops:notice:category), paged.
-func (s *NoticeService) ListNoticeCategory(ctx context.Context, req *v1.ListNoticeCategoryRequest) (*v1.ListNoticeCategoryReply, error) {
-	actor, err := perm.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	cs, total, err := s.uc.ListCategories(ctx, actor, int(req.GetOffset()), int(req.GetLimit()))
-	if err != nil {
-		return nil, err
-	}
-	items := make([]*v1.NoticeCategoryListItem, 0, len(cs))
-	for _, c := range cs {
-		items = append(items, toCategoryListItem(c))
-	}
-	return &v1.ListNoticeCategoryReply{Items: items, Total: total}, nil
-}
-
-func (s *NoticeService) CreateNoticeCategory(ctx context.Context, req *v1.CreateNoticeCategoryRequest) (*v1.NoticeCategoryReply, error) {
-	c, err := s.uc.CreateCategory(ctx, req.GetName())
-	if err != nil {
-		return nil, err
-	}
-	return toCategoryReply(c), nil
-}
-
-func (s *NoticeService) DeleteNoticeCategory(ctx context.Context, req *v1.DeleteNoticeCategoryRequest) (*emptypb.Empty, error) {
-	actor, err := perm.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.uc.DeleteCategory(ctx, actor, req.GetId()); err != nil {
-		return nil, err
-	}
-	return &emptypb.Empty{}, nil
-}
-
 func (s *NoticeService) DeleteNotice(ctx context.Context, req *v1.DeleteNoticeRequest) (*emptypb.Empty, error) {
 	actor, err := perm.Current(ctx)
 	if err != nil {
@@ -187,20 +133,4 @@ func (s *NoticeService) fillOwnerNames(ctx context.Context, items []*v1.NoticeLi
 		it.OwnerDeptName, it.OwnerUserName = depts[it.OwnerDeptId], users[it.OwnerUserId]
 	}
 	return nil
-}
-
-func toCategoryReply(c *biz.NoticeCategory) *v1.NoticeCategoryReply {
-	return &v1.NoticeCategoryReply{
-		Id:        c.ID,
-		Name:      c.Name,
-		CreatedAt: c.CreatedAt,
-	}
-}
-
-func toCategoryListItem(c *biz.NoticeCategory) *v1.NoticeCategoryListItem {
-	return &v1.NoticeCategoryListItem{
-		Id:        c.ID,
-		Name:      c.Name,
-		CreatedAt: c.CreatedAt,
-	}
 }

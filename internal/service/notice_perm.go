@@ -25,8 +25,8 @@ var NoticeBindings = perm.Bindings{
 	// the "category management" page sends on load, so it shares the code of that page's entry and of
 	// create/delete. The list and delete are filtered by category grants. Create/delete change an explicit-assignment option set, so
 	// they are audited.
-	v1.OperationNoticeServiceListNoticeCategoryOptions: {Codes: []perm.Code{biz.PermNoticeView}},
-	v1.OperationNoticeServiceListNoticeCategory:        {Codes: []perm.Code{biz.PermNoticeCategory}},
-	v1.OperationNoticeServiceCreateNoticeCategory:      {Codes: []perm.Code{biz.PermNoticeCategory}, Audit: true},
-	v1.OperationNoticeServiceDeleteNoticeCategory:      {Codes: []perm.Code{biz.PermNoticeCategory}, Audit: true},
+	v1.OperationNoticeCategoryServiceListNoticeCategoryOptions: {Codes: []perm.Code{biz.PermNoticeView}},
+	v1.OperationNoticeCategoryServiceListNoticeCategory:        {Codes: []perm.Code{biz.PermNoticeCategory}},
+	v1.OperationNoticeCategoryServiceCreateNoticeCategory:      {Codes: []perm.Code{biz.PermNoticeCategory}, Audit: true},
+	v1.OperationNoticeCategoryServiceDeleteNoticeCategory:      {Codes: []perm.Code{biz.PermNoticeCategory}, Audit: true},
 }

@@ -10,7 +10,6 @@ import (
 	coredata "github.com/go-keel/keel-admin/internal/core/data"
 	amw "github.com/go-keel/keel-admin/internal/core/middleware"
 	"github.com/go-keel/keel-admin/internal/core/perm"
-	"github.com/go-keel/keel-admin/internal/core/sys"
 	"github.com/go-keel/keel-admin/internal/core/sys/biz"
 	"github.com/go-keel/keel-admin/internal/core/sys/data"
 	"github.com/go-keel/keel-admin/internal/core/sys/service"
@@ -28,9 +27,10 @@ import (
 type Kernel struct {
 	// RefRepo turns user and department IDs into display names (refs on list rows).
 	RefRepo biz.RefRepo
-	// ScopeUseCase implements perm.ScopeResolver (data scope) and perm.GrantRevoker (clearing explicit grants after a
-	// business instance is deleted).
-	ScopeUseCase *biz.ScopeUseCase
+	// Scope resolves a principal's data scope for a resource (perm.ScopeResolver).
+	Scope perm.ScopeResolver
+	// GrantRevoker clears the explicit grants of a deleted business instance (perm.GrantRevoker).
+	GrantRevoker perm.GrantRevoker
 	// BusinessZone is sys.business_time_zone, loaded.
 	BusinessZone *time.Location
 	// Brand is sys.brand.
@@ -98,9 +98,11 @@ func NewKernel(config *kconfig.Config, sysConf *conf.Sys, adminDB *kdb.DB, redis
 	userAdminUseCase := biz.NewUserAdminUseCase(userAdminRepo, arbacUseCase, otpUseCase)
 	auditUseCase := biz.NewAuditUseCase(data.NewAuditRepo(d), loginLogger)
 
+	scopeUseCase := biz.NewScopeUseCase(data.NewScopeRepo(d))
 	return &Kernel{
 		RefRepo:      refRepo,
-		ScopeUseCase: biz.NewScopeUseCase(data.NewScopeRepo(d)),
+		Scope:        scopeUseCase,
+		GrantRevoker: scopeUseCase,
 		BusinessZone: businessZone,
 		Brand:        brand,
 
@@ -118,19 +120,13 @@ func NewKernel(config *kconfig.Config, sysConf *conf.Sys, adminDB *kdb.DB, redis
 	}, cleanup, nil
 }
 
-// RegisterKernelPermissions registers the kernel batch; the sys: business domain is reserved for it. di.go's
-// registerPermissions calls it before the business batches.
-func RegisterKernelPermissions() {
-	perm.MustRegisterGroups(sys.Groups)
-	perm.MustRegisterKernel(sys.Perms, service.Bindings, sys.Resources)
-}
-
 // Middleware puts the kernel's links into a chain built by mw.Default: principal (verified claims → principal),
 // authz (permission-code bindings and step-up) and audit right after the validate slot, so after the authentication
-// slot; locale right after metadata; sentinel (biz errors → typed API errors, kernel mappings plus the business's)
-// last. Your own middleware goes in afterwards, before or after the named links "principal", "authz" and "audit".
-func (k *Kernel) Middleware(chain *mw.Chain, sg *sentinel.Group) {
-	insertKernelMiddleware(chain, k.authUC, k.otpUC, k.audit, sg)
+// slot; locale right after metadata; sentinel (biz errors → typed API errors: the kernel's mappings, then each
+// module's Errors) last. Your own middleware goes in afterwards, before or after the named links "principal", "authz"
+// and "audit".
+func (k *Kernel) Middleware(chain *mw.Chain, business Business) {
+	insertKernelMiddleware(chain, k.authUC, k.otpUC, k.audit, business.errorSentinel())
 }
 
 // RequirePrincipal wraps a raw route registered with sc.RequireLogin() so its handler reads the principal with
@@ -149,31 +145,32 @@ func insertKernelMiddleware(chain *mw.Chain, resolver amw.PrincipalResolver, ste
 	mw.WithSentinel(chain, sg)
 }
 
-// NewHTTPServer seals the permission registry di.go filled and builds the default HTTP server: the kernel's services
-// and then business's on the chain, the business raw routes (webhooks, downloads: http.Handlers that skip the chain),
-// and the SPA last. Call it after every perm.MustRegister*.
+// NewHTTPServer registers the kernel's and the business's permission declarations (Register), seals the registry and
+// builds the default HTTP server: the kernel's services and then the modules' on the chain, the business raw routes
+// (webhooks, downloads: http.Handlers that skip the chain), and the SPA last.
 //
 // Seal checks that every operation of the mounted services is bound or anonymous: failing at startup beats an
 // endpoint that answers 403 to everyone. The SPA goes last because it catches everything with HandlePrefix("/") and
 // gorilla mux matches in registration order: before the raw routes it would shadow them, and a webhook would get the
 // SPA's 404.
-func (k *Kernel) NewHTTPServer(chain *mw.Chain, business []HTTPService, raw ...api.StreamRegister) (keel.Server, error) {
+func (k *Kernel) NewHTTPServer(chain *mw.Chain, business Business, raw ...api.StreamRegister) (keel.Server, error) {
 	served, err := ServedOperations(business)
 	if err != nil {
 		return nil, err
 	}
+	Register(business)
 	if err := perm.Seal(served); err != nil {
 		return nil, err
 	}
-	services := append(kernelServices(k), business...)
+	services := append(kernelServices(k), business.httpServices()...)
 	streams := append(append([]api.StreamRegister{}, raw...), RegisterSPA(k.Brand))
 	return api.NewHTTPServer(k.config.GetServer().GetHttp()["default"], NewHTTPServerRegister(services...), chain, streams...)
 }
 
-// ServedOperations lists every operation of the kernel's and the business's HTTP services, the operations Seal
-// checks. Only the services' names are read, so nil services are fine (cmd/<app>/registration_test.go).
-func ServedOperations(business []HTTPService) ([]string, error) {
-	services := append(kernelServices(nil), business...)
+// ServedOperations lists every operation of the kernel's and the modules' HTTP services, the operations Seal checks.
+// Only the services' names are read, so a Business built with nil dependencies is fine (cmd/<app>/registration_test.go).
+func ServedOperations(business Business) ([]string, error) {
+	services := append(kernelServices(nil), business.httpServices()...)
 	names := make([]string, len(services))
 	for i, svc := range services {
 		names[i] = svc.Name

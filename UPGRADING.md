@@ -3,6 +3,47 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-11-30 · 5
+
+**What changed.** A business module now hands the kernel one `server.Module` (groups, permission codes, bindings,
+resources, HTTP services, error mappings), and di.go hands the kernel one `server.Business{Domains, Modules}` built in
+`newBusiness`: `kernel.Middleware(chain, business)` takes the error mappings from it, `kernel.NewHTTPServer(chain,
+business, raw...)` registers every declaration (`server.Register`) and seals. `registerPermissions`, `httpServices`,
+`nsvc.RegisterErrors`, `server.RegisterKernelPermissions` and `internal/service/http.go` are gone. Business domains are
+declared once in `internal/biz/domains.go`, no longer by a module. `Kernel.ScopeUseCase` is replaced by
+`Kernel.Scope` (`perm.ScopeResolver`) and `Kernel.GrantRevoker` (`perm.GrantRevoker`). `perm.ResourceDef.NameKey` is
+now a method deriving `resource.<slug>`, not a field. `perm.Principal.Has(code)` is the permission check (root holds
+every code; `p.Perms.Has` refuses root). The example's category endpoints moved to `NoticeCategoryService` (same
+paths), so their audit entries are `NoticeCategoryService.*` with target type `NoticeCategory`.
+
+**Why.** A module's declarations were spread over di.go, `registerPermissions`, `httpServices`, `RegisterErrors` and
+the registration test; a business domain belonged to whichever module came first, so deleting it broke the others;
+code checking a permission itself had to know root's empty set; one service holding two entities logged both under one
+target type.
+
+**How to apply.**
+
+1. Take the kernel with `make sync-upstream`, then `make all`.
+2. Per business module, add a constructor in `internal/service/module.go` returning `server.Module` (shape in
+   `docs/admin/assembly.md`): `Groups` = the module's `{Domain, Module}` groups only, `Perms`, `Bindings`, `Resources`
+   (what `perm.MustRegister` took), `HTTP` = its former `XxxHTTP` entries, `Errors` = a function with its former
+   `RegisterErrors` lines (`func(g *sentinel.Group)`). Delete `internal/service/http.go` and `RegisterErrors`.
+3. Move every `{Domain: ...}` group (empty `Module`) out of the modules into `var Domains` in
+   `internal/biz/domains.go`.
+4. In `cmd/<app>/di.go`, replace `registerPermissions(...)`, `httpServices(...)` and the sentinel group with
+   `business := newBusiness(...)`, `kernel.Middleware(chain, business)` and `kernel.NewHTTPServer(chain, business,
+   raw...)`; write `newBusiness` returning `server.Business{Domains: nbiz.Domains, Modules: ...}`; replace
+   `kernel.ScopeUseCase, kernel.ScopeUseCase` with `kernel.Scope, kernel.GrantRevoker`.
+5. In `cmd/<app>/registration_test.go`, build the value with `newBusiness(nil, ...)` and call
+   `server.Register(...)` / `server.ServedOperations(...)`; `registerKernel` becomes
+   `server.Register(server.Business{})`.
+6. Drop `NameKey:` from every `perm.ResourceDef`; if a key was not `resource.<slug>`, rename the entry in
+   `internal/i18n/app.*.toml`.
+7. Replace `p.Perms.Has(code)` with `p.Has(code)` wherever your code checks a permission itself.
+8. If one of your services holds writes to two audited entities, split it (`docs/admin/permission.md`, step 5);
+   if you keep the notices example, rename the two category entries in `app.*.toml` to
+   `audit.act.NoticeCategoryService.*` and add `audit.tt.NoticeCategory`.
+
 ## 2026-11-30 · 4
 
 **What changed.** `*server.Kernel` has `RequirePrincipal(http.Handler) http.Handler`: wrapped inside

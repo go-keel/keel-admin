@@ -44,7 +44,7 @@ func testAuditCoverage(t *testing.T, e *env) {
 		"DeptService.CreateDept", "DeptService.UpdateDept", "DeptService.DeleteDept",
 		"AuthService.UpdateMyProfile", "AuthService.ChangeMyPassword", "AuthService.UnbindOTP",
 		"NoticeService.CreateNotice", "NoticeService.DeleteNotice", "NoticeService.BatchDeleteNotice", // Example: delete after forking
-		"NoticeService.CreateNoticeCategory", "NoticeService.DeleteNoticeCategory", // Example: delete after forking
+		"NoticeCategoryService.CreateNoticeCategory", "NoticeCategoryService.DeleteNoticeCategory", // Example: delete after forking
 	} {
 		if e.audits(t, q("action", a, "limit", 1)).total() == 0 {
 			t.Errorf("no audit entry for %s", a)

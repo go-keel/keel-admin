@@ -209,8 +209,8 @@ func (x *PermGroup) GetSort() int32 {
 type ResourceDef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Res   string                 `protobuf:"bytes,1,opt,name=res,proto3" json:"res,omitempty"`
-	// Resource display name, localized by Accept-Language (empty = the resource declares no NameKey, and the frontend
-	// shows res). See perm.ResourceDef.NameKey.
+	// Resource display name, localized by Accept-Language (the key derives from res, see perm.ResourceDef.NameKey; a
+	// missing entry gives an empty name and the frontend shows res).
 	Name string `protobuf:"bytes,6,opt,name=name,proto3" json:"name,omitempty"`
 	// Anchors decide which scope_types are valid (see biz.scopeCompatible):
 	// anchor_self ↔ SELF allowed; anchor_dept ↔ DEPT/ALL_SUB allowed;

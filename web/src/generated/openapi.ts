@@ -61,9 +61,9 @@ export interface paths {
          *      Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
          *      notice list's use of spec.ResourceIDs is another use of the same grant).
          */
-        get: operations["NoticeService_ListNoticeCategory"];
+        get: operations["NoticeCategoryService_ListNoticeCategory"];
         put?: never;
-        post: operations["NoticeService_CreateNoticeCategory"];
+        post: operations["NoticeCategoryService_CreateNoticeCategory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -87,7 +87,7 @@ export interface paths {
          *      Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
          *      registration order decides which matches first.
          */
-        get: operations["NoticeService_ListNoticeCategoryOptions"];
+        get: operations["NoticeCategoryService_ListNoticeCategoryOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -110,7 +110,7 @@ export interface paths {
          * @description Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
          *      up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
          */
-        delete: operations["NoticeService_DeleteNoticeCategory"];
+        delete: operations["NoticeCategoryService_DeleteNoticeCategory"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1505,8 +1505,8 @@ export interface components {
         "api.keel_admin.v1.ResourceDef": {
             res?: string;
             /**
-             * @description Resource display name, localized by Accept-Language (empty = the resource declares no NameKey, and the frontend
-             *      shows res). See perm.ResourceDef.NameKey.
+             * @description Resource display name, localized by Accept-Language (the key derives from res, see perm.ResourceDef.NameKey; a
+             *      missing entry gives an empty name and the frontend shows res).
              */
             name?: string;
             /**
@@ -1905,7 +1905,7 @@ export interface operations {
             };
         };
     };
-    NoticeService_ListNoticeCategory: {
+    NoticeCategoryService_ListNoticeCategory: {
         parameters: {
             query?: {
                 offset?: number;
@@ -1932,7 +1932,7 @@ export interface operations {
             };
         };
     };
-    NoticeService_CreateNoticeCategory: {
+    NoticeCategoryService_CreateNoticeCategory: {
         parameters: {
             query?: never;
             header?: never;
@@ -1956,7 +1956,7 @@ export interface operations {
             };
         };
     };
-    NoticeService_ListNoticeCategoryOptions: {
+    NoticeCategoryService_ListNoticeCategoryOptions: {
         parameters: {
             query?: never;
             header?: never;
@@ -1976,7 +1976,7 @@ export interface operations {
             };
         };
     };
-    NoticeService_DeleteNoticeCategory: {
+    NoticeCategoryService_DeleteNoticeCategory: {
         parameters: {
             query?: never;
             header?: never;

@@ -46,16 +46,20 @@ other = "お知らせを削除"
 other = "お知らせを一括削除"
 
 # Example: delete after forking
-[audit.act.NoticeService.CreateNoticeCategory]
+[audit.act.NoticeCategoryService.CreateNoticeCategory]
 other = "カテゴリーを作成"
 
 # Example: delete after forking
-[audit.act.NoticeService.DeleteNoticeCategory]
+[audit.act.NoticeCategoryService.DeleteNoticeCategory]
 other = "カテゴリーを削除"
 
 # Example: delete after forking
 [audit.tt.Notice]
 other = "お知らせ"
+
+# Example: delete after forking
+[audit.tt.NoticeCategory]
+other = "カテゴリー"
 
 # ============ Permission tree display names (localized at read time by ListPermissions, see perm.Code.NameKey) ============
 # How keys derive and why they are quoted: see the comment of the same section in sys.en.toml.

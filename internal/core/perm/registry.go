@@ -56,7 +56,7 @@ func mustRegister(perms []Permission, b Bindings, res []ResourceDef, kernel bool
 	regMu.Lock()
 	defer regMu.Unlock()
 	if sealed {
-		panic(errs.Rules.New("perm.registered-after-seal", "a permission was registered after perm.Seal", "register every permission, binding and resource in di.go before kernel.NewHTTPServer, which seals the registry"))
+		panic(errs.Rules.New("perm.registered-after-seal", "a permission was registered after perm.Seal", "declare permissions, bindings, resources and groups in the server.Module / server.Business passed to kernel.NewHTTPServer, which registers them and seals the registry; register nothing afterwards"))
 	}
 	for _, p := range perms {
 		if _, dup := regPerms[p.Code]; dup {
@@ -89,7 +89,7 @@ func MustRegisterGroups(groups []Group) {
 	regMu.Lock()
 	defer regMu.Unlock()
 	if sealed {
-		panic(errs.Rules.New("perm.registered-after-seal", "a permission group was registered after perm.Seal", "register every permission, binding and resource in di.go before kernel.NewHTTPServer, which seals the registry"))
+		panic(errs.Rules.New("perm.registered-after-seal", "a permission group was registered after perm.Seal", "declare permissions, bindings, resources and groups in the server.Module / server.Business passed to kernel.NewHTTPServer, which registers them and seals the registry; register nothing afterwards"))
 	}
 	for _, g := range groups {
 		if g.Domain == "" {
@@ -120,10 +120,10 @@ func Seal(contract []string) error {
 			return errs.Rules.New("perm.code-reserved-prefix", fmt.Sprintf("business permission code %q uses the kernel prefix sys:", code), "pick a business domain other than sys")
 		}
 		if _, ok := regGroups[code.Domain()]; !ok {
-			return errs.Rules.New("perm.domain-group-missing", fmt.Sprintf("permission %q belongs to business domain %q, which has no group", code, code.Domain()), "declare the domain group with perm.MustRegisterGroups")
+			return errs.Rules.New("perm.domain-group-missing", fmt.Sprintf("permission %q belongs to business domain %q, which has no group", code, code.Domain()), "declare the business domain once in server.Business.Domains (internal/biz/domains.go)")
 		}
 		if _, ok := regGroups[code.ModuleKey()]; !ok {
-			return errs.Rules.New("perm.module-group-missing", fmt.Sprintf("permission %q belongs to module %q, which has no group", code, code.ModuleKey()), "declare the module group with perm.MustRegisterGroups")
+			return errs.Rules.New("perm.module-group-missing", fmt.Sprintf("permission %q belongs to module %q, which has no group", code, code.ModuleKey()), "declare the module group in the module's server.Module.Groups")
 		}
 		for _, dep := range p.Deps {
 			if _, ok := regPerms[dep]; !ok {

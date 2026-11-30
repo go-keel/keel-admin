@@ -8,7 +8,7 @@ import (
 // HTTPService is one proto service mounted on the HTTP server: its full name and its registration. Name comes from the
 // generated <Service>_ServiceDesc.ServiceName, so a typo does not compile; Kernel.NewHTTPServer seals the permission
 // registry against every operation of the named services, so a proto linked in only to call another service is never
-// checked. A business module's entry lives in the business area's internal/service/http.go.
+// checked. A business module's entries go in its server.Module (the business area's internal/service/module.go).
 type HTTPService struct {
 	Name     string
 	Register api.HTTPServerRegister

@@ -3,9 +3,6 @@ package main
 import (
 	"github.com/go-keel/keel"
 	"github.com/go-keel/keel-admin/internal/conf"
-	"github.com/go-keel/keel-admin/internal/core/perm"
-	"github.com/go-keel/keel-admin/internal/core/sys/service"
-
 	// The business area's packages (internal/biz|data|service) share names with core/sys, so they are imported with
 	// aliases.
 	nbiz "github.com/go-keel/keel-admin/internal/biz"
@@ -71,30 +68,29 @@ func wireApp(bootstrap *kconfig.Dynamic[conf.Bootstrap]) (*keel.App, func(), err
 		return nil, cleanup, err
 	}
 
-	// Example: delete after forking (up to noticeService)
+	// Example: delete after forking (up to noticeCategoryService)
 	// notice: the first resident of the business area (internal/biz|data|service), proving that business stays out of
-	// core/sys. Injecting kernel.ScopeUseCase (implementing perm.ScopeResolver and perm.GrantRevoker) across the
+	// core/sys. Injecting kernel.Scope and kernel.GrantRevoker (perm.ScopeResolver and perm.GrantRevoker) across the
 	// business area / kernel boundary is legitimate: notice depends only on core/perm interfaces and does not import
 	// core/sys. GrantRevoker cleans up explicit-assignment rows after a category is deleted (business code never
 	// writes sys_* tables directly).
 	noticeRepo := ndata.NewNoticeRepo(ndata.NewData(bizDB))
-	noticeUseCase := nbiz.NewNoticeUseCase(noticeRepo, kernel.ScopeUseCase, kernel.ScopeUseCase)
+	noticeUseCase := nbiz.NewNoticeUseCase(noticeRepo, kernel.Scope, kernel.GrantRevoker)
 	noticeService := nsvc.NewNoticeService(noticeUseCase, kernel.RefRepo, kernel.BusinessZone)
+	noticeCategoryService := nsvc.NewNoticeCategoryService(noticeUseCase)
 
-	// After all services are constructed, register each domain's permission declarations; kernel.NewHTTPServer seals
-	// the registry, checking every operation of the HTTP services it mounts.
-	registerPermissions(noticeRepo) // Example: delete after forking (the argument only)
+	// The business area as the kernel sees it: the business domains and every module's declarations, HTTP services
+	// and error mappings. The kernel registers the permissions and seals the registry in NewHTTPServer.
+	business := newBusiness(noticeService, noticeCategoryService, noticeRepo) // Example: delete after forking (the arguments only)
 
 	// The chain: Keel's defaults, then the kernel's links (principal, authz, audit, locale, sentinel); your own
 	// middleware goes in after this call, before or after a named link (docs/admin/assembly.md).
 	chain := mw.Default(config)
-	kernel.Middleware(chain, nsvc.RegisterErrors(service.NewErrorSentinel()))
+	kernel.Middleware(chain, business)
 
 	// The business area's raw routes (http.Handlers that skip the chain, such as webhooks and downloads) are passed
-	// after httpServices(...) as further arguments; the kernel mounts the SPA after them.
-	httpSrv, err := kernel.NewHTTPServer(chain, httpServices(
-		noticeService, // Example: delete after forking
-	))
+	// after business as further arguments; the kernel mounts the SPA after them.
+	httpSrv, err := kernel.NewHTTPServer(chain, business)
 	if err != nil {
 		return nil, cleanup, err
 	}
@@ -105,36 +101,16 @@ func wireApp(bootstrap *kconfig.Dynamic[conf.Bootstrap]) (*keel.App, func(), err
 	return app, cleanup, nil
 }
 
-// httpServices lists the business area's HTTP services, mounted after the kernel's: adding a module adds one parameter
-// and one line here. The same list names what the permission check covers; cmd/admin/registration_test.go seals it
-// too.
-func httpServices(
-	notice *nsvc.NoticeService, // Example: delete after forking
-) []server.HTTPService {
-	var services []server.HTTPService
-	services = append(services, nsvc.NoticeHTTP(notice)) // Example: delete after forking
-	return services
-}
-
-// registerPermissions registers every domain's permission declarations: the kernel batch, then one batch per business
-// module. It is the only place a module registers its permissions; cmd/admin/registration_test.go seals the same
-// registration, and a module passes nil there for each parameter it adds.
-//
-// Groups (display names of business domains and feature modules) are registered separately from permissions: a group
-// is only an organizational relation with no permission meaning, and several business modules may hang under the same
-// business domain, each declaring its own part. Seal requires a name for the business domain and feature module of
-// every code; a missing one fails startup.
-func registerPermissions(
-	noticeRepo nbiz.NoticeRepo, // Example: delete after forking
-) {
-	server.RegisterKernelPermissions()
-	perm.MustRegisterGroups(nbiz.NoticeGroups) // Example: delete after forking
-	// Example: delete after forking (up to perm.MustRegister)
-	// notice is a business module: it registers the codes of the ops: business domain through perm.MustRegister (the
-	// business entry, not MustRegisterKernel); Seal reserves the sys: business domain for the kernel batch.
-	// NoticeResourceDefs(noticeRepo) fills the DeptOccupancy closure of the notice ResourceDef (querying
-	// notice.owner_dept_id): the occupancy check when deleting a department (core/sys/biz.DeptUseCase.Delete) walks
-	// the callbacks through perm.ResourcesWithDeptOccupancy(), so the kernel neither imports business packages nor
-	// knows business table names.
-	perm.MustRegister(nbiz.NoticePerms, nsvc.NoticeBindings, nbiz.NoticeResourceDefs(noticeRepo))
+// newBusiness lists the business area for the kernel: the business domains (internal/biz/domains.go) and one module
+// per business module (internal/service/module.go). Adding a module adds the dependencies its constructor takes as
+// parameters and one line here; cmd/admin/registration_test.go builds the same value with nil for each parameter.
+func newBusiness(
+	notice *nsvc.NoticeService, noticeCategory *nsvc.NoticeCategoryService, noticeRepo nbiz.NoticeRepo, // Example: delete after forking
+) server.Business {
+	return server.Business{
+		Domains: nbiz.Domains,
+		Modules: []server.Module{
+			nsvc.NoticeModule(notice, noticeCategory, noticeRepo), // Example: delete after forking
+		},
+	}
 }

@@ -15,19 +15,21 @@ import (
 	"github.com/go-keel/keel/pkg/redact"
 )
 
-// registerAll runs di.go's own registration.
-func registerAll() {
-	// Example: delete after forking (the argument only). A nil repo is safe: Seal never calls DeptOccupancy.
-	registerPermissions(nil)
+// business is di.go's own newBusiness with nil dependencies: only names and declarations are read, and Seal never
+// calls DeptOccupancy or ListGrantable.
+func business() server.Business {
+	return newBusiness(
+		nil, nil, nil, // Example: delete after forking
+	)
 }
 
-// servedOperations lists what kernel.NewHTTPServer would seal for the kernel's and di.go's own HTTP services. Nil
-// services are safe: only the names are read.
+// registerAll runs the registration kernel.NewHTTPServer runs for di.go's business.
+func registerAll() { server.Register(business()) }
+
+// servedOperations lists what kernel.NewHTTPServer would seal for the kernel's and di.go's own HTTP services.
 func servedOperations(t *testing.T) []string {
 	t.Helper()
-	ops, err := server.ServedOperations(httpServices(
-		nil, // Example: delete after forking
-	))
+	ops, err := server.ServedOperations(business())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,9 +38,7 @@ func servedOperations(t *testing.T) []string {
 
 // registerKernel registers only the kernel batch: message completeness is checked only for the kernel; whether
 // business entries are fully translated is the derived repo's own concern.
-func registerKernel() {
-	server.RegisterKernelPermissions()
-}
+func registerKernel() { server.Register(server.Business{}) }
 
 // TestKernelAndBusinessRegistrationSeals runs the real kernel and business declarations through perm.Seal
 // together. The unit tests of perm and of each module test only one side, so a binding with a wrong code
@@ -60,6 +60,7 @@ func TestKernelAndBusinessRegistrationSeals(t *testing.T) {
 		defer perm.ResetForTest()
 
 		perm.MustRegisterGroups(sys.Groups)
+		perm.MustRegisterGroups(nbiz.Domains)
 		perm.MustRegisterGroups(nbiz.NoticeGroups)
 		perm.MustRegisterKernel(sys.Perms, service.Bindings, sys.Resources)
 		// Same shape as nsvc.NoticeBindings, but one binding uses a code NoticePerms does not register: a mistyped
@@ -95,15 +96,8 @@ func TestPermissionRegistryHasLocalizedNames(t *testing.T) {
 	for _, g := range perm.Groups() {
 		ids = append(ids, g.NameKey())
 	}
-	// Resource display names use the hand-written NameKey field (not derived); empty means the frontend falls back to
-	// the slug. Every resource registered here fills it in, and this locks that too, so a new resource does not forget
-	// its entry.
 	for _, d := range perm.Resources() {
-		if d.NameKey == "" {
-			t.Errorf("resource %q declares no NameKey; the permission configuration UI can only show the slug", d.Res)
-			continue
-		}
-		ids = append(ids, d.NameKey)
+		ids = append(ids, d.NameKey())
 	}
 
 	bundle := i18n.NewBundle()

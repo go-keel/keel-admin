@@ -1060,13 +1060,14 @@ const file_admin_app_v1_notice_proto_rawDesc = "" +
 	"\x1bCreateNoticeCategoryRequest\x12\x1d\n" +
 	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\"6\n" +
 	"\x1bDeleteNoticeCategoryRequest\x12\x17\n" +
-	"\x02id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x02id2\xa1\b\n" +
+	"\x02id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x02id2\xcf\x03\n" +
 	"\rNoticeService\x12i\n" +
 	"\n" +
 	"ListNotice\x12#.api.admin_app.v1.ListNoticeRequest\x1a!.api.admin_app.v1.ListNoticeReply\"\x13\x82\xd3\xe4\x93\x02\r\x12\v/v1/notices\x12l\n" +
 	"\fCreateNotice\x12%.api.admin_app.v1.CreateNoticeRequest\x1a\x1d.api.admin_app.v1.NoticeReply\"\x16\x82\xd3\xe4\x93\x02\x10:\x01*\"\v/v1/notices\x12g\n" +
 	"\fDeleteNotice\x12%.api.admin_app.v1.DeleteNoticeRequest\x1a\x16.google.protobuf.Empty\"\x18\x82\xd3\xe4\x93\x02\x12*\x10/v1/notices/{id}\x12|\n" +
-	"\x11BatchDeleteNotice\x12*.api.admin_app.v1.BatchDeleteNoticeRequest\x1a\x16.google.protobuf.Empty\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v1/notices/batch-delete\x12\xa9\x01\n" +
+	"\x11BatchDeleteNotice\x12*.api.admin_app.v1.BatchDeleteNoticeRequest\x1a\x16.google.protobuf.Empty\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v1/notices/batch-delete2\xe9\x04\n" +
+	"\x15NoticeCategoryService\x12\xa9\x01\n" +
 	"\x19ListNoticeCategoryOptions\x122.api.admin_app.v1.ListNoticeCategoryOptionsRequest\x1a0.api.admin_app.v1.ListNoticeCategoryOptionsReply\"&\x82\xd3\xe4\x93\x02 \x12\x1e/v1/notices/categories/options\x12\x8c\x01\n" +
 	"\x12ListNoticeCategory\x12+.api.admin_app.v1.ListNoticeCategoryRequest\x1a).api.admin_app.v1.ListNoticeCategoryReply\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/notices/categories\x12\x8f\x01\n" +
 	"\x14CreateNoticeCategory\x12-.api.admin_app.v1.CreateNoticeCategoryRequest\x1a%.api.admin_app.v1.NoticeCategoryReply\"!\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/notices/categories\x12\x82\x01\n" +
@@ -1112,18 +1113,18 @@ var file_admin_app_v1_notice_proto_depIdxs = []int32{
 	4,  // 4: api.admin_app.v1.NoticeService.CreateNotice:input_type -> api.admin_app.v1.CreateNoticeRequest
 	5,  // 5: api.admin_app.v1.NoticeService.DeleteNotice:input_type -> api.admin_app.v1.DeleteNoticeRequest
 	6,  // 6: api.admin_app.v1.NoticeService.BatchDeleteNotice:input_type -> api.admin_app.v1.BatchDeleteNoticeRequest
-	10, // 7: api.admin_app.v1.NoticeService.ListNoticeCategoryOptions:input_type -> api.admin_app.v1.ListNoticeCategoryOptionsRequest
-	12, // 8: api.admin_app.v1.NoticeService.ListNoticeCategory:input_type -> api.admin_app.v1.ListNoticeCategoryRequest
-	14, // 9: api.admin_app.v1.NoticeService.CreateNoticeCategory:input_type -> api.admin_app.v1.CreateNoticeCategoryRequest
-	15, // 10: api.admin_app.v1.NoticeService.DeleteNoticeCategory:input_type -> api.admin_app.v1.DeleteNoticeCategoryRequest
+	10, // 7: api.admin_app.v1.NoticeCategoryService.ListNoticeCategoryOptions:input_type -> api.admin_app.v1.ListNoticeCategoryOptionsRequest
+	12, // 8: api.admin_app.v1.NoticeCategoryService.ListNoticeCategory:input_type -> api.admin_app.v1.ListNoticeCategoryRequest
+	14, // 9: api.admin_app.v1.NoticeCategoryService.CreateNoticeCategory:input_type -> api.admin_app.v1.CreateNoticeCategoryRequest
+	15, // 10: api.admin_app.v1.NoticeCategoryService.DeleteNoticeCategory:input_type -> api.admin_app.v1.DeleteNoticeCategoryRequest
 	3,  // 11: api.admin_app.v1.NoticeService.ListNotice:output_type -> api.admin_app.v1.ListNoticeReply
 	0,  // 12: api.admin_app.v1.NoticeService.CreateNotice:output_type -> api.admin_app.v1.NoticeReply
 	16, // 13: api.admin_app.v1.NoticeService.DeleteNotice:output_type -> google.protobuf.Empty
 	16, // 14: api.admin_app.v1.NoticeService.BatchDeleteNotice:output_type -> google.protobuf.Empty
-	11, // 15: api.admin_app.v1.NoticeService.ListNoticeCategoryOptions:output_type -> api.admin_app.v1.ListNoticeCategoryOptionsReply
-	13, // 16: api.admin_app.v1.NoticeService.ListNoticeCategory:output_type -> api.admin_app.v1.ListNoticeCategoryReply
-	7,  // 17: api.admin_app.v1.NoticeService.CreateNoticeCategory:output_type -> api.admin_app.v1.NoticeCategoryReply
-	16, // 18: api.admin_app.v1.NoticeService.DeleteNoticeCategory:output_type -> google.protobuf.Empty
+	11, // 15: api.admin_app.v1.NoticeCategoryService.ListNoticeCategoryOptions:output_type -> api.admin_app.v1.ListNoticeCategoryOptionsReply
+	13, // 16: api.admin_app.v1.NoticeCategoryService.ListNoticeCategory:output_type -> api.admin_app.v1.ListNoticeCategoryReply
+	7,  // 17: api.admin_app.v1.NoticeCategoryService.CreateNoticeCategory:output_type -> api.admin_app.v1.NoticeCategoryReply
+	16, // 18: api.admin_app.v1.NoticeCategoryService.DeleteNoticeCategory:output_type -> google.protobuf.Empty
 	11, // [11:19] is the sub-list for method output_type
 	3,  // [3:11] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
@@ -1144,7 +1145,7 @@ func file_admin_app_v1_notice_proto_init() {
 			NumEnums:      0,
 			NumMessages:   16,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_admin_app_v1_notice_proto_goTypes,
 		DependencyIndexes: file_admin_app_v1_notice_proto_depIdxs,

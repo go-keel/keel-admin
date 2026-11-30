@@ -119,11 +119,9 @@ func (s *MetaService) ListResources(ctx context.Context, _ *v1.ListResourcesRequ
 			AnchorDept: d.Anchors&perm.AnchorDept != 0,
 		}
 		// A language without the message gets the default language (en) text, more readable than the slug; only a
-		// key that does not exist at all (a misspelled NameKey), or no localizer, gives an empty string, and the
-		// frontend then falls back to the slug.
-		if d.NameKey != "" {
-			it.Name = locale.Localize(ctx, &i18n.Message{ID: d.NameKey})
-		}
+		// key with no entry at all, or no localizer, gives an empty string, and the frontend then falls back to the
+		// slug.
+		it.Name = locale.Localize(ctx, &i18n.Message{ID: d.NameKey()})
 		// The grantable instance options: perm.GrantOptions calls the business-registered ListGrantable callback on
 		// the spot (instances are runtime business data) and enforces the MaxGrantOptions ceiling. A failing
 		// callback or an exceeded ceiling fails the whole request: a configuration page given incomplete options

@@ -15,9 +15,10 @@ only what an admin built on keel-admin adds. `<pkg>` is the proto package direct
    `api/keel_admin/v1/error_reason.proto` (kernel, taken from upstream whole). **A business reason's name must not
    reuse a kernel reason's**: callers and the frontend's generated reason type see only the name. → `make proto`.
 2. Add the sentinel in `internal/biz/errors.go`.
-3. Add the mapping in `RegisterErrors` in `internal/service/errors.go`. The business area **appends its mappings to
-   the kernel's sentinel group** instead of building its own: in di.go,
-   `nsvc.RegisterErrors(service.NewErrorSentinel())`, kernel mappings underneath, business mappings on top.
+3. Add the mapping in the module's errors function in `internal/service/errors.go`, the one its `server.Module`
+   sets as `Errors`. The business area **appends its mappings to the kernel's sentinel group** instead of building
+   its own: `kernel.Middleware(chain, business)` starts from the kernel's mappings and calls each module's `Errors` on
+   top. A module without `Errors` has its domain errors answered as 500s.
 4. Add the messages to every `internal/i18n/app.<lang>.toml` this repository ships. The kernel does not check that business
    entries are fully translated, and missing ones fall back to English; a derived repo that wants a guarantee adds
    its own check. Write the entries by hand; this repository has no `i18n-extract` / `i18n-merge` targets. goi18n's
@@ -29,10 +30,9 @@ only what an admin built on keel-admin adds. `<pkg>` is the proto package direct
 rules" below).
 
 ```go
-// internal/service/errors.go (a fictional ErrArticleNotFound)
-func RegisterErrors(g *sentinel.Group) *sentinel.Group {
+// internal/service/errors.go (a fictional ErrArticleNotFound; the article module sets Errors: articleErrors)
+func articleErrors(g *sentinel.Group) {
     g.OnMessage(biz.ErrArticleNotFound, &goi18n.Message{ID: "ErrArticleNotFound", Other: "Article not found."}, v1.ErrorArticleNotFound)
-    return g
 }
 ```
 

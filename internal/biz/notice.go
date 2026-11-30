@@ -40,14 +40,9 @@ const (
 // the lte on the proto's limit, enforced at the transport entry, so it is not clamped again here.
 const defaultNoticePageSize = 20
 
-// NoticeGroups declares notice's business domain / feature module groups (the display name's i18n key derives from
-// the slug, see perm.Group.NameKey; entries go in internal/i18n/app.*.toml).
-//
-// The business domain is declared here too: ops has only the notice module so far, and whoever comes first declares
-// it. Another module joining ops declares only its own Module, never the Domain again (registering the same group
-// twice panics).
+// NoticeGroups declares notice's feature-module group (the display name's i18n key derives from the slug, see
+// perm.Group.NameKey; entries go in internal/i18n/app.*.toml). The ops business domain itself is in Domains.
 var NoticeGroups = []perm.Group{
-	{Domain: "ops", Sort: 10},
 	{Domain: "ops", Module: "notice", Sort: 0},
 }
 
@@ -78,7 +73,6 @@ func NoticeResourceDefs(repo NoticeRepo) []perm.ResourceDef {
 	return []perm.ResourceDef{
 		{
 			Res:     ResNotice,
-			NameKey: "resource.notice",
 			Anchors: perm.AnchorSelf | perm.AnchorDept,
 			DeptOccupancy: func(ctx context.Context, deptID int64) (bool, error) {
 				return repo.HasInDept(ctx, deptID)
@@ -92,8 +86,7 @@ func NoticeResourceDefs(repo NoticeRepo) []perm.ResourceDef {
 			// business table names, the same dependency direction as DeptOccupancy. The options are all categories,
 			// not filtered by actor: this is a root-only configuration surface (meta ListResources), not a business
 			// query surface.
-			Res:     ResNoticeCategory,
-			NameKey: "resource.notice_category",
+			Res: ResNoticeCategory,
 			ListGrantable: func(ctx context.Context) ([]perm.GrantOption, error) {
 				cats, err := repo.AllCategories(ctx)
 				if err != nil {

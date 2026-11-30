@@ -45,7 +45,7 @@ The cost is that the frontend **cannot have a page route named `/health`**: it w
 ## Registered in the business area, passed to kernel.NewHTTPServer
 
 ```go
-// internal/service/http.go (business area; a fictional payment callback and report download)
+// internal/service/module.go (business area; a fictional payment callback and report download)
 func NewStreamRegister(webhook *WebhookHandler, reports *ReportHandler,
     requirePrincipal func(http.Handler) http.Handler) api.StreamRegister {
     return func(sc *api.StreamContext) {
@@ -59,12 +59,16 @@ func NewStreamRegister(webhook *WebhookHandler, reports *ReportHandler,
 // internal/service/report.go: behind requirePrincipal the principal is always there
 func (h *ReportHandler) Download(w http.ResponseWriter, r *http.Request) {
     p, _ := perm.Current(r.Context())
-    // check p's permissions, then serve the file
+    if !p.Has(biz.PermReportExport) { // Has, never p.Perms.Has: root holds every code with an empty Perms
+        khttp.DefaultErrorEncoder(w, r, middleware.ErrForbidden) // the chain's 403, same format
+        return
+    }
+    // serve the file
 }
 
-// cmd/<app>/di.go: further arguments after httpServices(...) (the kernel adds the SPA itself; do not write it);
-// the kernel's wrapper is handed in like kernel.ScopeUseCase, since only di.go holds the kernel
-httpSrv, err := kernel.NewHTTPServer(chain, httpServices(/* … */),
+// cmd/<app>/di.go: further arguments after business (the kernel adds the SPA itself; do not write it); the kernel's
+// wrapper is handed in like kernel.Scope, since only di.go holds the kernel
+httpSrv, err := kernel.NewHTTPServer(chain, business,
     nsvc.NewStreamRegister(webhookHandler, reportHandler, kernel.RequirePrincipal))
 ```
 

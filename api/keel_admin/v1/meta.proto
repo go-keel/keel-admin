@@ -68,8 +68,8 @@ message PermGroup {
 // text into a dropdown and disable scope_types its anchors cannot support.
 message ResourceDef {
   string res = 1;
-  // Resource display name, localized by Accept-Language (empty = the resource declares no NameKey, and the frontend
-  // shows res). See perm.ResourceDef.NameKey.
+  // Resource display name, localized by Accept-Language (the key derives from res, see perm.ResourceDef.NameKey; a
+  // missing entry gives an empty name and the frontend shows res).
   string name = 6;
   // Anchors decide which scope_types are valid (see biz.scopeCompatible):
   // anchor_self ↔ SELF allowed; anchor_dept ↔ DEPT/ALL_SUB allowed;

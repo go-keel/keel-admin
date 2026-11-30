@@ -45,6 +45,7 @@ Legend: **▣ = kernel, read-only**; **★ = business writes**; **☆ = half-ope
 │   │
 │   ├── biz/                       # ★ business biz layer (layout: one file per domain, transport-agnostic)
 │   │   ├── <domain>.go            #   DO + Repo interface + UseCase + code constants/Perms metadata
+│   │   ├── domains.go             #   the business domains (permission tree's first level), each once
 │   │   └── errors.go              #   business sentinel errors
 │   ├── data/                      # ★ business data layer
 │   │   ├── model.go               #   business GORM models (up to 5 here; split by domain beyond that)
@@ -52,7 +53,8 @@ Legend: **▣ = kernel, read-only**; **★ = business writes**; **☆ = half-ope
 │   ├── service/                   # ★ business service layer
 │   │   ├── <domain>.go            #   transport adapter
 │   │   ├── <domain>_perm.go       #   permission code + endpoint binding declarations (operation constants usable here)
-│   │   └── http.go                #   HTTP registration functions of the business services (di.go appends them)
+│   │   ├── errors.go              #   each module's sentinel error → reason mappings
+│   │   └── module.go              #   one server.Module per business module (di.go lists them in newBusiness)
 │   ├── conf/                      # ☆ half-open: business fields in app.proto/Bootstrap
 │   ├── server/                    # ▣ kernel: NewKernel (kernel assembly), chain links, HTTP server and
 │   │                              #   registration, SPA/brand mounting

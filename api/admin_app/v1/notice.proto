@@ -14,10 +14,10 @@ option go_package = "github.com/go-keel/keel-admin/api/admin_app/v1;v1";
 // core/sys), demonstrating the default owner_user_id/owner_dept_id data
 // scope columns end to end.
 //
-// Categories demonstrate the second kind of data scope, explicit assignment (RESOURCE_GRANT): a category is
-// registered as a grantable resource (notice_category, Anchors=0 + ListGrantable callback), and a role ticks specific
-// categories in its data scope configuration; notice visibility = row-level scope (whose notices) ∩ category grants
-// (which categories).
+// Categories (NoticeCategoryService below) demonstrate the second kind of data scope, explicit assignment
+// (RESOURCE_GRANT): a category is registered as a grantable resource (notice_category, Anchors=0 + ListGrantable
+// callback), and a role ticks specific categories in its data scope configuration; notice visibility = row-level
+// scope (whose notices) ∩ category grants (which categories).
 service NoticeService {
   rpc ListNotice(ListNoticeRequest) returns (ListNoticeReply) {
     option (google.api.http) = { get: "/v1/notices" };
@@ -37,7 +37,12 @@ service NoticeService {
   rpc BatchDeleteNotice(BatchDeleteNoticeRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = { post: "/v1/notices/batch-delete" body: "*" };
   }
+}
 
+// NoticeCategoryService manages notice categories. It is a service of its own, not part of NoticeService, because an
+// audit entry's target type comes from the service name (NoticeService → "Notice"): one service per audited entity,
+// so deleting a category is logged as a NoticeCategory, not a Notice. Same module and permission codes as notices.
+service NoticeCategoryService {
   // Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
   // form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
   //

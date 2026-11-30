@@ -207,3 +207,14 @@ func TestEffective_UnionAndUnknownIgnored(t *testing.T) {
 		t.Fatal("unknown code must be ignored")
 	}
 }
+
+// Root's Perms set is empty, so a check through Perms.Has would refuse it; Principal.Has is the rule to check with.
+func TestPrincipalHas(t *testing.T) {
+	code := Code("ops:notice:view")
+	root := &Principal{IsRoot: true, Perms: Set{}}
+	granted := &Principal{Perms: Set{code: true}}
+	other := &Principal{Perms: Set{}}
+	if !root.Has(code) || !granted.Has(code) || other.Has(code) {
+		t.Fatalf("Has: root %v, granted %v, other %v; want true, true, false", root.Has(code), granted.Has(code), other.Has(code))
+	}
+}

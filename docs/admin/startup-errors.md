@@ -14,7 +14,9 @@ not listed.
 A permission, binding, resource or group was registered after `kernel.NewHTTPServer`, which seals the registry
 (`perm.Seal`). Sealing validates the whole registry once; anything added later would never be checked.
 
-Fix: call every `perm.MustRegister*` in `di.go` before `kernel.NewHTTPServer` (docs/admin/permission.md, step 7).
+Fix: declare permissions, bindings, resources and groups in the `server.Module` / `server.Business` that `di.go`
+passes to `kernel.NewHTTPServer`, which registers them and then seals; never call `perm.MustRegister*` afterwards
+(docs/admin/permission.md, step 7).
 
 ## perm.code-duplicate
 
@@ -63,13 +65,13 @@ Fix: pick another business domain.
 
 A permission's business domain has no group, so the permission cannot be shown in the role editor.
 
-Fix: declare the domain group with `perm.MustRegisterGroups`.
+Fix: declare the business domain once in `server.Business.Domains` (`internal/biz/domains.go`), not in a module.
 
 ## perm.module-group-missing
 
 A permission's module has no group.
 
-Fix: declare the module group with `perm.MustRegisterGroups`.
+Fix: declare the module group in the module's `server.Module.Groups`.
 
 ## perm.dep-unknown
 

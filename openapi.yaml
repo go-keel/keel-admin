@@ -99,7 +99,7 @@ paths:
     /v1/notices/categories:
         get:
             tags:
-                - NoticeService
+                - NoticeCategoryService
             description: |-
                 Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
                  category management dialog (create/delete). It and the option set above are two uses of the same data, split into
@@ -109,7 +109,7 @@ paths:
 
                  Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
                  notice list's use of spec.ResourceIDs is another use of the same grant).
-            operationId: NoticeService_ListNoticeCategory
+            operationId: NoticeCategoryService_ListNoticeCategory
             parameters:
                 - name: offset
                   in: query
@@ -133,8 +133,8 @@ paths:
                                 $ref: '#/components/schemas/api.admin_app.v1.ListNoticeCategoryReply'
         post:
             tags:
-                - NoticeService
-            operationId: NoticeService_CreateNoticeCategory
+                - NoticeCategoryService
+            operationId: NoticeCategoryService_CreateNoticeCategory
             requestBody:
                 content:
                     application/json:
@@ -151,7 +151,7 @@ paths:
     /v1/notices/categories/options:
         get:
             tags:
-                - NoticeService
+                - NoticeCategoryService
             description: |-
                 Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
                  form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
@@ -161,7 +161,7 @@ paths:
 
                  Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
                  registration order decides which matches first.
-            operationId: NoticeService_ListNoticeCategoryOptions
+            operationId: NoticeCategoryService_ListNoticeCategoryOptions
             responses:
                 "200":
                     description: OK
@@ -172,11 +172,11 @@ paths:
     /v1/notices/categories/{id}:
         delete:
             tags:
-                - NoticeService
+                - NoticeCategoryService
             description: |-
                 Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
                  up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
-            operationId: NoticeService_DeleteNoticeCategory
+            operationId: NoticeCategoryService_DeleteNoticeCategory
             parameters:
                 - name: id
                   in: path
@@ -2197,8 +2197,8 @@ components:
                 name:
                     type: string
                     description: |-
-                        Resource display name, localized by Accept-Language (empty = the resource declares no NameKey, and the frontend
-                         shows res). See perm.ResourceDef.NameKey.
+                        Resource display name, localized by Accept-Language (the key derives from res, see perm.ResourceDef.NameKey; a
+                         missing entry gives an empty name and the frontend shows res).
                 anchorSelf:
                     type: boolean
                     description: |-
@@ -2604,6 +2604,11 @@ tags:
     - name: AuthService
     - name: DeptService
     - name: MetaService
+    - name: NoticeCategoryService
+      description: |-
+        NoticeCategoryService manages notice categories. It is a service of its own, not part of NoticeService, because an
+         audit entry's target type comes from the service name (NoticeService → "Notice"): one service per audited entity,
+         so deleting a category is logged as a NoticeCategory, not a Notice. Same module and permission codes as notices.
     - name: NoticeService
       description: |-
         NoticeService is the notice/announcement business reference module:
@@ -2611,9 +2616,9 @@ tags:
          core/sys), demonstrating the default owner_user_id/owner_dept_id data
          scope columns end to end.
 
-         Categories demonstrate the second kind of data scope, explicit assignment (RESOURCE_GRANT): a category is
-         registered as a grantable resource (notice_category, Anchors=0 + ListGrantable callback), and a role ticks specific
-         categories in its data scope configuration; notice visibility = row-level scope (whose notices) ∩ category grants
-         (which categories).
+         Categories (NoticeCategoryService below) demonstrate the second kind of data scope, explicit assignment
+         (RESOURCE_GRANT): a category is registered as a grantable resource (notice_category, Anchors=0 + ListGrantable
+         callback), and a role ticks specific categories in its data scope configuration; notice visibility = row-level
+         scope (whose notices) ∩ category grants (which categories).
     - name: RoleService
     - name: UserService

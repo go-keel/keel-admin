@@ -20,12 +20,8 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationNoticeServiceBatchDeleteNotice = "/api.admin_app.v1.NoticeService/BatchDeleteNotice"
 const OperationNoticeServiceCreateNotice = "/api.admin_app.v1.NoticeService/CreateNotice"
-const OperationNoticeServiceCreateNoticeCategory = "/api.admin_app.v1.NoticeService/CreateNoticeCategory"
 const OperationNoticeServiceDeleteNotice = "/api.admin_app.v1.NoticeService/DeleteNotice"
-const OperationNoticeServiceDeleteNoticeCategory = "/api.admin_app.v1.NoticeService/DeleteNoticeCategory"
 const OperationNoticeServiceListNotice = "/api.admin_app.v1.NoticeService/ListNotice"
-const OperationNoticeServiceListNoticeCategory = "/api.admin_app.v1.NoticeService/ListNoticeCategory"
-const OperationNoticeServiceListNoticeCategoryOptions = "/api.admin_app.v1.NoticeService/ListNoticeCategoryOptions"
 
 type NoticeServiceHTTPServer interface {
 	// BatchDeleteNotice Batch delete from the table's multi-select calls this, **not** a frontend loop over DeleteNotice: a loop writes N
@@ -36,30 +32,8 @@ type NoticeServiceHTTPServer interface {
 	// collide with `/v1/notices/{id}`, which is a DELETE.
 	BatchDeleteNotice(context.Context, *BatchDeleteNoticeRequest) (*emptypb.Empty, error)
 	CreateNotice(context.Context, *CreateNoticeRequest) (*NoticeReply, error)
-	CreateNoticeCategory(context.Context, *CreateNoticeCategoryRequest) (*NoticeCategoryReply, error)
 	DeleteNotice(context.Context, *DeleteNoticeRequest) (*emptypb.Empty, error)
-	// DeleteNoticeCategory Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
-	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
-	DeleteNoticeCategory(context.Context, *DeleteNoticeCategoryRequest) (*emptypb.Empty, error)
 	ListNotice(context.Context, *ListNoticeRequest) (*ListNoticeReply, error)
-	// ListNoticeCategory Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
-	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
-	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
-	// cannot be picked; with the option set as the management list, people with only view permission would see the
-	// management surface.
-	//
-	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
-	// notice list's use of spec.ResourceIDs is another use of the same grant).
-	ListNoticeCategory(context.Context, *ListNoticeCategoryRequest) (*ListNoticeCategoryReply, error)
-	// ListNoticeCategoryOptions Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
-	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
-	//
-	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
-	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
-	//
-	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
-	// registration order decides which matches first.
-	ListNoticeCategoryOptions(context.Context, *ListNoticeCategoryOptionsRequest) (*ListNoticeCategoryOptionsReply, error)
 }
 
 func RegisterNoticeServiceHTTPServer(s *http.Server, srv NoticeServiceHTTPServer) {
@@ -68,10 +42,6 @@ func RegisterNoticeServiceHTTPServer(s *http.Server, srv NoticeServiceHTTPServer
 	r.Handle("POST", "/v1/notices", _NoticeService_CreateNotice0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/v1/notices/{id}", _NoticeService_DeleteNotice0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/notices/batch-delete", _NoticeService_BatchDeleteNotice0_HTTP_Handler(srv))
-	r.Handle("GET", "/v1/notices/categories/options", _NoticeService_ListNoticeCategoryOptions0_HTTP_Handler(srv))
-	r.Handle("GET", "/v1/notices/categories", _NoticeService_ListNoticeCategory0_HTTP_Handler(srv))
-	r.Handle("POST", "/v1/notices/categories", _NoticeService_CreateNoticeCategory0_HTTP_Handler(srv))
-	r.Handle("DELETE", "/v1/notices/categories/{id}", _NoticeService_DeleteNoticeCategory0_HTTP_Handler(srv))
 }
 
 func _NoticeService_ListNotice0_HTTP_Handler(srv NoticeServiceHTTPServer) func(ctx http.Context) error {
@@ -153,85 +123,6 @@ func _NoticeService_BatchDeleteNotice0_HTTP_Handler(srv NoticeServiceHTTPServer)
 	}
 }
 
-func _NoticeService_ListNoticeCategoryOptions0_HTTP_Handler(srv NoticeServiceHTTPServer) func(ctx http.Context) error {
-	return func(ctx http.Context) error {
-		var in ListNoticeCategoryOptionsRequest
-		if err := ctx.BindQuery(&in); err != nil {
-			return err
-		}
-		http.SetOperation(ctx, OperationNoticeServiceListNoticeCategoryOptions)
-		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
-			return srv.ListNoticeCategoryOptions(ctx, req.(*ListNoticeCategoryOptionsRequest))
-		})
-		out, err := h(ctx, &in)
-		if err != nil {
-			return err
-		}
-		reply := out.(*ListNoticeCategoryOptionsReply)
-		return ctx.Result(200, reply)
-	}
-}
-
-func _NoticeService_ListNoticeCategory0_HTTP_Handler(srv NoticeServiceHTTPServer) func(ctx http.Context) error {
-	return func(ctx http.Context) error {
-		var in ListNoticeCategoryRequest
-		if err := ctx.BindQuery(&in); err != nil {
-			return err
-		}
-		http.SetOperation(ctx, OperationNoticeServiceListNoticeCategory)
-		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
-			return srv.ListNoticeCategory(ctx, req.(*ListNoticeCategoryRequest))
-		})
-		out, err := h(ctx, &in)
-		if err != nil {
-			return err
-		}
-		reply := out.(*ListNoticeCategoryReply)
-		return ctx.Result(200, reply)
-	}
-}
-
-func _NoticeService_CreateNoticeCategory0_HTTP_Handler(srv NoticeServiceHTTPServer) func(ctx http.Context) error {
-	return func(ctx http.Context) error {
-		var in CreateNoticeCategoryRequest
-		if err := ctx.Bind(&in); err != nil {
-			return err
-		}
-		http.SetOperation(ctx, OperationNoticeServiceCreateNoticeCategory)
-		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
-			return srv.CreateNoticeCategory(ctx, req.(*CreateNoticeCategoryRequest))
-		})
-		out, err := h(ctx, &in)
-		if err != nil {
-			return err
-		}
-		reply := out.(*NoticeCategoryReply)
-		return ctx.Result(200, reply)
-	}
-}
-
-func _NoticeService_DeleteNoticeCategory0_HTTP_Handler(srv NoticeServiceHTTPServer) func(ctx http.Context) error {
-	return func(ctx http.Context) error {
-		var in DeleteNoticeCategoryRequest
-		if err := ctx.BindQuery(&in); err != nil {
-			return err
-		}
-		if err := ctx.BindVars(&in); err != nil {
-			return err
-		}
-		http.SetOperation(ctx, OperationNoticeServiceDeleteNoticeCategory)
-		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
-			return srv.DeleteNoticeCategory(ctx, req.(*DeleteNoticeCategoryRequest))
-		})
-		out, err := h(ctx, &in)
-		if err != nil {
-			return err
-		}
-		reply := out.(*emptypb.Empty)
-		return ctx.Result(200, reply)
-	}
-}
-
 type NoticeServiceHTTPClient interface {
 	// BatchDeleteNotice Batch delete from the table's multi-select calls this, **not** a frontend loop over DeleteNotice: a loop writes N
 	// audit entries, and an in-between state like "2 deleted, the 3rd failed" cannot be explained to the person using
@@ -241,30 +132,8 @@ type NoticeServiceHTTPClient interface {
 	// collide with `/v1/notices/{id}`, which is a DELETE.
 	BatchDeleteNotice(ctx context.Context, req *BatchDeleteNoticeRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	CreateNotice(ctx context.Context, req *CreateNoticeRequest, opts ...http.CallOption) (rsp *NoticeReply, err error)
-	CreateNoticeCategory(ctx context.Context, req *CreateNoticeCategoryRequest, opts ...http.CallOption) (rsp *NoticeCategoryReply, err error)
 	DeleteNotice(ctx context.Context, req *DeleteNoticeRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
-	// DeleteNoticeCategory Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
-	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
-	DeleteNoticeCategory(ctx context.Context, req *DeleteNoticeCategoryRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	ListNotice(ctx context.Context, req *ListNoticeRequest, opts ...http.CallOption) (rsp *ListNoticeReply, err error)
-	// ListNoticeCategory Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
-	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
-	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
-	// cannot be picked; with the option set as the management list, people with only view permission would see the
-	// management surface.
-	//
-	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
-	// notice list's use of spec.ResourceIDs is another use of the same grant).
-	ListNoticeCategory(ctx context.Context, req *ListNoticeCategoryRequest, opts ...http.CallOption) (rsp *ListNoticeCategoryReply, err error)
-	// ListNoticeCategoryOptions Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
-	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
-	//
-	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
-	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
-	//
-	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
-	// registration order decides which matches first.
-	ListNoticeCategoryOptions(ctx context.Context, req *ListNoticeCategoryOptionsRequest, opts ...http.CallOption) (rsp *ListNoticeCategoryOptionsReply, err error)
 }
 
 type NoticeServiceHTTPClientImpl struct {
@@ -315,23 +184,6 @@ func (c *NoticeServiceHTTPClientImpl) CreateNotice(ctx context.Context, in *Crea
 	return &out, nil
 }
 
-func (c *NoticeServiceHTTPClientImpl) CreateNoticeCategory(ctx context.Context, in *CreateNoticeCategoryRequest, opts ...http.CallOption) (*NoticeCategoryReply, error) {
-	var out NoticeCategoryReply
-	pattern := "/v1/notices/categories"
-	path := http.BuildPath(pattern, in)
-	opts = append([]http.CallOption{
-		http.Accept("application/protojson"),
-		http.ContentType("application/protojson"),
-		http.Operation(OperationNoticeServiceCreateNoticeCategory),
-		http.PathTemplate(pattern),
-	}, opts...)
-	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
 func (c *NoticeServiceHTTPClientImpl) DeleteNotice(ctx context.Context, in *DeleteNoticeRequest, opts ...http.CallOption) (*emptypb.Empty, error) {
 	var out emptypb.Empty
 	pattern := "/v1/notices/{id}"
@@ -339,24 +191,6 @@ func (c *NoticeServiceHTTPClientImpl) DeleteNotice(ctx context.Context, in *Dele
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationNoticeServiceDeleteNotice),
-		http.PathTemplate(pattern),
-	}, opts...)
-	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
-// DeleteNoticeCategory Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
-// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
-func (c *NoticeServiceHTTPClientImpl) DeleteNoticeCategory(ctx context.Context, in *DeleteNoticeCategoryRequest, opts ...http.CallOption) (*emptypb.Empty, error) {
-	var out emptypb.Empty
-	pattern := "/v1/notices/categories/{id}"
-	path := http.BuildPath(pattern, in, http.WithQueryParams())
-	opts = append([]http.CallOption{
-		http.Accept("application/protojson"),
-		http.Operation(OperationNoticeServiceDeleteNoticeCategory),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
@@ -382,6 +216,191 @@ func (c *NoticeServiceHTTPClientImpl) ListNotice(ctx context.Context, in *ListNo
 	return &out, nil
 }
 
+const OperationNoticeCategoryServiceCreateNoticeCategory = "/api.admin_app.v1.NoticeCategoryService/CreateNoticeCategory"
+const OperationNoticeCategoryServiceDeleteNoticeCategory = "/api.admin_app.v1.NoticeCategoryService/DeleteNoticeCategory"
+const OperationNoticeCategoryServiceListNoticeCategory = "/api.admin_app.v1.NoticeCategoryService/ListNoticeCategory"
+const OperationNoticeCategoryServiceListNoticeCategoryOptions = "/api.admin_app.v1.NoticeCategoryService/ListNoticeCategoryOptions"
+
+type NoticeCategoryServiceHTTPServer interface {
+	CreateNoticeCategory(context.Context, *CreateNoticeCategoryRequest) (*NoticeCategoryReply, error)
+	// DeleteNoticeCategory Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
+	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
+	DeleteNoticeCategory(context.Context, *DeleteNoticeCategoryRequest) (*emptypb.Empty, error)
+	// ListNoticeCategory Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
+	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
+	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
+	// cannot be picked; with the option set as the management list, people with only view permission would see the
+	// management surface.
+	//
+	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
+	// notice list's use of spec.ResourceIDs is another use of the same grant).
+	ListNoticeCategory(context.Context, *ListNoticeCategoryRequest) (*ListNoticeCategoryReply, error)
+	// ListNoticeCategoryOptions Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
+	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
+	//
+	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
+	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
+	//
+	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
+	// registration order decides which matches first.
+	ListNoticeCategoryOptions(context.Context, *ListNoticeCategoryOptionsRequest) (*ListNoticeCategoryOptionsReply, error)
+}
+
+func RegisterNoticeCategoryServiceHTTPServer(s *http.Server, srv NoticeCategoryServiceHTTPServer) {
+	r := s.Route("/")
+	r.Handle("GET", "/v1/notices/categories/options", _NoticeCategoryService_ListNoticeCategoryOptions0_HTTP_Handler(srv))
+	r.Handle("GET", "/v1/notices/categories", _NoticeCategoryService_ListNoticeCategory0_HTTP_Handler(srv))
+	r.Handle("POST", "/v1/notices/categories", _NoticeCategoryService_CreateNoticeCategory0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/v1/notices/categories/{id}", _NoticeCategoryService_DeleteNoticeCategory0_HTTP_Handler(srv))
+}
+
+func _NoticeCategoryService_ListNoticeCategoryOptions0_HTTP_Handler(srv NoticeCategoryServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListNoticeCategoryOptionsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationNoticeCategoryServiceListNoticeCategoryOptions)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListNoticeCategoryOptions(ctx, req.(*ListNoticeCategoryOptionsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListNoticeCategoryOptionsReply)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _NoticeCategoryService_ListNoticeCategory0_HTTP_Handler(srv NoticeCategoryServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListNoticeCategoryRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationNoticeCategoryServiceListNoticeCategory)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListNoticeCategory(ctx, req.(*ListNoticeCategoryRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListNoticeCategoryReply)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _NoticeCategoryService_CreateNoticeCategory0_HTTP_Handler(srv NoticeCategoryServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateNoticeCategoryRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationNoticeCategoryServiceCreateNoticeCategory)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateNoticeCategory(ctx, req.(*CreateNoticeCategoryRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*NoticeCategoryReply)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _NoticeCategoryService_DeleteNoticeCategory0_HTTP_Handler(srv NoticeCategoryServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in DeleteNoticeCategoryRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationNoticeCategoryServiceDeleteNoticeCategory)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.DeleteNoticeCategory(ctx, req.(*DeleteNoticeCategoryRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*emptypb.Empty)
+		return ctx.Result(200, reply)
+	}
+}
+
+type NoticeCategoryServiceHTTPClient interface {
+	CreateNoticeCategory(ctx context.Context, req *CreateNoticeCategoryRequest, opts ...http.CallOption) (rsp *NoticeCategoryReply, err error)
+	// DeleteNoticeCategory Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
+	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
+	DeleteNoticeCategory(ctx context.Context, req *DeleteNoticeCategoryRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
+	// ListNoticeCategory Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
+	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
+	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
+	// cannot be picked; with the option set as the management list, people with only view permission would see the
+	// management surface.
+	//
+	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
+	// notice list's use of spec.ResourceIDs is another use of the same grant).
+	ListNoticeCategory(ctx context.Context, req *ListNoticeCategoryRequest, opts ...http.CallOption) (rsp *ListNoticeCategoryReply, err error)
+	// ListNoticeCategoryOptions Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
+	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
+	//
+	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
+	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
+	//
+	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
+	// registration order decides which matches first.
+	ListNoticeCategoryOptions(ctx context.Context, req *ListNoticeCategoryOptionsRequest, opts ...http.CallOption) (rsp *ListNoticeCategoryOptionsReply, err error)
+}
+
+type NoticeCategoryServiceHTTPClientImpl struct {
+	cc *http.Client
+}
+
+func NewNoticeCategoryServiceHTTPClient(client *http.Client) NoticeCategoryServiceHTTPClient {
+	return &NoticeCategoryServiceHTTPClientImpl{client}
+}
+
+func (c *NoticeCategoryServiceHTTPClientImpl) CreateNoticeCategory(ctx context.Context, in *CreateNoticeCategoryRequest, opts ...http.CallOption) (*NoticeCategoryReply, error) {
+	var out NoticeCategoryReply
+	pattern := "/v1/notices/categories"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationNoticeCategoryServiceCreateNoticeCategory),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeleteNoticeCategory Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
+// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
+func (c *NoticeCategoryServiceHTTPClientImpl) DeleteNoticeCategory(ctx context.Context, in *DeleteNoticeCategoryRequest, opts ...http.CallOption) (*emptypb.Empty, error) {
+	var out emptypb.Empty
+	pattern := "/v1/notices/categories/{id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationNoticeCategoryServiceDeleteNoticeCategory),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListNoticeCategory Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
 // category management dialog (create/delete). It and the option set above are two uses of the same data, split into
 // two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
@@ -390,13 +409,13 @@ func (c *NoticeServiceHTTPClientImpl) ListNotice(ctx context.Context, in *ListNo
 //
 // Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
 // notice list's use of spec.ResourceIDs is another use of the same grant).
-func (c *NoticeServiceHTTPClientImpl) ListNoticeCategory(ctx context.Context, in *ListNoticeCategoryRequest, opts ...http.CallOption) (*ListNoticeCategoryReply, error) {
+func (c *NoticeCategoryServiceHTTPClientImpl) ListNoticeCategory(ctx context.Context, in *ListNoticeCategoryRequest, opts ...http.CallOption) (*ListNoticeCategoryReply, error) {
 	var out ListNoticeCategoryReply
 	pattern := "/v1/notices/categories"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
-		http.Operation(OperationNoticeServiceListNoticeCategory),
+		http.Operation(OperationNoticeCategoryServiceListNoticeCategory),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -414,13 +433,13 @@ func (c *NoticeServiceHTTPClientImpl) ListNoticeCategory(ctx context.Context, in
 //
 // Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
 // registration order decides which matches first.
-func (c *NoticeServiceHTTPClientImpl) ListNoticeCategoryOptions(ctx context.Context, in *ListNoticeCategoryOptionsRequest, opts ...http.CallOption) (*ListNoticeCategoryOptionsReply, error) {
+func (c *NoticeCategoryServiceHTTPClientImpl) ListNoticeCategoryOptions(ctx context.Context, in *ListNoticeCategoryOptionsRequest, opts ...http.CallOption) (*ListNoticeCategoryOptionsReply, error) {
 	var out ListNoticeCategoryOptionsReply
 	pattern := "/v1/notices/categories/options"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
-		http.Operation(OperationNoticeServiceListNoticeCategoryOptions),
+		http.Operation(OperationNoticeCategoryServiceListNoticeCategoryOptions),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

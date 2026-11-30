@@ -38,12 +38,11 @@ databases at the storage boundary; this page covers only what the admin adds. `<
 - **service**: permission checks belong to the authz middleware and the `perm` registry, not to service tests; all a
   service test can check is that the scope it received is passed down unchanged.
 
-**`cmd/<app>/registration_test.go` seals di.go's own `registerPermissions` against di.go's own `httpServices`**; a new
-business module passes `nil` there for each parameter it adds to either function (the `httpServices` call in
-`servedOperations`, the `registerPermissions` call in `registerAll`) and changes nothing else: an unregistered code in
-the binding table, an unowned endpoint or a cross-module dependency passes each unit test on its own and would fail only
-when the binary starts; this test exists to close that gap. The completeness of the kernel entries for permission codes
-and audit actions is tested here too.
+**`cmd/<app>/registration_test.go` registers and seals di.go's own `newBusiness`**; a new business module passes `nil`
+there for each parameter it adds to `newBusiness` (the `business` function) and changes nothing else: an unregistered
+code in the binding table, an unowned endpoint or a cross-module dependency passes each unit test on its own and would
+fail only when the binary starts; this test exists to close that gap. The completeness of the kernel entries for
+permission codes and audit actions is tested here too.
 
 ## Real-database tests
 

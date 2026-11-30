@@ -14,6 +14,11 @@ type Principal struct {
 	RoleIDs []int64
 }
 
+// Has reports whether the principal holds the code: root holds every code (its Perms set is empty), anyone else
+// only what Perms lists. Check permissions with it, never with Perms.Has, which refuses root; the frontend's has is the
+// same rule.
+func (p *Principal) Has(code Code) bool { return p.IsRoot || p.Perms.Has(code) }
+
 type principalKey struct{}
 
 // NewContext stores the principal in the context.

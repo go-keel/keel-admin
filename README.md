@@ -196,7 +196,7 @@ imports the compiler now reports as unused. Three steps, in this order:
 2. **Fix the interwoven places by compile errors.** In this step the compiler is the marker; it reports one batch
    per run, so delete and run again until it passes:
    - Backend: `go vet ./...` (which compiles test files too) points at the broken references in
-     `internal/data/model.go`, `internal/service/http.go`, `cmd/admin/di.go` and `cmd/admin/registration_test.go`;
+     `internal/data/model.go`, `internal/service/module.go`, `cmd/admin/di.go` and `cmd/admin/registration_test.go`;
      delete them one by one (`model.go` stays as the home of your POs). For `cmd/admin` it reports one error per run,
      so expect several rounds. Then run `go vet -tags e2e ./...` the same way: the end-to-end tests under `e2e/`
      compile only with their build tag.
@@ -208,8 +208,8 @@ imports the compiler now reports as unused. Three steps, in this order:
    When the compiler reports `bizDB` as "declared and not used", **do not delete it**: it is the business database
    connection (both databases are required, see `docs/adr/admin-0002-two-databases-and-default-ownership.md`), and
    the first business module needs it. Hold it with a `_ = bizDB` line after its construction, and delete that line
-   when you wire in the first business module. The resolver of business data scopes stays on the kernel as
-   `kernel.ScopeUseCase`, with nothing to hold.
+   when you wire in the first business module. The data-scope resolver and the grant revoker stay on the kernel as
+   `kernel.Scope` and `kernel.GrantRevoker`, with nothing to hold.
 
 3. **Delete the leftovers the compiler cannot see.** Error codes, sentinel errors and their mappings, i18n entries,
    table statements, menus and frontend text still compile after the examples are gone. Delete each place marked
@@ -231,8 +231,9 @@ imports the compiler now reports as unused. Three steps, in this order:
    example) and "Quick start" for your service; "Delete the examples" can go, while "Fork into your own repo" stays:
    `make rename` points at it.
 
-   What is left empty stays as the place for your first module: `internal/biz/errors.go`, `internal/data/model.go`
-   and `internal/service/http.go` with only their package clause and comments, `migrations/business/mysql/0_schema.sql`
+   What is left empty stays as the place for your first module: `internal/biz/errors.go`, `internal/data/model.go`,
+   `internal/service/module.go` and `internal/service/errors.go` with only their package clause and comments, `Domains` in
+   `internal/biz/domains.go` with no entries, `migrations/business/mysql/0_schema.sql`
    with only `SET NAMES` and `migrations/business/postgres/0_schema.sql` with only the `ci` collation, the empty `nav: {}` in `web/src/locales/app/` and the `registerTimeZones()` call with no
    entries. Delete the emptied `notices/` directory under `web/src/routes/_app/`. Finally run `make check test`.
 

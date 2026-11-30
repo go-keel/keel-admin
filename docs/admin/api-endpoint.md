@@ -21,11 +21,11 @@ On top of the guide's steps:
 1. **`make proto` also generates the frontend's `web/src/generated/`** (OpenAPI types and the reason union type);
    these generated artifacts are never edited by hand. `make proto` fails when the frontend dependencies are not
    installed, because it uses the frontend's openapi-typescript.
-2. **HTTP registration goes in the business area's `internal/service/http.go`** and is appended by
-   `cmd/<app>/di.go` after the kernel's list; `internal/server/` stays untouched (see `docs/admin/assembly.md`).
+2. **HTTP registration goes in the module's `server.Module` in the business area's `internal/service/module.go`**;
+   the kernel mounts it after its own services. `internal/server/` stays untouched (see `docs/admin/assembly.md`).
 3. **The permission binding is a required step**: every endpoint has one line in `perm.Bindings` in
    `internal/service/<domain>_perm.go`, its permission code is declared in `internal/biz/<domain>.go`, and both are
-   registered through `perm.MustRegister`. **An endpoint with neither a binding nor `allow_anonymous` fails
+   handed to the kernel in the same `server.Module`. **An endpoint with neither a binding nor `allow_anonymous` fails
    startup** (`perm.operation-unowned`). Full steps in `docs/admin/permission.md`.
 4. **Business error reasons go in the business package's `error_reason.proto`**, never the kernel's; see
    `docs/admin/errors.md`.

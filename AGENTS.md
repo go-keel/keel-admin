@@ -115,7 +115,8 @@ business proto package directory under `api/` (beside the kernel's `keel_admin`)
   contracts `api/keel_admin/v1/`, the admin database's complete schema `migrations/admin/`, and the frontend kernel
   (`docs/admin/shell.md`, "Frontend zones").
 - **Business modules live in the business area** (`internal/biz|data|service/`, `web/src/routes/_app/` outside `sys/`,
-  `web/src/locales/app/`), never in the kernel; their registration is appended in `internal/service/http.go`.
+  `web/src/locales/app/`), never in the kernel; each is handed to the kernel as one `server.Module`
+  (`internal/service/module.go`).
 
 ### Read before you act (admin)
 
@@ -175,7 +176,8 @@ them (`README.md`, "Delete the examples"; files are marked `Example file: delete
 
 - **Notices (notices and categories)**: a complete business module through endpoints, permission codes, data scope
   (categories are an explicitly assigned resource; notices are gated by `category_id`), audit and frontend pages.
-  Backend `api/admin_app/v1/notice.proto` → `internal/service/notice.go`, `internal/service/notice_perm.go` →
+  Backend `api/admin_app/v1/notice.proto` → `internal/service/notice.go`, `notice_category.go`, `notice_perm.go`,
+  `NoticeModule` in `module.go` →
   `internal/biz/notice.go` → `internal/data/notice.go`, `internal/data/model.go`; tests `internal/biz/notice_test.go`,
   `internal/data/notice_integration_test.go` (MySQL and PostgreSQL, under `make integration`); table scripts
   `migrations/business/{mysql,postgres}/0_schema.sql`; frontend `web/src/routes/_app/notices/` and the two notice

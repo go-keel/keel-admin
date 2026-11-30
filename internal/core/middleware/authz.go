@@ -152,13 +152,10 @@ func Authz(stepUp StepUpVerifier) mw.Middleware {
 					return nil, localized(ctx, ErrOTPBad, "ErrOTPInvalid")
 				}
 			}
-			if p.IsRoot {
-				return next(ctx, req) // root bypasses dimensions 1-3 (audit still applies)
-			}
-			if reqd.RootOnly {
+			if reqd.RootOnly && !p.IsRoot {
 				return nil, localized(ctx, ErrNotRoot, "ErrNotRoot")
 			}
-			if !matches(p.Perms, reqd) {
+			if !matches(p, reqd) { // root holds every code (perm.Principal.Has); audit still applies
 				return nil, localized(ctx, ErrForbidden, "ErrForbidden")
 			}
 			return next(ctx, req)
@@ -166,20 +163,20 @@ func Authz(stepUp StepUpVerifier) mw.Middleware {
 	}
 }
 
-func matches(set perm.Set, r perm.Requirement) bool {
+func matches(p *perm.Principal, r perm.Requirement) bool {
 	if len(r.Codes) == 0 {
 		return true
 	}
 	if r.AllOf {
 		for _, c := range r.Codes {
-			if !set.Has(c) {
+			if !p.Has(c) {
 				return false
 			}
 		}
 		return true
 	}
 	for _, c := range r.Codes {
-		if set.Has(c) {
+		if p.Has(c) {
 			return true
 		}
 	}

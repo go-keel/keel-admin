@@ -78,12 +78,16 @@ const (
     PermArticleDelete perm.Code = "cms:article:delete"
 )
 
-// Groups. The first module in business domain cms declares the domain entry; any other module joining cms declares
-// only its own Module entry (declaring the same group twice panics). There is no display name field: the display
-// name is derived from the slug as an i18n key, with entries added in internal/i18n.
+// Groups: the module's own group only. The business domain cms is declared once in internal/biz/domains.go
+// (Domains), never by a module, so no module owns a domain another module shares. There is no display name field:
+// the display name is derived from the slug as an i18n key, with entries added in internal/i18n.
 var ArticleGroups = []perm.Group{
-    {Domain: "cms", Sort: 10},
     {Domain: "cms", Module: "article"},
+}
+
+// internal/biz/domains.go: each business domain once
+var Domains = []perm.Group{
+    {Domain: "cms", Sort: 10},
 }
 
 // create/delete both depend on view (here a prerequisite code in the same module; dependencies across modules and
@@ -97,16 +101,16 @@ var ArticlePerms = []perm.Permission{
 }
 
 // Articles are an anchored resource (the table carries owner_user_id/owner_dept_id directly), so both anchors are
-// declared; categories are an explicit assignment resource (Anchors=0 + ListGrantable, see below). NameKey is the
-// i18n message ID of the display name. A function rather than a package variable: the closures capture the repo, so
-// di.go calls it after constructing the repo.
+// declared; categories are an explicit assignment resource (Anchors=0 + ListGrantable, see below). A function
+// rather than a package variable: the closures capture the repo, so the module constructor calls it with the repo
+// di.go built.
 func ArticleResourceDefs(repo ArticleRepo) []perm.ResourceDef {
     return []perm.ResourceDef{
-        {Res: ResArticle, NameKey: "resource.article", Anchors: perm.AnchorSelf | perm.AnchorDept,
+        {Res: ResArticle, Anchors: perm.AnchorSelf | perm.AnchorDept,
             DeptOccupancy: func(ctx context.Context, deptID int64) (bool, error) {
                 return repo.HasInDept(ctx, deptID)
             }},
-        {Res: ResArticleCategory, NameKey: "resource.article_category",
+        {Res: ResArticleCategory,
             ListGrantable: func(ctx context.Context) ([]perm.GrantOption, error) {
                 cats, err := repo.AllCategories(ctx)
                 // ... map to []perm.GrantOption{ID, Label}
@@ -124,7 +128,8 @@ fails at startup.
 
 **About Group**: business domains and modules **are only groups, not permissions**: they cannot be granted, the
 registry has no Permission for them, and on the grant screen they serve only as expandable containers and select-all
-entries. They need only a slug and a sort value, registered through `perm.MustRegisterGroups` (step 7). `Seal()`
+entries. They need only a slug and a sort value: the module's group in `server.Module.Groups`, the business domain
+in `Domains` (step 7). `Seal()`
 requires the business domain and module of every code to be declared as groups; a missing declaration is a startup
 error rather than a bare slug silently shown on screen.
 
@@ -154,9 +159,10 @@ The kernel orders the actions within a module itself, not by the declaration ord
 (`permission-model/function-permissions.md` §4.3.2). Standard CRUD actions use `view/create/update/delete`; do not add
 numeric prefixes to codes or reorder the slice to adjust the screen.
 
-**About `NameKey`**: the resource's display name on the data scope screen, as an i18n message ID (not a literal name).
-`ListResources` translates it on the spot by the request's `Accept-Language` and returns it as `name`; the business
-only adds the entry in `internal/i18n/app.*.toml`. Left empty, the screen falls back to the slug. The friendly names of
+**The display name** on the data scope screen is an i18n entry whose ID derives from the slug (`resource.<slug>`,
+`perm.ResourceDef.NameKey()`), like permission and group names. `ListResources` translates it on the spot by the
+request's `Accept-Language` and returns it as `name`; the business only adds the entry in `internal/i18n/app.*.toml`.
+Without the entry, the screen falls back to the slug. The friendly names of
 the scope types (SELF/ALL_SUB...) are a fixed frontend enum, already in the kernel texts.
 
 **About `ListGrantable`**: declares that the resource can be granted by **explicit assignment** (`RESOURCE_GRANT`) and
@@ -179,7 +185,7 @@ only when declared**:
   column (owner column) or a business-built `ScopeResolver`; do not work around the limit. Massive instance sets
   (customers / orders) should never be registered as explicit assignment resources in the first place.
 - **Cleanup contract**: after the business deletes a grantable instance, it calls the kernel port `perm.GrantRevoker`
-  (injected the same way as `ScopeResolver`; the kernel's `ScopeUseCase` implements both) to remove every role's grant
+  (injected the same way as `ScopeResolver`: `kernel.GrantRevoker`) to remove every role's grant
   rows for it. Only the kernel reads and writes the `sys_*` tables; the business requests cleanup and does not delete
   directly. The two steps span databases with no shared transaction: delete the instance first, then revoke the grants
   (see `docs/admin/domain-model.md` "No transactions across databases").
@@ -215,7 +221,7 @@ type ArticleRepo interface {
     // ...Get, category CRUD, AllCategories, HasInDept
 }
 
-// scope/revoker are injected as core/perm interfaces (the kernel implements both with ScopeUseCase);
+// scope/revoker are injected as core/perm interfaces (kernel.Scope and kernel.GrantRevoker);
 // the business area depends only on core/perm interfaces and does not import core/sys.
 type ArticleUseCase struct {
     repo    ArticleRepo
@@ -297,7 +303,9 @@ tables across databases (`docs/admin/domain-model.md`).
 
 The service only takes the operator out of ctx with `perm.Current(ctx)` and passes the `*perm.Principal` to the use
 case (its error maps to 401 "sign in first" in the kernel's sentinel group, so return it as is); the decision is made
-in the authz middleware, not in the service. The operation → code
+in the authz middleware, not in the service. Where code does check a code itself (a raw route, a field shown only to
+some), it asks `p.Has(code)`: root holds every code, while its `Perms` set is empty, so `p.Perms.Has` would refuse
+root. The operation → code
 bindings **go in a separate file**:
 
 ```go
@@ -318,7 +326,10 @@ default).
 Write operations add `Audit: true`, which records `sys_audit_log` automatically after success (see
 `permission-model/sessions-and-audit.md` §9); read operations do not. With `Audit: true`, also register the action
 display name `audit.act.<Service>.<Method>` in `internal/i18n/app.en.toml` and `app.zh-CN.toml` (a new Service also
-needs the target type name `audit.tt.<Target>`). `TestAuditedOperationsHaveLocalizedNames` checks only the kernel's
+needs the target type name `audit.tt.<Target>`).
+**One service per audited entity**: the target type comes from the service name (`ArticleService` → `Article`), so
+writes to a second entity (categories of articles) go in a service of their own (`ArticleCategoryService`), or the
+log would record a category's ID as an `Article`. `TestAuditedOperationsHaveLocalizedNames` checks only the kernel's
 entries: a missing business entry is not reported and the audit list falls back to the raw `Service.Method`, so a
 derived repo that wants a guarantee adds its own check.
 
@@ -365,59 +376,51 @@ The names `owner_user_id`/`owner_dept_id` match the anchors (the `Anchors` decla
 column names use `ApplyScopeWith` instead of forcing a rename. Where the script goes and how it is organized: see
 `docs/admin/domain-model.md`.
 
-## 7. di.go: register permissions and wire dependencies
+## 7. di.go: wire dependencies and hand the module to the kernel
 
 ```go
 // cmd/<app>/di.go (excerpt; business area packages share names with core/sys, so by convention they are imported
 // as nbiz/ndata/nsvc)
 articleRepo := ndata.NewArticleRepo(bizData)
-// kernel.ScopeUseCase implements both perm.ScopeResolver and perm.GrantRevoker, so it is injected twice
-articleUseCase := nbiz.NewArticleUseCase(articleRepo, kernel.ScopeUseCase, kernel.ScopeUseCase)
+articleUseCase := nbiz.NewArticleUseCase(articleRepo, kernel.Scope, kernel.GrantRevoker)
 articleService := nsvc.NewArticleService(articleUseCase, kernel.RefRepo)
 
-registerPermissions(articleRepo) // ← pass the repos the new module's ResourceDefs need
-// … the chain …
-// kernel.NewHTTPServer mounts the kernel's services and these, and seals the registry against them
-httpSrv, err := kernel.NewHTTPServer(chain, httpServices(
-    articleService, // ← route mounting: pass the new module's service
-))
+business := newBusiness(articleService, articleRepo) // ← pass what the module's constructor takes
+// … the chain: kernel.Middleware(chain, business) …
+// kernel.NewHTTPServer registers every declaration, mounts the kernel's services and the modules', and seals
+httpSrv, err := kernel.NewHTTPServer(chain, business)
 
-// httpServices, further down in di.go: one line per business module
-func httpServices(article *nsvc.ArticleService) []server.HTTPService {
-    var services []server.HTTPService
-    services = append(services, nsvc.ArticleHTTP(article)) // ← a new business module adds this line
-    return services
-}
-
-// registerPermissions, further down in di.go: the only place a module registers its permissions
-func registerPermissions(articleRepo nbiz.ArticleRepo) {
-    server.RegisterKernelPermissions()           // kernel batch, already present, leave it alone
-    perm.MustRegisterGroups(nbiz.ArticleGroups)  // ← a new business module adds this line
-    perm.MustRegister(nbiz.ArticlePerms, nsvc.ArticleBindings, nbiz.ArticleResourceDefs(articleRepo)) // ← and this one
+// newBusiness, further down in di.go: the only place the business area is handed to the kernel
+func newBusiness(article *nsvc.ArticleService, articleRepo nbiz.ArticleRepo) server.Business {
+    return server.Business{
+        Domains: nbiz.Domains,
+        Modules: []server.Module{
+            nsvc.ArticleModule(article, articleRepo), // ← a new business module adds this line
+        },
+    }
 }
 ```
 
-- **Groups and permissions are registered separately**: groups are only organization, and several business modules can
-  hang their own modules under the same business domain. A missing group registration → `Seal()` fails, and startup
-  fails.
-- **Business modules use `perm.MustRegister`, not `perm.MustRegisterKernel`**: the latter is reserved for the kernel
-  batch, and a business code with the `sys:` prefix fails startup. `Seal()` runs once in `kernel.NewHTTPServer`,
-  after all registration, with every operation of the HTTP services it mounts (`perm.ServedOperations`). One with neither a
-  binding nor `allow_anonymous` fails startup (`perm.operation-unowned`), so a module left unregistered is found
-  before it answers 403 to everyone. A proto linked in only to call another service is not mounted, so it is not
-  checked.
-- `cmd/<app>/registration_test.go` seals the same `registerPermissions` (with nil repos) against the same
-  `httpServices` (with nil services): a new module passes `nil` there for each parameter it adds to either function
-  (`registerAll` calls `registerPermissions`, `servedOperations` calls `httpServices`); the kernel's services are
-  always included.
-- The other assembly rules (two databases, HTTP registration appended after the kernel's) are in
-  `docs/admin/assembly.md`.
+`nsvc.ArticleModule` (in `internal/service/module.go`) gathers the module's groups, codes, bindings, resources, HTTP
+services and error mappings into one `server.Module`; its shape is in `docs/admin/assembly.md`.
+
+- **A missing group** → `Seal()` fails, and startup fails: the module's group goes in its `Groups`, the business
+  domain in `Domains`.
+- **Business codes never use the `sys:` prefix**: it is reserved for the kernel batch, and a business code with it
+  fails startup. `Seal()` runs once in `kernel.NewHTTPServer`, after registering every declaration, with every
+  operation of the HTTP services it mounts (`perm.ServedOperations`). One with neither a binding nor
+  `allow_anonymous` fails startup (`perm.operation-unowned`), so a module left unbound is found before it answers 403
+  to everyone. A proto linked in only to call another service is not mounted, so it is not checked.
+- `cmd/<app>/registration_test.go` seals the same `newBusiness` (with nil arguments): a new module passes `nil` there
+  for each parameter it adds; the kernel's services are always included.
+- The other assembly rules (two databases, the chain) are in `docs/admin/assembly.md`.
 
 ## 8. Domain errors (if needed)
 
 Four changes in one commit: the sentinel in `internal/biz/errors.go`, the reason in the business package's
-`error_reason.proto` (its name must not reuse a kernel reason's), the mapping in `RegisterErrors` in
-`internal/service/errors.go`, and the text in `internal/i18n/app.*.toml`. Details in `docs/admin/errors.md`.
+`error_reason.proto` (its name must not reuse a kernel reason's), the mapping in the module's errors function in
+`internal/service/errors.go` (its `server.Module.Errors`), and the text in `internal/i18n/app.*.toml`. Details in
+`docs/admin/errors.md`.
 
 ## 9. Frontend: menu, permission filtering, pages
 
@@ -514,7 +517,7 @@ an id out of scope, the 404 domain error. In two layers:
 | 4 | GORM model (with owner columns) + repo implementation (`ApplyScope` on every path) | the `model.go` holding the PO + `internal/data/<domain>.go` |
 | 5 | transport adapter + operation→code bindings | `internal/service/<domain>.go` + `internal/service/<domain>_perm.go` |
 | 6 | table (owner_user_id/owner_dept_id + indexes) | business `0_schema.sql` (plus an incremental script once in production) |
-| 7 | `perm.MustRegisterGroups(...)` + `perm.MustRegister(...)` in `registerPermissions` + dependency wiring + route mounting | `cmd/<app>/di.go` |
+| 7 | `server.Module` constructor + business domain in `Domains` + dependency wiring + one line in `newBusiness` | `internal/service/module.go`, `internal/biz/domains.go`, `cmd/<app>/di.go` |
 | 8 | the four domain error changes | see `docs/admin/errors.md` |
 | 9 | codes in route `staticData` + `usePerm()` controls in pages + menu | `web/src/routes/_app/<domain>/`, `web/src/nav.ts` |
 | 10 | scope assertion tests | `internal/biz/<domain>_test.go`, `internal/data/<domain>_test.go` |

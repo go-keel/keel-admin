@@ -22,13 +22,6 @@ type ResourceDef struct {
 	Res     Resource
 	Anchors Anchor
 
-	// NameKey is the i18n message ID of the resource's display name (not a literal name). ListResources translates it
-	// into name on the spot by the request's Accept-Language, the same server-side localisation path as error
-	// messages. When empty, the frontend falls back to showing the slug; the permission configuration UI already
-	// treats the slug as the stable identifier, so a missing key misleads nobody. The business area fills it in when
-	// registering a resource and adds the entry to internal/i18n/app.*.toml.
-	NameKey string
-
 	// ListGrantable declares that the resource can be granted by explicit assignment (RESOURCE_GRANT) and returns the
 	// option set of grantable instances (the multi-select in the role data-scope UI).
 	//
@@ -53,6 +46,12 @@ type ResourceDef struct {
 	// the business package, so the dependency direction is not inverted. Seal does not require it to be non-nil.
 	DeptOccupancy func(ctx context.Context, deptID int64) (bool, error)
 }
+
+// NameKey is the i18n message id of the resource's display name, derived from the slug ("notice_category" →
+// "resource.notice_category") like Code.NameKey, so there is no hand-written key to disagree with the slug.
+// ListResources translates it by the request's Accept-Language; a missing entry gives an empty name and the frontend
+// shows the slug. The business area adds the entry to internal/i18n/app.*.toml.
+func (d ResourceDef) NameKey() string { return "resource." + string(d.Res) }
 
 // GrantOption is one grantable instance of a resource (candidate for the
 // explicit-grant picker). Label is the display name from business data (such as a category name), not an i18n

@@ -47,16 +47,20 @@ other = "Delete announcement"
 other = "Batch delete announcements"
 
 # Example: delete after forking
-[audit.act.NoticeService.CreateNoticeCategory]
+[audit.act.NoticeCategoryService.CreateNoticeCategory]
 other = "Create announcement category"
 
 # Example: delete after forking
-[audit.act.NoticeService.DeleteNoticeCategory]
+[audit.act.NoticeCategoryService.DeleteNoticeCategory]
 other = "Delete announcement category"
 
 # Example: delete after forking
 [audit.tt.Notice]
 other = "Announcement"
+
+# Example: delete after forking
+[audit.tt.NoticeCategory]
+other = "Announcement category"
 
 # ============ Permission tree display names (localized at read time by ListPermissions, see perm.Code.NameKey) ============
 # How keys derive and why they are quoted: see the comment of the same section in sys.en.toml.

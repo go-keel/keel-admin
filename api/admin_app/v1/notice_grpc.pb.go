@@ -22,14 +22,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	NoticeService_ListNotice_FullMethodName                = "/api.admin_app.v1.NoticeService/ListNotice"
-	NoticeService_CreateNotice_FullMethodName              = "/api.admin_app.v1.NoticeService/CreateNotice"
-	NoticeService_DeleteNotice_FullMethodName              = "/api.admin_app.v1.NoticeService/DeleteNotice"
-	NoticeService_BatchDeleteNotice_FullMethodName         = "/api.admin_app.v1.NoticeService/BatchDeleteNotice"
-	NoticeService_ListNoticeCategoryOptions_FullMethodName = "/api.admin_app.v1.NoticeService/ListNoticeCategoryOptions"
-	NoticeService_ListNoticeCategory_FullMethodName        = "/api.admin_app.v1.NoticeService/ListNoticeCategory"
-	NoticeService_CreateNoticeCategory_FullMethodName      = "/api.admin_app.v1.NoticeService/CreateNoticeCategory"
-	NoticeService_DeleteNoticeCategory_FullMethodName      = "/api.admin_app.v1.NoticeService/DeleteNoticeCategory"
+	NoticeService_ListNotice_FullMethodName        = "/api.admin_app.v1.NoticeService/ListNotice"
+	NoticeService_CreateNotice_FullMethodName      = "/api.admin_app.v1.NoticeService/CreateNotice"
+	NoticeService_DeleteNotice_FullMethodName      = "/api.admin_app.v1.NoticeService/DeleteNotice"
+	NoticeService_BatchDeleteNotice_FullMethodName = "/api.admin_app.v1.NoticeService/BatchDeleteNotice"
 )
 
 // NoticeServiceClient is the client API for NoticeService service.
@@ -41,10 +37,10 @@ const (
 // core/sys), demonstrating the default owner_user_id/owner_dept_id data
 // scope columns end to end.
 //
-// Categories demonstrate the second kind of data scope, explicit assignment (RESOURCE_GRANT): a category is
-// registered as a grantable resource (notice_category, Anchors=0 + ListGrantable callback), and a role ticks specific
-// categories in its data scope configuration; notice visibility = row-level scope (whose notices) ∩ category grants
-// (which categories).
+// Categories (NoticeCategoryService below) demonstrate the second kind of data scope, explicit assignment
+// (RESOURCE_GRANT): a category is registered as a grantable resource (notice_category, Anchors=0 + ListGrantable
+// callback), and a role ticks specific categories in its data scope configuration; notice visibility = row-level
+// scope (whose notices) ∩ category grants (which categories).
 type NoticeServiceClient interface {
 	ListNotice(ctx context.Context, in *ListNoticeRequest, opts ...grpc.CallOption) (*ListNoticeReply, error)
 	CreateNotice(ctx context.Context, in *CreateNoticeRequest, opts ...grpc.CallOption) (*NoticeReply, error)
@@ -56,28 +52,6 @@ type NoticeServiceClient interface {
 	// POST rather than DELETE: a DELETE with a body is unreliable through proxies and some clients. The path does not
 	// collide with `/v1/notices/{id}`, which is a DELETE.
 	BatchDeleteNotice(ctx context.Context, in *BatchDeleteNoticeRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	// Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
-	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
-	//
-	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
-	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
-	//
-	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
-	// registration order decides which matches first.
-	ListNoticeCategoryOptions(ctx context.Context, in *ListNoticeCategoryOptionsRequest, opts ...grpc.CallOption) (*ListNoticeCategoryOptionsReply, error)
-	// Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
-	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
-	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
-	// cannot be picked; with the option set as the management list, people with only view permission would see the
-	// management surface.
-	//
-	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
-	// notice list's use of spec.ResourceIDs is another use of the same grant).
-	ListNoticeCategory(ctx context.Context, in *ListNoticeCategoryRequest, opts ...grpc.CallOption) (*ListNoticeCategoryReply, error)
-	CreateNoticeCategory(ctx context.Context, in *CreateNoticeCategoryRequest, opts ...grpc.CallOption) (*NoticeCategoryReply, error)
-	// Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
-	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
-	DeleteNoticeCategory(ctx context.Context, in *DeleteNoticeCategoryRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type noticeServiceClient struct {
@@ -128,46 +102,6 @@ func (c *noticeServiceClient) BatchDeleteNotice(ctx context.Context, in *BatchDe
 	return out, nil
 }
 
-func (c *noticeServiceClient) ListNoticeCategoryOptions(ctx context.Context, in *ListNoticeCategoryOptionsRequest, opts ...grpc.CallOption) (*ListNoticeCategoryOptionsReply, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListNoticeCategoryOptionsReply)
-	err := c.cc.Invoke(ctx, NoticeService_ListNoticeCategoryOptions_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *noticeServiceClient) ListNoticeCategory(ctx context.Context, in *ListNoticeCategoryRequest, opts ...grpc.CallOption) (*ListNoticeCategoryReply, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListNoticeCategoryReply)
-	err := c.cc.Invoke(ctx, NoticeService_ListNoticeCategory_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *noticeServiceClient) CreateNoticeCategory(ctx context.Context, in *CreateNoticeCategoryRequest, opts ...grpc.CallOption) (*NoticeCategoryReply, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(NoticeCategoryReply)
-	err := c.cc.Invoke(ctx, NoticeService_CreateNoticeCategory_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *noticeServiceClient) DeleteNoticeCategory(ctx context.Context, in *DeleteNoticeCategoryRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, NoticeService_DeleteNoticeCategory_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // NoticeServiceServer is the server API for NoticeService service.
 // All implementations must embed UnimplementedNoticeServiceServer
 // for forward compatibility.
@@ -177,10 +111,10 @@ func (c *noticeServiceClient) DeleteNoticeCategory(ctx context.Context, in *Dele
 // core/sys), demonstrating the default owner_user_id/owner_dept_id data
 // scope columns end to end.
 //
-// Categories demonstrate the second kind of data scope, explicit assignment (RESOURCE_GRANT): a category is
-// registered as a grantable resource (notice_category, Anchors=0 + ListGrantable callback), and a role ticks specific
-// categories in its data scope configuration; notice visibility = row-level scope (whose notices) ∩ category grants
-// (which categories).
+// Categories (NoticeCategoryService below) demonstrate the second kind of data scope, explicit assignment
+// (RESOURCE_GRANT): a category is registered as a grantable resource (notice_category, Anchors=0 + ListGrantable
+// callback), and a role ticks specific categories in its data scope configuration; notice visibility = row-level
+// scope (whose notices) ∩ category grants (which categories).
 type NoticeServiceServer interface {
 	ListNotice(context.Context, *ListNoticeRequest) (*ListNoticeReply, error)
 	CreateNotice(context.Context, *CreateNoticeRequest) (*NoticeReply, error)
@@ -192,28 +126,6 @@ type NoticeServiceServer interface {
 	// POST rather than DELETE: a DELETE with a body is unreliable through proxies and some clients. The path does not
 	// collide with `/v1/notices/{id}`, which is a DELETE.
 	BatchDeleteNotice(context.Context, *BatchDeleteNoticeRequest) (*emptypb.Empty, error)
-	// Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
-	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
-	//
-	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
-	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
-	//
-	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
-	// registration order decides which matches first.
-	ListNoticeCategoryOptions(context.Context, *ListNoticeCategoryOptionsRequest) (*ListNoticeCategoryOptionsReply, error)
-	// Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
-	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
-	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
-	// cannot be picked; with the option set as the management list, people with only view permission would see the
-	// management surface.
-	//
-	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
-	// notice list's use of spec.ResourceIDs is another use of the same grant).
-	ListNoticeCategory(context.Context, *ListNoticeCategoryRequest) (*ListNoticeCategoryReply, error)
-	CreateNoticeCategory(context.Context, *CreateNoticeCategoryRequest) (*NoticeCategoryReply, error)
-	// Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
-	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
-	DeleteNoticeCategory(context.Context, *DeleteNoticeCategoryRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedNoticeServiceServer()
 }
 
@@ -235,18 +147,6 @@ func (UnimplementedNoticeServiceServer) DeleteNotice(context.Context, *DeleteNot
 }
 func (UnimplementedNoticeServiceServer) BatchDeleteNotice(context.Context, *BatchDeleteNoticeRequest) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method BatchDeleteNotice not implemented")
-}
-func (UnimplementedNoticeServiceServer) ListNoticeCategoryOptions(context.Context, *ListNoticeCategoryOptionsRequest) (*ListNoticeCategoryOptionsReply, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListNoticeCategoryOptions not implemented")
-}
-func (UnimplementedNoticeServiceServer) ListNoticeCategory(context.Context, *ListNoticeCategoryRequest) (*ListNoticeCategoryReply, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListNoticeCategory not implemented")
-}
-func (UnimplementedNoticeServiceServer) CreateNoticeCategory(context.Context, *CreateNoticeCategoryRequest) (*NoticeCategoryReply, error) {
-	return nil, status.Error(codes.Unimplemented, "method CreateNoticeCategory not implemented")
-}
-func (UnimplementedNoticeServiceServer) DeleteNoticeCategory(context.Context, *DeleteNoticeCategoryRequest) (*emptypb.Empty, error) {
-	return nil, status.Error(codes.Unimplemented, "method DeleteNoticeCategory not implemented")
 }
 func (UnimplementedNoticeServiceServer) mustEmbedUnimplementedNoticeServiceServer() {}
 func (UnimplementedNoticeServiceServer) testEmbeddedByValue()                       {}
@@ -341,78 +241,6 @@ func _NoticeService_BatchDeleteNotice_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
-func _NoticeService_ListNoticeCategoryOptions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListNoticeCategoryOptionsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(NoticeServiceServer).ListNoticeCategoryOptions(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: NoticeService_ListNoticeCategoryOptions_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NoticeServiceServer).ListNoticeCategoryOptions(ctx, req.(*ListNoticeCategoryOptionsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _NoticeService_ListNoticeCategory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListNoticeCategoryRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(NoticeServiceServer).ListNoticeCategory(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: NoticeService_ListNoticeCategory_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NoticeServiceServer).ListNoticeCategory(ctx, req.(*ListNoticeCategoryRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _NoticeService_CreateNoticeCategory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreateNoticeCategoryRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(NoticeServiceServer).CreateNoticeCategory(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: NoticeService_CreateNoticeCategory_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NoticeServiceServer).CreateNoticeCategory(ctx, req.(*CreateNoticeCategoryRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _NoticeService_DeleteNoticeCategory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(DeleteNoticeCategoryRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(NoticeServiceServer).DeleteNoticeCategory(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: NoticeService_DeleteNoticeCategory_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NoticeServiceServer).DeleteNoticeCategory(ctx, req.(*DeleteNoticeCategoryRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 // NoticeService_ServiceDesc is the grpc.ServiceDesc for NoticeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -436,21 +264,265 @@ var NoticeService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "BatchDeleteNotice",
 			Handler:    _NoticeService_BatchDeleteNotice_Handler,
 		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "admin_app/v1/notice.proto",
+}
+
+const (
+	NoticeCategoryService_ListNoticeCategoryOptions_FullMethodName = "/api.admin_app.v1.NoticeCategoryService/ListNoticeCategoryOptions"
+	NoticeCategoryService_ListNoticeCategory_FullMethodName        = "/api.admin_app.v1.NoticeCategoryService/ListNoticeCategory"
+	NoticeCategoryService_CreateNoticeCategory_FullMethodName      = "/api.admin_app.v1.NoticeCategoryService/CreateNoticeCategory"
+	NoticeCategoryService_DeleteNoticeCategory_FullMethodName      = "/api.admin_app.v1.NoticeCategoryService/DeleteNoticeCategory"
+)
+
+// NoticeCategoryServiceClient is the client API for NoticeCategoryService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// NoticeCategoryService manages notice categories. It is a service of its own, not part of NoticeService, because an
+// audit entry's target type comes from the service name (NoticeService → "Notice"): one service per audited entity,
+// so deleting a category is logged as a NoticeCategory, not a Notice. Same module and permission codes as notices.
+type NoticeCategoryServiceClient interface {
+	// Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
+	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
+	//
+	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
+	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
+	//
+	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
+	// registration order decides which matches first.
+	ListNoticeCategoryOptions(ctx context.Context, in *ListNoticeCategoryOptionsRequest, opts ...grpc.CallOption) (*ListNoticeCategoryOptionsReply, error)
+	// Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
+	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
+	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
+	// cannot be picked; with the option set as the management list, people with only view permission would see the
+	// management surface.
+	//
+	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
+	// notice list's use of spec.ResourceIDs is another use of the same grant).
+	ListNoticeCategory(ctx context.Context, in *ListNoticeCategoryRequest, opts ...grpc.CallOption) (*ListNoticeCategoryReply, error)
+	CreateNoticeCategory(ctx context.Context, in *CreateNoticeCategoryRequest, opts ...grpc.CallOption) (*NoticeCategoryReply, error)
+	// Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
+	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
+	DeleteNoticeCategory(ctx context.Context, in *DeleteNoticeCategoryRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+}
+
+type noticeCategoryServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewNoticeCategoryServiceClient(cc grpc.ClientConnInterface) NoticeCategoryServiceClient {
+	return &noticeCategoryServiceClient{cc}
+}
+
+func (c *noticeCategoryServiceClient) ListNoticeCategoryOptions(ctx context.Context, in *ListNoticeCategoryOptionsRequest, opts ...grpc.CallOption) (*ListNoticeCategoryOptionsReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListNoticeCategoryOptionsReply)
+	err := c.cc.Invoke(ctx, NoticeCategoryService_ListNoticeCategoryOptions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *noticeCategoryServiceClient) ListNoticeCategory(ctx context.Context, in *ListNoticeCategoryRequest, opts ...grpc.CallOption) (*ListNoticeCategoryReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListNoticeCategoryReply)
+	err := c.cc.Invoke(ctx, NoticeCategoryService_ListNoticeCategory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *noticeCategoryServiceClient) CreateNoticeCategory(ctx context.Context, in *CreateNoticeCategoryRequest, opts ...grpc.CallOption) (*NoticeCategoryReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(NoticeCategoryReply)
+	err := c.cc.Invoke(ctx, NoticeCategoryService_CreateNoticeCategory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *noticeCategoryServiceClient) DeleteNoticeCategory(ctx context.Context, in *DeleteNoticeCategoryRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, NoticeCategoryService_DeleteNoticeCategory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// NoticeCategoryServiceServer is the server API for NoticeCategoryService service.
+// All implementations must embed UnimplementedNoticeCategoryServiceServer
+// for forward compatibility.
+//
+// NoticeCategoryService manages notice categories. It is a service of its own, not part of NoticeService, because an
+// audit entry's target type comes from the service name (NoticeService → "Notice"): one service per audited entity,
+// so deleting a category is logged as a NoticeCategory, not a Notice. Same module and permission codes as notices.
+type NoticeCategoryServiceServer interface {
+	// Category options (id/name): used by the notice page's filter dropdown, the category selector of the submission
+	// form and the category names of list rows. An option set, unpaged: a dropdown must be able to pick any item.
+	//
+	// Bound to ops:notice:view (see notice_perm.go): the threshold follows **use**; this is data the notice page needs
+	// to render, so whoever can open the page can fetch it. Category **management** is another matter, see below.
+	//
+	// Must come before DeleteNoticeCategory: `/categories/options` and `/categories/{id}` have the same shape, and
+	// registration order decides which matches first.
+	ListNoticeCategoryOptions(context.Context, *ListNoticeCategoryOptionsRequest) (*ListNoticeCategoryOptionsReply, error)
+	// Category management list: shown paged, so paged on the server. Bound to ops:notice:category: it serves the
+	// category management dialog (create/delete). It and the option set above are two uses of the same data, split into
+	// two endpoints. Merging them breaks one side: with the management list as a dropdown, categories on page two
+	// cannot be picked; with the option set as the management list, people with only view permission would see the
+	// management surface.
+	//
+	// Both are filtered by the data scope (the same ScopeSpec filters local rows through permdata.ApplyScope; the
+	// notice list's use of spec.ResourceIDs is another use of the same grant).
+	ListNoticeCategory(context.Context, *ListNoticeCategoryRequest) (*ListNoticeCategoryReply, error)
+	CreateNoticeCategory(context.Context, *CreateNoticeCategoryRequest) (*NoticeCategoryReply, error)
+	// Deleting requires the category to have no notices; afterwards the category's explicit-assignment rows are cleaned
+	// up through the kernel's GrantRevoker port (business code never writes sys_* tables directly).
+	DeleteNoticeCategory(context.Context, *DeleteNoticeCategoryRequest) (*emptypb.Empty, error)
+	mustEmbedUnimplementedNoticeCategoryServiceServer()
+}
+
+// UnimplementedNoticeCategoryServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedNoticeCategoryServiceServer struct{}
+
+func (UnimplementedNoticeCategoryServiceServer) ListNoticeCategoryOptions(context.Context, *ListNoticeCategoryOptionsRequest) (*ListNoticeCategoryOptionsReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListNoticeCategoryOptions not implemented")
+}
+func (UnimplementedNoticeCategoryServiceServer) ListNoticeCategory(context.Context, *ListNoticeCategoryRequest) (*ListNoticeCategoryReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListNoticeCategory not implemented")
+}
+func (UnimplementedNoticeCategoryServiceServer) CreateNoticeCategory(context.Context, *CreateNoticeCategoryRequest) (*NoticeCategoryReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateNoticeCategory not implemented")
+}
+func (UnimplementedNoticeCategoryServiceServer) DeleteNoticeCategory(context.Context, *DeleteNoticeCategoryRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteNoticeCategory not implemented")
+}
+func (UnimplementedNoticeCategoryServiceServer) mustEmbedUnimplementedNoticeCategoryServiceServer() {}
+func (UnimplementedNoticeCategoryServiceServer) testEmbeddedByValue()                               {}
+
+// UnsafeNoticeCategoryServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to NoticeCategoryServiceServer will
+// result in compilation errors.
+type UnsafeNoticeCategoryServiceServer interface {
+	mustEmbedUnimplementedNoticeCategoryServiceServer()
+}
+
+func RegisterNoticeCategoryServiceServer(s grpc.ServiceRegistrar, srv NoticeCategoryServiceServer) {
+	// If the following call panics, it indicates UnimplementedNoticeCategoryServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&NoticeCategoryService_ServiceDesc, srv)
+}
+
+func _NoticeCategoryService_ListNoticeCategoryOptions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListNoticeCategoryOptionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeCategoryServiceServer).ListNoticeCategoryOptions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeCategoryService_ListNoticeCategoryOptions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeCategoryServiceServer).ListNoticeCategoryOptions(ctx, req.(*ListNoticeCategoryOptionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NoticeCategoryService_ListNoticeCategory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListNoticeCategoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeCategoryServiceServer).ListNoticeCategory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeCategoryService_ListNoticeCategory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeCategoryServiceServer).ListNoticeCategory(ctx, req.(*ListNoticeCategoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NoticeCategoryService_CreateNoticeCategory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateNoticeCategoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeCategoryServiceServer).CreateNoticeCategory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeCategoryService_CreateNoticeCategory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeCategoryServiceServer).CreateNoticeCategory(ctx, req.(*CreateNoticeCategoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NoticeCategoryService_DeleteNoticeCategory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteNoticeCategoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeCategoryServiceServer).DeleteNoticeCategory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeCategoryService_DeleteNoticeCategory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeCategoryServiceServer).DeleteNoticeCategory(ctx, req.(*DeleteNoticeCategoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// NoticeCategoryService_ServiceDesc is the grpc.ServiceDesc for NoticeCategoryService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var NoticeCategoryService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "api.admin_app.v1.NoticeCategoryService",
+	HandlerType: (*NoticeCategoryServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "ListNoticeCategoryOptions",
-			Handler:    _NoticeService_ListNoticeCategoryOptions_Handler,
+			Handler:    _NoticeCategoryService_ListNoticeCategoryOptions_Handler,
 		},
 		{
 			MethodName: "ListNoticeCategory",
-			Handler:    _NoticeService_ListNoticeCategory_Handler,
+			Handler:    _NoticeCategoryService_ListNoticeCategory_Handler,
 		},
 		{
 			MethodName: "CreateNoticeCategory",
-			Handler:    _NoticeService_CreateNoticeCategory_Handler,
+			Handler:    _NoticeCategoryService_CreateNoticeCategory_Handler,
 		},
 		{
 			MethodName: "DeleteNoticeCategory",
-			Handler:    _NoticeService_DeleteNoticeCategory_Handler,
+			Handler:    _NoticeCategoryService_DeleteNoticeCategory_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
