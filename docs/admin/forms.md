@@ -25,14 +25,17 @@ shareable gets its own page. Eight supporting rules:
 1. **Form dialog** (`FormDialog`): create and edit share one form and one dialog, and whatever is one action on one
    object and is changed under the same threshold is merged into one submit. **No edit form sits on a page**: the page
    shows only the current values, a button opens the dialog to change them, and the initial values are fetched when it
-   opens (`docs/adr/admin-0006-form-initial-values-fetch-detail.md`). A form with **up to two groups** of fields uses
-   the default size: the groups follow each other in one scroll, separated by headings. A form with **three or more
-   groups** passes `sections` and becomes the large dialog with section navigation on the left (role configuration):
-   still one form and one Save for every section; a failed submit switches to the first section with an error, and
-   every section with an error carries a red dot in the navigation until it is fixed. The large dialog has a fixed size
-   and height, so switching sections does not make it jump. Count groups and pick from these two; no width of your
-   own, so forms of a kind look alike. Clicking outside does not close it; closing after changes first asks whether to
-   discard them.
+   opens (`docs/adr/admin-0006-form-initial-values-fetch-detail.md`). **Whether a form is split into sections
+   is decided by whether splitting makes it easier to fill in, not by counting groups**: split only when the parts are
+   independent of each other and so long that one scroll makes fields hard to find; keep the required fields together
+   (in the first section), never in several; keep together what is filled in by looking at each other, and never split
+   one list (stages in order, say) across sections. No split: the default size, the groups following each other in one
+   scroll, separated by `TitledGroup` headings. Split: pass `sections`, and the form becomes the large dialog with
+   section navigation on the left (role configuration): still one form and one Save for every section; a failed submit
+   switches to the first section with an error, and every section with an error carries a red dot in the navigation
+   until it is fixed. The large dialog has a fixed size and height, so switching sections does not make it jump. No
+   width of your own, so forms of a kind look alike. Clicking outside does not close it; closing after changes first
+   asks whether to discard them.
    An action that collects validated parameters (start a recalculation over a time range) is a `FormDialog` too, not an
    `ActionDialog` with hand-managed state: pass `submitLabel` with the action's name, so the button does not say Save
    when nothing is being saved.

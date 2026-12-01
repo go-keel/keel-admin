@@ -22,7 +22,7 @@ import {
 } from '@/lib/timezone';
 
 /**
- * A titled group of content inside drawers and form dialogs: a form with up to two groups of fields needs a readable
+ * A titled group of content inside drawers and form dialogs: the groups of a form in one scroll need a readable
  * boundary between them. Not a section of a dialog with section navigation (`sections` on the dialogs).
  */
 export function TitledGroup({

@@ -230,8 +230,8 @@ const NESTED_DIALOG =
 const FULL_SCREEN_ON_MOBILE =
   'max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none';
 
-// The two sizes (docs/admin/forms.md, "Container roles"): the default for up to two groups of fields, and the large
-// one with section navigation, whose fixed height keeps the dialog from jumping as sections switch.
+// The two sizes (docs/admin/forms.md, "Container roles"): the default for a form in one scroll, and the large one
+// with section navigation, whose fixed height keeps the dialog from jumping as sections switch.
 const DIALOG_DEFAULT = 'max-h-[calc(100dvh-2rem)] sm:max-w-2xl';
 const DIALOG_LARGE = 'sm:h-[min(42rem,calc(100dvh-2rem))] sm:max-w-4xl';
 
@@ -523,11 +523,12 @@ function bodyState(
  * - With `needOtp`, Save asks for the one-time code in a small dialog once the fields pass validation (`useStepUp`);
  *   the code goes to onSubmit with the submission. A form has at most one step-up point (ADR admin-0007).
  *
- * Fields go either in `children` (up to two groups, one after the other) or, for three or more groups, in `sections`:
- * the large dialog with section navigation on the left, still one form and one Save. All sections stay mounted (only
- * the current one is shown), so their values and errors survive switching; a submit that fails validation switches to
- * the section with the first error and marks every section with an error in the navigation. No width option, so
- * forms of a kind look alike. Fills the screen on narrow screens.
+ * Fields go either in `children` (groups one after the other in one scroll) or, when splitting makes the form easier
+ * to fill in (`docs/admin/forms.md`, "Container roles"; never by the number of groups), in `sections`: the large
+ * dialog with section navigation on the left, still one form and one Save. All sections stay mounted (only the current
+ * one is shown), so their values and errors survive switching; a submit that fails validation switches to the section
+ * with the first error and marks every section with an error in the navigation. No width option, so forms of a kind
+ * look alike. Fills the screen on narrow screens.
  */
 export function FormDialog<T extends FieldValues, R>({
   open,
