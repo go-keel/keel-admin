@@ -112,7 +112,9 @@ function useDeptColumns({
       {
         id: 'name',
         header: t('depts.name'),
-        size: 320,
+        // Measured: three levels of eight-character names need 212px. Narrow columns keep the table within a 1024px
+        // window in Chinese (701px of 784px); English (776px, 720px of room) scrolls below about 1080px.
+        size: 240,
         cell: ({ row }) => (
           // Each level indents four spacing units, scaling with the appearance preset's --spacing. The expand arrow is
           // visible only with child rows: drawing one without children would do nothing on click. The button is still
@@ -137,17 +139,17 @@ function useDeptColumns({
           </div>
         ),
       },
-      { id: 'sort', accessorKey: 'sort', header: t('depts.sort'), size: 100 },
+      { id: 'sort', accessorKey: 'sort', header: t('depts.sort'), size: 64 },
       {
         id: 'userCount',
         accessorKey: 'userCount',
         header: t('depts.userCount'),
-        size: 110,
+        size: 88,
       },
       {
         id: 'status',
         header: t('users.status'),
-        size: 100,
+        size: 96,
         cell: ({ row }) =>
           row.original.status === 1 ? (
             <StatusBadge tone="ok">{t('users.enabled')}</StatusBadge>

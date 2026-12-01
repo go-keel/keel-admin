@@ -161,6 +161,12 @@ data (taking `items`, building a tree) happens in `useQuery`'s `select`. List pa
 needs the current page's rows or whether a fetch is in progress uses `list.rows` / `list.fetching`
 (`docs/admin/errors.md` "A failed fetch affects only its block").
 
+Rows that do not come from one query still go through `query`, never around it. Rows made of several queries (one per
+source, merged for one table) are combined into one result with `useQueries`' `combine`: data once all have arrived,
+loading while any is in flight, failed if any failed, with `refetch` retrying the failed ones (`retryFailed` in
+`lib/load-state.ts`). Rows already in hand, such as what a submitted form returned, are passed as
+`readyQuery(rows)` from `lib/load-state.ts`.
+
 ## Bulk actions
 
 - **The bulk action bar is always shown, with its buttons greyed out when nothing is selected**: plugging it in and out

@@ -36,6 +36,7 @@ const jaJP: DeepPartial<typeof sysEnUS> = {
     cancel: 'キャンセル',
     confirm: '確定',
     save: '保存',
+    submitting: '送信中…',
     edit: '編集',
     detail: '詳細',
     delete: '削除',

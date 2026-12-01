@@ -1,19 +1,13 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadFailed } from '@/components/data-region';
 import { DateRangePicker, DateTimeRangePicker } from '@/components/date-picker';
-import { Button } from '@/components/ui/button';
 import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-  ComboboxValue,
-} from '@/components/ui/combobox';
+  SearchSelect,
+  type SearchSelectOption,
+  type SearchSelectSource,
+} from '@/components/search-select';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -25,7 +19,6 @@ import {
 } from '@/components/ui/select';
 import { useTimeZone } from '@/hooks/use-timezone';
 import { loadState, type QueryLike, retryFailed } from '@/lib/load-state';
-import { nextBatchOffset } from '@/lib/table';
 import {
   formatRange,
   instantRangeOfWall,
@@ -45,27 +38,7 @@ import {
  * Values are always strings: they end up in the URL search, so they take their final form here, saving a round of
  * conversion (a numeric filter constrains input with an input of type `number`; parsing is in the route's zod schema).
  */
-export type FilterOption = { value: string; label: string };
-
-/**
- * The data source of a searchable select, provided by the page (the kernel handles only the interaction). `load` maps
- * one-to-one to the parameters of a batched options endpoint: with `ids` it returns only those items (to show the
- * names of selected items), otherwise it fetches by keyword in batches, returning the first batch for an empty keyword.
- * Usually exported once from the domain's API file and spread into several pages (such as `userOptionsSource` in
- * `lib/users.ts`).
- */
-export type SearchSelectSource = {
-  /** Cache prefix: the same data source uses the same one, different sources must not collide. */
-  queryKey: readonly unknown[];
-  /** Items per batch, at most the endpoint's limit. */
-  pageSize: number;
-  load: (query: {
-    keyword?: string;
-    offset?: number;
-    limit?: number;
-    ids?: string[];
-  }) => Promise<{ items: FilterOption[]; total: number }>;
-};
+export type FilterOption = SearchSelectOption;
 
 /**
  * One field of the filter bar. `K` is the range of keys: used through `useList` it takes the list definition's keys,
@@ -320,11 +293,12 @@ function FilterControl({
   }
   if (field.type === 'searchSelect') {
     return (
-      <SearchSelectControl
+      <SearchSelect
         label={label}
         source={field}
         value={value}
         onChange={onChange}
+        emptyOption={t('filter.all')}
       />
     );
   }
@@ -343,142 +317,5 @@ function FilterControl({
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />
-  );
-}
-
-/** Fetch by keyword only after typing pauses this long, not a request on every keystroke. */
-const SEARCH_DEBOUNCE_MS = 300;
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return settled;
-}
-
-/**
- * Searchable select (shadcn Combobox with the component's own client-side filtering off; all options come from the
- * server through `load`): once open it fetches in batches by the typed keyword, the first batch for an empty keyword,
- * and the next batch when scrolled to the bottom; the selected item's name is fetched separately with `ids`, so it
- * shows after a refresh or on a shared link too. With an empty keyword the first item is "All", and choosing it clears
- * the value, the same wording as an ordinary select.
- */
-function SearchSelectControl({
-  label,
-  source,
-  value,
-  onChange,
-}: {
-  label: ReactNode;
-  source: SearchSelectSource;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [keyword, setKeyword] = useState('');
-  const settledKeyword = useDebounced(keyword.trim(), SEARCH_DEBOUNCE_MS);
-
-  const batches = useInfiniteQuery({
-    queryKey: [...source.queryKey, 'search', settledKeyword, source.pageSize],
-    queryFn: ({ pageParam }) =>
-      source.load({
-        keyword: settledKeyword,
-        offset: pageParam,
-        limit: source.pageSize,
-      }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => nextBatchOffset(pages, last.total),
-    enabled: open,
-  });
-  const picked = useQuery({
-    queryKey: [...source.queryKey, 'ids', value],
-    queryFn: () => source.load({ ids: [value] }),
-    enabled: value !== '',
-  });
-
-  // A batch arrived but the list does not fill a screen yet (no scrollbar, so no scrolling to the bottom), and more
-  // remain: fetch on.
-  const listRef = useRef<HTMLDivElement>(null);
-  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = batches;
-  useEffect(() => {
-    const el = listRef.current;
-    if (!el || !data || !hasNextPage || isFetchingNextPage) return;
-    if (el.scrollHeight <= el.clientHeight) void fetchNextPage();
-  }, [data, hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  const all: FilterOption = { value: '', label: t('filter.all') };
-  const loaded = batches.data?.pages.flatMap((p) => p.items) ?? [];
-  const items = settledKeyword ? loaded : [all, ...loaded];
-  // When the name cannot be fetched (record deleted, no permission), show the raw value, not a blank.
-  const selected: FilterOption = value
-    ? (picked.data?.items[0] ??
-      loaded.find((o) => o.value === value) ?? { value, label: value })
-    : all;
-
-  return (
-    <Combobox
-      items={items}
-      filter={null}
-      value={selected}
-      onValueChange={(o: FilterOption | null) => onChange(o?.value ?? '')}
-      itemToStringLabel={(o: FilterOption) => o.label}
-      isItemEqualToValue={(a: FilterOption, b: FilterOption) =>
-        a.value === b.value
-      }
-      inputValue={keyword}
-      onInputValueChange={setKeyword}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setKeyword('');
-      }}
-    >
-      <ComboboxTrigger
-        render={
-          <Button variant="outline" className="justify-start font-normal" />
-        }
-      >
-        {label}
-        <span className="truncate">
-          <ComboboxValue />
-        </span>
-      </ComboboxTrigger>
-      <ComboboxContent className="w-auto min-w-(--anchor-width)">
-        <ComboboxInput
-          showTrigger={false}
-          placeholder={t('filter.searchPlaceholder')}
-        />
-        <ComboboxEmpty>
-          {batches.isFetching ? t('filter.loading') : t('filter.noMatch')}
-        </ComboboxEmpty>
-        <ComboboxList
-          ref={listRef}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            // Fetch the next batch less than one row from the bottom; waiting for the very bottom shows a stretch of
-            // blank.
-            const nearEnd =
-              el.scrollTop + el.clientHeight >= el.scrollHeight - 32;
-            if (nearEnd && batches.hasNextPage && !batches.isFetchingNextPage) {
-              void batches.fetchNextPage();
-            }
-          }}
-        >
-          {(o: FilterOption) => (
-            <ComboboxItem key={o.value} value={o}>
-              {o.label}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-        {/* Options failed to load: the "All" item is still there and the list is not empty, so the failure goes below
-            the list, not into an empty state. */}
-        {batches.isError && !batches.data ? (
-          <LoadFailed className="py-3" onRetry={() => void batches.refetch()} />
-        ) : null}
-      </ComboboxContent>
-    </Combobox>
   );
 }

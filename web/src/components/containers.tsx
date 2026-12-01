@@ -540,6 +540,7 @@ export function FormDialog<T extends FieldValues, R>({
   queries,
   loading: busy,
   success,
+  submitLabel,
   ...body
 }: {
   open: boolean;
@@ -568,6 +569,11 @@ export function FormDialog<T extends FieldValues, R>({
   loading?: boolean;
   /** The sentence to say after success; the function form gets onSubmit's return value (see `SuccessText`). */
   success?: SuccessText<R>;
+  /**
+   * The submit button's label when submitting starts an action rather than saving data (such as "Start
+   * recalculation"); while submitting it reads "Submitting…". Without it the button says Save.
+   */
+  submitLabel?: string;
 } & (
   | { children: ReactNode; sections?: never }
   | { sections: readonly DialogSection[]; children?: never }
@@ -708,7 +714,13 @@ export function FormDialog<T extends FieldValues, R>({
                 type="submit"
                 disabled={state !== 'ready' || submitting || step.blocked}
               >
-                {submitting ? t('action.saving') : t('action.save')}
+                {submitting
+                  ? t(
+                      submitLabel === undefined
+                        ? 'action.saving'
+                        : 'action.submitting',
+                    )
+                  : (submitLabel ?? t('action.save'))}
               </Button>
             </DialogFooter>
           </form>

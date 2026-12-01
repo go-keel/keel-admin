@@ -55,6 +55,7 @@ const zhCN: Translations<typeof sysEnUS> = {
     otpBindLink: '请先在个人中心（右上角头像菜单）的「安全设置」里绑定。',
     save: '保存',
     saving: '保存中…',
+    submitting: '提交中…',
     edit: '编辑',
     detail: '详情',
     delete: '删除',

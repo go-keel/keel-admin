@@ -61,6 +61,7 @@ export default {
       'Bind one under Security in your profile (avatar menu, top right).',
     save: 'Save',
     saving: 'Saving…',
+    submitting: 'Submitting…',
     edit: 'Edit',
     detail: 'Details',
     delete: 'Delete',

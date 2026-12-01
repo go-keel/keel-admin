@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { SearchSelectSource } from '@/components/filter-bar';
+import type { SearchSelectSource } from '@/components/search-select';
 import type { components } from '@/generated/openapi';
 import { api, stepUp, unwrap } from './api';
 import { defineList } from './list';

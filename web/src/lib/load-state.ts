@@ -16,6 +16,21 @@ export type QueryLike = {
 export type LoadState = 'ready' | 'loading' | 'failed';
 
 /**
+ * Data already in hand, as a block's query: for rows that come from no query (the result of a submitted form, rows
+ * assembled after their loading and failure were already handled). Rows still made of several queries in flight are
+ * combined with `useQueries`' `combine` instead, so loading and failure still reach the block.
+ */
+export function readyQuery<T>(data: T): QueryLike & { data: T } {
+  return {
+    data,
+    isError: false,
+    isPending: false,
+    fetchStatus: 'idle',
+    refetch: () => undefined,
+  };
+}
+
+/**
  * State of a block made of several pieces of data: any failure means failed, any in flight means loading, otherwise
  * ready.
  *

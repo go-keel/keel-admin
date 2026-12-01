@@ -3,6 +3,24 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-01 · 4
+
+**What changed.** Three additions to the frontend kernel. `SearchSelect` (`web/src/components/search-select.tsx`) is the
+searchable select the filter bar used privately, now exported for forms too; `SearchSelectSource` moved there and is
+imported from `@/components/search-select` only. `FormDialog` takes an optional `submitLabel` for a form whose submit starts an action;
+while submitting it shows the new entry `action.submitting`. `lib/load-state.ts` exports `readyQuery(rows)` for rows
+already in hand. `docs/admin/forms.md` and `docs/admin/tables.md` say when to use each.
+
+**Why.** Derived repositories copied the searchable select into their business area, wrote "Save" on forms that start an
+action, or hand-built a query result to pass rows that come from no single query.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/` with `make sync-upstream`. A UI language of your own adds
+   `action.submitting` to its `locales/sys/<language>.ts`.
+2. Replace a copy of the searchable select with `SearchSelect`, a hand-built query object with `readyQuery`, and an
+   `ActionDialog` that manages form state itself with a `FormDialog` and `submitLabel`.
+
 ## 2026-12-01 · 3
 
 **What changed.** The admin's contracts moved from `api/` to `admin_api/`: the kernel's to `admin_api/keel_admin/v1/`,

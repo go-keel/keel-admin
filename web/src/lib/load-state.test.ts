@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadState, type QueryLike, retryFailed } from './load-state';
+import {
+  loadState,
+  type QueryLike,
+  readyQuery,
+  retryFailed,
+} from './load-state';
 
 const q = (over: Partial<QueryLike>): QueryLike => ({
   data: undefined,
@@ -55,5 +60,12 @@ describe('retryFailed', () => {
     retryFailed([a, b]);
     expect(a.refetch).toHaveBeenCalledOnce();
     expect(b.refetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('readyQuery', () => {
+  it('is ready, even with an empty list', () => {
+    expect(loadState([readyQuery([])])).toBe('ready');
+    expect(readyQuery([1, 2]).data).toEqual([1, 2]);
   });
 });

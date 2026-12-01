@@ -33,6 +33,9 @@ shareable gets its own page. Eight supporting rules:
    and height, so switching sections does not make it jump. Count groups and pick from these two; no width of your
    own, so forms of a kind look alike. Clicking outside does not close it; closing after changes first asks whether to
    discard them.
+   An action that collects validated parameters (start a recalculation over a time range) is a `FormDialog` too, not an
+   `ActionDialog` with hand-managed state: pass `submitLabel` with the action's name, so the button does not say Save
+   when nothing is being saved.
 2. **Section dialog** (`SectionDialog`): the same large dialog with section navigation, for sections that are
    **independent topics**, each with its own content: its own form with its own Save (`SectionForm`), a list of actions,
    or read-only information (the profile: "Basic info" is a form edited in place, "Security" is rows of actions and
@@ -243,6 +246,12 @@ to write it: see "Confirming an action" below.
      checkboxes is required as a whole, put `data-required` on the `FieldSet`.
    - Number inputs: `value={String(field.value)}`, converting back to a number in `onChange`.
    - `Select` / `Switch` / `Checkbox`: connect `field.value` and `field.onChange` to their controlled props.
+   - A choice whose options keep growing with the business (users, customers, any table that grows) uses
+     `SearchSelect` from `components/search-select.tsx` with the same data source a filter would use (`queryKey`,
+     `pageSize`, `load`; example: `userOptionsSource` in `lib/users.ts`), never a `Select` of a full option list nor a
+     copy of the control: `value` / `onChange` from `field`, plus `id`, `aria-invalid`, `aria-required` and a
+     `placeholder` for the empty state. An optional field that may be cleared passes `emptyOption` (for example
+     "None"), the item that clears it.
 
 5. **Custom-drawn composite controls** (such as the permission tree): read with `form.watch(...)`, write with
    `form.setValue(name, value, { shouldDirty: true })`. Without `shouldDirty`, "discard unsaved changes" does not see
@@ -308,7 +317,8 @@ to write it: see "Confirming an action" below.
 - A filter whose options keep growing with the business uses `type: 'searchSelect'`: export a data source from the
   domain's API file (`queryKey`, batch size `pageSize`, `load`; example: `userOptionsSource` in `lib/users.ts`) and
   spread it into the field. Keyword search, loading the next batch when scrolled to the bottom, showing the selected
-  item's name after a refresh, and resetting with the query are all handled by the filter bar.
+  item's name after a refresh, and resetting with the query are all handled by the filter bar, through the same
+  `SearchSelect` forms use (with "All" as its empty item).
 - A control the built-in fields cannot express uses `type: 'custom'` and renders its own control in
   `render({ value, onChange, label })`: `value` is the value this field is editing; call `onChange` on change, and
   query, reset and refill work as usual. Follow the built-in dropdowns for the label: put `label` inside the control.
