@@ -14,6 +14,7 @@ import {
   ComboboxValue,
 } from '@/components/ui/combobox';
 import { nextBatchOffset } from '@/lib/table';
+import { cn } from '@/lib/utils';
 
 export type SearchSelectOption = { value: string; label: string };
 
@@ -59,6 +60,8 @@ function useDebounced<T>(value: T, ms: number): T {
  * - `emptyOption`: the label of a first item, shown with an empty keyword, that clears the value (the filter bar passes
  *   "All"; an optional form field may pass "None"). Without it there is no such item, and an empty value shows
  *   `placeholder`.
+ * - Like `Input`, the trigger fills its parent (`w-full`), so it lines up with the other fields of a form; in a row
+ *   (the filter bar) pass `className="w-auto"` to shrink it to its content.
  * - In a form, wire it like any control (`docs/admin/forms.md`, "Fields"): `field.value` / `field.onChange`, `id`,
  *   `aria-invalid`, `aria-required`.
  */
@@ -71,6 +74,7 @@ export function SearchSelect({
   placeholder,
   id,
   disabled,
+  className,
   'aria-invalid': ariaInvalid,
   'aria-required': ariaRequired,
 }: {
@@ -83,6 +87,8 @@ export function SearchSelect({
   placeholder?: string;
   id?: string;
   disabled?: boolean;
+  /** Merged into the trigger's classes. */
+  className?: string;
   'aria-invalid'?: boolean;
   'aria-required'?: boolean;
 }) {
@@ -152,7 +158,7 @@ export function SearchSelect({
         render={
           <Button
             variant="outline"
-            className="justify-start font-normal"
+            className={cn('w-full justify-start font-normal', className)}
             id={id}
             aria-invalid={ariaInvalid}
             aria-required={ariaRequired}

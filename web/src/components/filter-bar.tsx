@@ -299,6 +299,7 @@ function FilterControl({
         value={value}
         onChange={onChange}
         emptyOption={t('filter.all')}
+        className="w-auto"
       />
     );
   }
