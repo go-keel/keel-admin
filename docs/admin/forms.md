@@ -9,12 +9,18 @@ success); the second half is the steps to follow. This page is a frontend conven
 counterpart among the guides in `docs/guides/`. Live example: the kernel's `web/src/routes/_app/sys/-users.tsx` (one
 form for create and edit, step-up, a composite control).
 
+**How the interface looks and behaves is a recommendation, not a requirement.** The rules below on which container to
+use, how containers stack, how fields are laid out and when to show a message fit most admin pages; when a use case is
+better served otherwise, do that and say why in a one-line comment beside it. Rules whose reason is data, permissions
+or security stay requirements, and so does what the kernel's containers do: for different behaviour, build your own
+container from `Dialog` / `Sheet` rather than changing the kernel.
+
 ## Rules
 
 ### Container roles
 
-**A form to submit goes in a dialog; confirming an action uses a dialog by default, and a button exposed on the page
-may use a popover instead; a drawer is only for viewing; a related list that needs paging goes back to its own page.**
+**A form to submit goes in a dialog; confirming an action uses a dialog, and a button exposed on the page may use a
+popover instead; a drawer is for viewing; a related list that needs paging goes back to its own page.**
 Not chosen: by noun and verb (viewing and editing in a drawer whose open state is in the URL), because a one-field
 form then slides out a whole panel, an outside click silently drops a half-filled form, and the URL state reopens on
 Back and loses its context on refresh; by form length (short in a dialog, long in a drawer), because every form would
@@ -23,10 +29,10 @@ popped up and returns to page 1, and the record being edited cannot be shared as
 shareable gets its own page. Eight supporting rules:
 
 1. **Form dialog** (`FormDialog`): create and edit share one form and one dialog, and whatever is one action on one
-   object and is changed under the same threshold is merged into one submit. **No edit form sits on a page**: the page
-   shows only the current values, a button opens the dialog to change them, and the initial values are fetched when it
-   opens (`docs/adr/admin-0006-form-initial-values-fetch-detail.md`). **Whether a form is split into sections
-   is decided by whether splitting makes it easier to fill in, not by counting groups**: split only when the parts are
+   object and is changed under the same threshold is merged into one submit. **An edit form does not sit on the page**:
+   the page shows only the current values, a button opens the dialog to change them, and the initial values are fetched
+   when it opens (`docs/adr/admin-0006-form-initial-values-fetch-detail.md`). **Whether a form is split into sections is
+   decided by whether splitting makes it easier to fill in, not by counting groups**: split only when the parts are
    independent of each other and so long that one scroll makes fields hard to find; keep the required fields together
    (in the first section), never in several; keep together what is filled in by looking at each other, and never split
    one list (stages in order, say) across sections. No split: the default size, the groups following each other in one
@@ -60,8 +66,8 @@ shareable gets its own page. Eight supporting rules:
    filled in yet, grey out the confirm button with `confirmDisabled`.
 4. **Popover confirmation** (`ConfirmPopover`; on a table row, the `confirm` of a `RowAction`): a button exposed
    directly on the page (on a row, in the page header, on the bulk bar) may use a popover next to the button instead;
-   the page decides by consistency across the page and by feel. An action tucked into the "⋯" menu can only use a
-   dialog (`RowActions` routes it automatically). Within one page, one action does not mix the two.
+   the page decides by consistency across the page and by feel. An action tucked into the "⋯" menu gets a dialog
+   (`RowActions` routes it automatically). Within one page, one action keeps to one of the two.
 5. **Popovers** (Popover / Select) also serve instant choices that change no data (time zone, language, preset), and
    reversible "tick a few, look, then decide" values (permission preview). Color mode has only two sides and is one
    toggle button in the header; the login page has no color mode toggle.
@@ -72,15 +78,16 @@ shareable gets its own page. Eight supporting rules:
    row. The exceptions are inline edits, and a name used only to recognise the object (in a confirmation prompt or a
    title), which may travel with the ID while the action itself sends only the ID
    (`docs/adr/admin-0006-form-initial-values-fetch-detail.md` "Viewing also goes by ID"). A dialog may float over a
-   drawer; **a drawer never opens another drawer**.
+   drawer, but **a drawer does not open another drawer**: a second layer of the same kind hides where the user came
+   from.
 7. **A related list that needs paging opens its own list page in a new browser tab, with the filter values carried
    along** (a real `<a href target=_blank rel=noopener>`, with ↗ in the text), instead of embedding a copy in the
    current page. A row-level entry goes in the `href` of a `RowAction`, **generated by the router from the target
    page** (`router.buildLocation({ to, search }).href`, never assembled by hand, so a misspelled key fails to
-   compile); the shared part renders it as a real link with ↗. **Do not use `window.open`**: it takes away middle
-   click, Cmd+click and right-click "copy link". This is about **jumping from a row to the list it relates to** (for
-   example "View articles in this category ↗" on each row of article category management), not a header button that
-   jumps somewhere the sidebar menu already goes: that is a duplicate entry and is not built.
+   compile); the shared part renders it as a real link with ↗. **Prefer a real link to `window.open`**: the latter
+   takes away middle click, Cmd+click and right-click "copy link". This is about **jumping from a row to the list it
+   relates to** (for example "View articles in this category ↗" on each row of article category management), not a
+   header button that jumps somewhere the sidebar menu already goes: that is a duplicate entry and is not built.
 8. **Flows with an order**: a flow that is the page itself (forced binding at login) unfolds in place; one started
    from a button (binding an authenticator in the profile) goes into a plain dialog (`Dialog`) that does not close on
    an outside click, above the section dialog when that is where the button is.
@@ -146,8 +153,8 @@ interface itself tell the user it worked?** A new row in the list, a status colu
 "Disabled", an authenticator column changing to "Not bound": the screen has already said it, and another "Operation
 succeeded" says the same thing twice; after a few clicks it is noise, and the messages that matter drown in it.
 Conversely, resetting a password, forcing a sign-out, changing super administrator status, or editing a role where
-only its permissions changed: after the click the screen looks as if nothing happened, so a message is required. One
-case is stricter: **a result that looks like a failure must be explained**. After changing the password in the
+only its permissions changed: after the click the screen looks as if nothing happened, so a message is needed. One
+case matters most: **a result that looks like a failure should be explained**. After changing the password in the
 profile, the session ends at once and the user is sent back to the login page; without a sentence like "Your password
 has been changed. Sign in again with the new password.", what the user sees is "the form cleared and I was thrown
 out".

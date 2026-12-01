@@ -10,6 +10,13 @@ default" and `docs/admin/api-endpoint.md`. How list definitions, URLs and pagina
 `docs/admin/forms.md` "List page URL and pagination"; "identity column", "actions column" and "selection column" are
 defined in `GLOSSARY.md`. Live example: the kernel's `web/src/routes/_app/sys/users.tsx`.
 
+**How the interface looks and behaves is a recommendation, not a requirement.** The rules below on pinning, column
+copy, grouping and coloring actions and the filter bar's look fit most lists; when a table is better served otherwise,
+do that and say why in a one-line comment beside it. Rules whose reason is correctness (pinned columns need widths, the
+page size cap matches the endpoint's), permissions or security stay requirements, and so does what the shared table
+parts do: for different behaviour, write your own `cell` or pass table options through rather than changing the
+kernel.
+
 ## Pinned columns and column widths
 
 **The identity column is pinned left and the actions column pinned right; every column has an explicit numeric width,
@@ -65,15 +72,13 @@ Why these rules:
   stored widths for columns that no longer exist are dropped and widths are clamped to the column's minimum; a changed
   default does not override a value the user dragged. The handle also takes the keyboard (arrow keys, Shift for larger
   steps), since auto-fit is left out in favour of dragging; reset is double-click only.
-- **This is the default shape, not a gate**: a derived repo whose tables need something else deviates, and records
-  why in its own docs so the next person does not change it back.
 
 ## What goes in a column
 
 - **The time column of a log is called "Time"; for other records it is "Created at"** (`audit.time` /
   `table.createdAt`): a log record is the event itself, so `created_at` is when the event happened, while a business
-  record's `created_at` is when the record was created. They are not the same thing, so do not borrow each other's
-  copy keys.
+  record's `created_at` is when the record was created. They are not the same thing, so they do not borrow each
+  other's copy keys.
 - **Enum and yes/no values use `StatusBadge`**, not bare text: `ok` holds / `warn` pending / `danger` something is
   wrong / `muted` neutral fact; the four map to `--success` / `--warning` / `--destructive` and grey. Status colors
   **deliberately do not follow the brand preset**: dye "Active" in the brand color, and a preset with an orange primary
@@ -193,7 +198,7 @@ parameter validation rejects the request with a 400. Change both sides together.
 - **Filters sit in one row and take no separate label row**: dropdowns and date ranges put the label inside the control
   ("Status: All"), inputs carry no label and use it as the placeholder; changed conditions take effect when "Search" is
   clicked, and clicking "Search" or "Reset" with unchanged conditions still refetches the data (handled by `useList`).
-- **Filter controls always use the component's default size and set no height** (buttons given to `actions` too): the
+- **Filter controls use the component's default size and set no height** (buttons given to `actions` too): the
   default inputs, dropdowns and buttons are already the same height, and one sm control or a hand-written height makes
   them uneven. Width follows the content; controls set no width.
 - **The "All" option of a dropdown filter is added first by `FilterBar`**, with an empty value meaning no filter; the

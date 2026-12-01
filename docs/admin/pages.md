@@ -9,6 +9,12 @@ in `docs/guides/` have no counterpart. Tables and list pages are in `docs/admin/
 state in `docs/admin/forms.md`; the shell's assembly seams (header, brand, time zones, languages) in
 `docs/admin/shell.md`.
 
+**How the interface looks and behaves is a recommendation, not a requirement.** The rules below on what the page header
+holds, how hover hints look and when to write a hint under a field fit most pages; when a page is better served
+otherwise, do that and say why in a one-line comment beside it. Rules that other parts depend on stay requirements: the
+title's single source, routes for sub-views and the sidebar model (the menu, the 403 gate and favorites read them),
+building from shadcn and the kernel's own controls, and displaying time through `DateTimeText`.
+
 ## Title
 
 **The route's `titleKey` is the page name's only source**: the header, the sidebar menu, the tab bar and the browser
@@ -135,7 +141,7 @@ two: the hidden file input (choosing an avatar image) and the table's column-wid
 - **A new password is typed twice**: a second `PasswordInput` labelled with `field.confirmPassword`, checked by
   `samePassword` from `lib/form.ts` (the mismatch shows on the second field). The eye button lets someone check what
   they typed, but nothing makes them look; a typo in a new password locks the account until someone resets it.
-- **Hover hints always use shadcn's `Tooltip`, not an element's `title` attribute**: the browser's native hint takes a
+- **Hover hints use shadcn's `Tooltip`, not an element's `title` attribute**: the browser's native hint takes a
   second or two to appear, looks different in each browser and ignores the theme, unlike every other popover on the
   site. `TooltipProvider` is already mounted at the root in `main.tsx`, so pages use `Tooltip` / `TooltipTrigger` /
   `TooltipContent` directly; when the trigger should be the element itself, pass it through `render` instead of adding
