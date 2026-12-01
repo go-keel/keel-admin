@@ -83,7 +83,7 @@ const file_keel_admin_v1_types_proto_rawDesc = "" +
 	"\x19keel_admin/v1/types.proto\x12\x11api.keel_admin.v1\".\n" +
 	"\bNamedRef\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04nameB4Z2github.com/go-keel/keel-admin/api/keel_admin/v1;v1b\x06proto3"
+	"\x04name\x18\x02 \x01(\tR\x04nameB:Z8github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1b\x06proto3"
 
 var (
 	file_keel_admin_v1_types_proto_rawDescOnce sync.Once

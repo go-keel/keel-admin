@@ -9,7 +9,7 @@ Read this to find the page for a permission question, and for the positioning an
 > the permission model, the layering of the project, the business integration contract and the scenarios. Business
 > code that plugs into the permission system follows them; the step-by-step guide is `docs/admin/permission.md`. The
 > business code and scenarios in them are fictional examples (articles, categories, customers, orders) and need not
-> exist in the repository; `<pkg>` is the proto package directory under `api/`, `<app>` is the entry directory name.
+> exist in the repository; `<pkg>` is the proto package directory under `admin_api/`, `<app>` is the entry directory name.
 
 | Page | Read it |
 |---|---|
@@ -43,7 +43,7 @@ no incremental migration scripts (schema changes likewise; see the matching entr
 |---|---|---|
 | Kernel `internal/core/` | The four-dimension permission engine + the system domain (accounts, roles, departments, audit, OTP) | Read-only; upgrade = `make sync-upstream` |
 | Business area `internal/biz|data|service/` | Business domain code (layout layers first) + each domain's permission declarations | The only place you write code |
-| Assembly seams | For permissions: registration and wiring in `cmd/<app>/di.go`, config fields in `internal/conf/app.proto`, business protos in the business package `api/<pkg>/v1`; **the full list is the "Assembly seam" entry in `GLOSSARY.md`**, not repeated here | Append to the list; do not change what is there |
+| Assembly seams | For permissions: registration and wiring in `cmd/<app>/di.go`, config fields in `internal/conf/app.proto`, business protos in the business package `admin_api/<pkg>/v1`; **the full list is the "Assembly seam" entry in `GLOSSARY.md`**, not repeated here | Append to the list; do not change what is there |
 | Generated artifacts / third-party components | `*.pb.go`, `openapi.yaml`, `web/src/generated/` and so on; `web/src/components/ui/` | See the entries of the same name in `GLOSSARY.md` |
 
 **Positioning boundary (a principle that overrides the layering)**: the admin does only the admin dashboard's own work

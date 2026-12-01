@@ -1421,7 +1421,7 @@ const file_keel_admin_v1_user_proto_rawDesc = "" +
 	"\rResetPassword\x12'.api.keel_admin.v1.ResetPasswordRequest\x1a\x16.google.protobuf.Empty\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/sys/users/{id}/reset_pwd\x12o\n" +
 	"\bResetOTP\x12\".api.keel_admin.v1.ResetOTPRequest\x1a\x16.google.protobuf.Empty\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/sys/users/{id}/reset_otp\x12j\n" +
 	"\bKickUser\x12\".api.keel_admin.v1.KickUserRequest\x1a\x16.google.protobuf.Empty\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/sys/users/{id}/kick\x12p\n" +
-	"\vSetUserRoot\x12%.api.keel_admin.v1.SetUserRootRequest\x1a\x16.google.protobuf.Empty\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/sys/users/{id}/rootB4Z2github.com/go-keel/keel-admin/api/keel_admin/v1;v1b\x06proto3"
+	"\vSetUserRoot\x12%.api.keel_admin.v1.SetUserRootRequest\x1a\x16.google.protobuf.Empty\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/sys/users/{id}/rootB:Z8github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1b\x06proto3"
 
 var (
 	file_keel_admin_v1_user_proto_rawDescOnce sync.Once

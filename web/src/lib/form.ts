@@ -120,7 +120,7 @@ const PHONE = /^\+?[0-9][0-9 -]*[0-9]$/;
 
 /**
  * Email: optional, empty string = not filled in; when filled, validated as an email, at most 254 characters. Matches
- * the server contract (the email rule in api/keel_admin/v1/user.proto); the server's verdict is authoritative.
+ * the server contract (the email rule in admin_api/keel_admin/v1/user.proto); the server's verdict is authoritative.
  */
 export const optionalEmail = () =>
   z

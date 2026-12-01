@@ -1211,7 +1211,7 @@ const file_keel_admin_v1_role_proto_rawDesc = "" +
 	"\n" +
 	"UpdateRole\x12$.api.keel_admin.v1.UpdateRoleRequest\x1a\x1b.api.keel_admin.v1.RoleInfo\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\x1a\x12/v1/sys/roles/{id}\x12f\n" +
 	"\n" +
-	"DeleteRole\x12$.api.keel_admin.v1.DeleteRoleRequest\x1a\x16.google.protobuf.Empty\"\x1a\x82\xd3\xe4\x93\x02\x14*\x12/v1/sys/roles/{id}B4Z2github.com/go-keel/keel-admin/api/keel_admin/v1;v1b\x06proto3"
+	"DeleteRole\x12$.api.keel_admin.v1.DeleteRoleRequest\x1a\x16.google.protobuf.Empty\"\x1a\x82\xd3\xe4\x93\x02\x14*\x12/v1/sys/roles/{id}B:Z8github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1b\x06proto3"
 
 var (
 	file_keel_admin_v1_role_proto_rawDescOnce sync.Once

@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// This package's reasons: the business area's, apart from the kernel's in api/keel_admin/v1/error_reason.proto. A
+// This package's reasons: the business area's, apart from the kernel's in admin_api/keel_admin/v1/error_reason.proto. A
 // reason's name is what callers see, so a name here must not reuse a kernel reason's name (docs/admin/errors.md).
 // Numbers follow the kernel's tiers: 100 not found, 110 conflict, 120 permission boundary.
 type ErrorReason int32
@@ -101,7 +101,7 @@ const file_admin_app_v1_error_reason_proto_rawDesc = "" +
 	"\x10NOTICE_NOT_FOUND\x10d\x1a\x04\xa8E\x94\x03\x12#\n" +
 	"\x19NOTICE_CATEGORY_NOT_FOUND\x10e\x1a\x04\xa8E\x94\x03\x12 \n" +
 	"\x16NOTICE_CATEGORY_IN_USE\x10n\x1a\x04\xa8E\x9c\x03\x12 \n" +
-	"\x16NOTICE_CATEGORY_EXISTS\x10o\x1a\x04\xa8E\x99\x03\x1a\x04\xa0E\xf4\x03B3Z1github.com/go-keel/keel-admin/api/admin_app/v1;v1b\x06proto3"
+	"\x16NOTICE_CATEGORY_EXISTS\x10o\x1a\x04\xa8E\x99\x03\x1a\x04\xa0E\xf4\x03B9Z7github.com/go-keel/keel-admin/admin_api/admin_app/v1;v1b\x06proto3"
 
 var (
 	file_admin_app_v1_error_reason_proto_rawDescOnce sync.Once

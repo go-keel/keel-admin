@@ -220,7 +220,7 @@ const file_keel_admin_v1_error_reason_proto_rawDesc = "" +
 	"\x10OTP_ALREADY_USED\x10\x80\x01\x1a\x04\xa8E\x91\x03\x12\x1c\n" +
 	"\x11OTP_ALREADY_BOUND\x10\x81\x01\x1a\x04\xa8E\x99\x03\x12\x18\n" +
 	"\rROLE_REQUIRED\x10\x82\x01\x1a\x04\xa8E\x90\x03\x12\x19\n" +
-	"\x0eFAVORITE_LIMIT\x10\x83\x01\x1a\x04\xa8E\x9c\x03\x1a\x04\xa0E\xf4\x03B4Z2github.com/go-keel/keel-admin/api/keel_admin/v1;v1b\x06proto3"
+	"\x0eFAVORITE_LIMIT\x10\x83\x01\x1a\x04\xa8E\x9c\x03\x1a\x04\xa0E\xf4\x03B:Z8github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1b\x06proto3"
 
 var (
 	file_keel_admin_v1_error_reason_proto_rawDescOnce sync.Once

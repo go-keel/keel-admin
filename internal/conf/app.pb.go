@@ -467,7 +467,7 @@ type Otp struct {
 	// for the authenticator to show a new code).
 	//
 	// To ask for the code less often, first merge consecutive sensitive steps into a single endpoint (see UpdateRole in
-	// api/keel_admin/v1/role.proto); that path spends no uses. Raising this value is a fallback, not a design tool.
+	// admin_api/keel_admin/v1/role.proto); that path spends no uses. Raising this value is a fallback, not a design tool.
 	//
 	// 0/negative = not configured, defaults to 3; no upper bound, the value is the deployer's own decision.
 	MaxUses       int64 `protobuf:"varint,2,opt,name=max_uses,json=maxUses,proto3" json:"max_uses,omitempty"`

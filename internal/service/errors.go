@@ -3,7 +3,7 @@ package service
 import (
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 
-	v1 "github.com/go-keel/keel-admin/api/admin_app/v1"
+	v1 "github.com/go-keel/keel-admin/admin_api/admin_app/v1"
 	"github.com/go-keel/keel-admin/internal/biz"
 	"github.com/go-keel/keel/middleware/sentinel"
 )

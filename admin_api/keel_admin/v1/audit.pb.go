@@ -1072,7 +1072,7 @@ const file_keel_admin_v1_audit_proto_rawDesc = "" +
 	"\tListAudit\x12#.api.keel_admin.v1.ListAuditRequest\x1a!.api.keel_admin.v1.ListAuditReply\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/sys/audit-logs\x12o\n" +
 	"\tListLogin\x12#.api.keel_admin.v1.ListLoginRequest\x1a!.api.keel_admin.v1.ListLoginReply\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/sys/login-logs\x12\x8c\x01\n" +
 	"\x10ListAuditActions\x12*.api.keel_admin.v1.ListAuditActionsRequest\x1a(.api.keel_admin.v1.ListAuditActionsReply\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/sys/audit-logs/actions\x12p\n" +
-	"\bGetAudit\x12\".api.keel_admin.v1.GetAuditRequest\x1a\x1f.api.keel_admin.v1.AuditLogInfo\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/sys/audit-logs/{id}B4Z2github.com/go-keel/keel-admin/api/keel_admin/v1;v1b\x06proto3"
+	"\bGetAudit\x12\".api.keel_admin.v1.GetAuditRequest\x1a\x1f.api.keel_admin.v1.AuditLogInfo\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/sys/audit-logs/{id}B:Z8github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1b\x06proto3"
 
 var (
 	file_keel_admin_v1_audit_proto_rawDescOnce sync.Once

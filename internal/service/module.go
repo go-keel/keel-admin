@@ -1,7 +1,7 @@
 package service
 
 import (
-	v1 "github.com/go-keel/keel-admin/api/admin_app/v1"
+	v1 "github.com/go-keel/keel-admin/admin_api/admin_app/v1"
 	nbiz "github.com/go-keel/keel-admin/internal/biz"
 	"github.com/go-keel/keel-admin/internal/server"
 	"github.com/go-keel/keel/server/api"

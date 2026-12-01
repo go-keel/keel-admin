@@ -176,7 +176,7 @@ end-to-end test
 
 These terms are shared by every admin built on keel-admin, on the same footing as the segment above. The core asset
 of an admin is the four-dimensional permission model; its full semantics are in `docs/admin/permission-model/`.
-`<pkg>` is the business proto package directory under `api/` (the kernel's is `keel_admin`).
+`<pkg>` is the business proto package directory under `admin_api/` (the kernel's is `keel_admin`).
 
 ## The two meanings of "business" (the easiest to confuse)
 
@@ -231,7 +231,7 @@ _Avoid_: calling it "kernel" or "generated artifact"
 `web/src/nav.ts`, `web/src/languages.ts` (language registry), `web/src/timezones.ts` (time zone registry),
 `web/src/header.tsx`, `web/src/login-layout.tsx` and `web/src/styles/`. Files appended to as well:
 `internal/biz|service/errors.go`, `internal/i18n/app.*.toml`. Of the protos, only the business package's
-`api/<pkg>/v1/error_reason.proto` is the seam the shared entry names; the kernel's contracts in `api/keel_admin/v1/`
+`admin_api/<pkg>/v1/error_reason.proto` is the seam the shared entry names; the kernel's contracts in `admin_api/keel_admin/v1/`
 (its own `error_reason.proto` and shared messages included) are kernel.
 
 **Admin conventions**:

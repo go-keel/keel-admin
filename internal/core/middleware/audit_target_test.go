@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	v1 "github.com/go-keel/keel-admin/api/keel_admin/v1"
+	v1 "github.com/go-keel/keel-admin/admin_api/keel_admin/v1"
 )
 
 // compositeReq has both an id and a self-declared target: requests with a composite key often have an id field,

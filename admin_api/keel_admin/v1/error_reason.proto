@@ -4,7 +4,7 @@ package api.keel_admin.v1;
 
 import "errors/errors.proto";
 
-option go_package = "github.com/go-keel/keel-admin/api/keel_admin/v1;v1";
+option go_package = "github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1";
 
 // The kernel's reasons. Business reasons live in the business package's own error_reason.proto, never here: this
 // file is kernel and is taken from upstream whole. A reason's name is what callers see, so business reason names must

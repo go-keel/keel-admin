@@ -6,7 +6,7 @@ import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
 import "keel/v1/annotations.proto";
 
-option go_package = "github.com/go-keel/keel-admin/api/keel_admin/v1;v1";
+option go_package = "github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1";
 
 service UserService {
   rpc ListUser(ListUserRequest) returns (ListUserReply) {

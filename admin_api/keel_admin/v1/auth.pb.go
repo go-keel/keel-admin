@@ -1519,7 +1519,7 @@ const file_keel_admin_v1_auth_proto_rawDesc = "" +
 	"\vAddFavorite\x12%.api.keel_admin.v1.AddFavoriteRequest\x1a\x1f.api.keel_admin.v1.UserSettings\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/v1/sys/auth/favorites/add\x12\x85\x01\n" +
 	"\x0eRemoveFavorite\x12(.api.keel_admin.v1.RemoveFavoriteRequest\x1a\x1f.api.keel_admin.v1.UserSettings\"(\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/sys/auth/favorites/remove\x12\x8a\x01\n" +
 	"\x10ReorderFavorites\x12*.api.keel_admin.v1.ReorderFavoritesRequest\x1a\x1f.api.keel_admin.v1.UserSettings\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/sys/auth/favorites/reorder\x12\x83\x01\n" +
-	"\fIssueCaptcha\x12&.api.keel_admin.v1.IssueCaptchaRequest\x1a$.api.keel_admin.v1.IssueCaptchaReply\"%\x8a\xb5\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/v1/sys/auth/captchaB4Z2github.com/go-keel/keel-admin/api/keel_admin/v1;v1b\x06proto3"
+	"\fIssueCaptcha\x12&.api.keel_admin.v1.IssueCaptchaRequest\x1a$.api.keel_admin.v1.IssueCaptchaReply\"%\x8a\xb5\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/v1/sys/auth/captchaB:Z8github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1b\x06proto3"
 
 var (
 	file_keel_admin_v1_auth_proto_rawDescOnce sync.Once

@@ -1071,7 +1071,7 @@ const file_admin_app_v1_notice_proto_rawDesc = "" +
 	"\x19ListNoticeCategoryOptions\x122.api.admin_app.v1.ListNoticeCategoryOptionsRequest\x1a0.api.admin_app.v1.ListNoticeCategoryOptionsReply\"&\x82\xd3\xe4\x93\x02 \x12\x1e/v1/notices/categories/options\x12\x8c\x01\n" +
 	"\x12ListNoticeCategory\x12+.api.admin_app.v1.ListNoticeCategoryRequest\x1a).api.admin_app.v1.ListNoticeCategoryReply\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/notices/categories\x12\x8f\x01\n" +
 	"\x14CreateNoticeCategory\x12-.api.admin_app.v1.CreateNoticeCategoryRequest\x1a%.api.admin_app.v1.NoticeCategoryReply\"!\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/notices/categories\x12\x82\x01\n" +
-	"\x14DeleteNoticeCategory\x12-.api.admin_app.v1.DeleteNoticeCategoryRequest\x1a\x16.google.protobuf.Empty\"#\x82\xd3\xe4\x93\x02\x1d*\x1b/v1/notices/categories/{id}B3Z1github.com/go-keel/keel-admin/api/admin_app/v1;v1b\x06proto3"
+	"\x14DeleteNoticeCategory\x12-.api.admin_app.v1.DeleteNoticeCategoryRequest\x1a\x16.google.protobuf.Empty\"#\x82\xd3\xe4\x93\x02\x1d*\x1b/v1/notices/categories/{id}B9Z7github.com/go-keel/keel-admin/admin_api/admin_app/v1;v1b\x06proto3"
 
 var (
 	file_admin_app_v1_notice_proto_rawDescOnce sync.Once

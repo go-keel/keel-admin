@@ -744,7 +744,7 @@ const file_keel_admin_v1_meta_proto_rawDesc = "" +
 	"\rMyPermissions\x12'.api.keel_admin.v1.MyPermissionsRequest\x1a%.api.keel_admin.v1.MyPermissionsReply\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/v1/sys/meta/my-permissions\x12\x7f\n" +
 	"\rListResources\x12'.api.keel_admin.v1.ListResourcesRequest\x1a%.api.keel_admin.v1.ListResourcesReply\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/sys/meta/resources\x12x\n" +
 	"\n" +
-	"SystemInfo\x12$.api.keel_admin.v1.SystemInfoRequest\x1a\".api.keel_admin.v1.SystemInfoReply\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/sys/meta/system-infoB4Z2github.com/go-keel/keel-admin/api/keel_admin/v1;v1b\x06proto3"
+	"SystemInfo\x12$.api.keel_admin.v1.SystemInfoRequest\x1a\".api.keel_admin.v1.SystemInfoReply\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/sys/meta/system-infoB:Z8github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1b\x06proto3"
 
 var (
 	file_keel_admin_v1_meta_proto_rawDescOnce sync.Once

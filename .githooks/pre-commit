@@ -13,7 +13,7 @@
 # frontend kernel and assembly seams (web/src/ except the business area and generated files). When they change,
 # every derived repository's copy is out of date at once.
 #
-# Deliberately not checked: the business area (api/, internal/biz|data|service/, migrations/business/, web/src/routes/_app/
+# Deliberately not checked: the business area (admin_api/<pkg>/, api/, internal/biz|data|service/, migrations/business/, web/src/routes/_app/
 # except sys/, web/src/locales/app/). The template's examples change it all the time, almost never requiring
 # derived repositories to act, so checking it would be noise. Also exempt: generated files that change along with
 # business code (web/src/routeTree.gen.ts, web/src/generated/) and the main menu list (web/src/nav.ts, an assembly

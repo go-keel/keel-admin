@@ -26,8 +26,8 @@ Built in:
 ## Project structure
 
 ```
-├── api/keel_admin/v1/    # kernel contracts (including the kernel's error_reason): the same in every repository
-├── api/admin_app/v1/     # business contracts (the notices example and the business error_reason); renamed once
+├── admin_api/keel_admin/v1/    # kernel contracts (including the kernel's error_reason): the same in every repository
+├── admin_api/admin_app/v1/     # business contracts (the notices example and the business error_reason); renamed once
 ├── cmd/admin/            # entry main.go + hand-written assembly di.go
 ├── configs/              # config.yaml (infrastructure) + app.yaml (the kernel's sys: node): the real production
 │                         #   config; the repo commits development placeholders, the deployment layer injects real
@@ -108,8 +108,8 @@ make init-hooks                       # install the commit and merge hooks in .g
 make all                              # only now does generation produce your own module path
 ```
 
-The business proto package (`api/admin_app/`; the kernel's `api/keel_admin/` is never renamed) defaults to the last
-segment of the module path: `example.com/demo` gives `package api.demo.v1`, and the directory `api/admin_app/` becomes
+The business proto package (`admin_api/admin_app/`; the kernel's `admin_api/keel_admin/` is never renamed) defaults to the last
+segment of the module path: `example.com/demo` gives `package api.demo.v1`, and the directory `admin_api/admin_app/` becomes
 demo; `-`, `.` and the like in that segment become `_` (`example.com/shop-api` gives `api.shop_api.v1`), and when the
 last segment is a version suffix like `/v2` the one before it is used; `keel_admin` is refused. It goes into the
 operation names of endpoints (permission bindings and audit logs record by them), OpenAPI type names and the generated
@@ -186,11 +186,11 @@ In every step, when an error sits inside a marked block, delete the whole block;
 imports the compiler now reports as unused. Three steps, in this order:
 
 1. **Delete whole example files.** Delete every file whose header says "Example file: delete the whole file after
-   forking", then regenerate (`make proto` first clears the generated artifacts under `api/`, so a deleted proto
+   forking", then regenerate (`make proto` first clears the generated artifacts under `admin_api/`, so a deleted proto
    leaves no orphans):
 
    ```bash
-   grep -rl "Example file: delete the whole file after forking" api internal migrations web/src e2e --exclude='*.pb.go' | xargs rm
+   grep -rl "Example file: delete the whole file after forking" admin_api internal migrations web/src e2e --exclude='*.pb.go' | xargs rm
    make proto
    ```
 
@@ -217,7 +217,7 @@ imports the compiler now reports as unused. Three steps, in this order:
    "Example: delete after forking" (where a range is given in parentheses, delete up to there):
 
    ```bash
-   grep -rn "Example: delete after forking" api internal migrations cmd scripts web/src e2e --exclude='*.pb.go'
+   grep -rn "Example: delete after forking" admin_api internal migrations cmd scripts web/src e2e --exclude='*.pb.go'
    ```
 
    Once there are no hits, run `go vet ./...` and `go vet -tags e2e ./...` again and delete the imports they report as unused, run

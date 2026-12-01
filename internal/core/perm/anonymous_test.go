@@ -15,7 +15,7 @@ import (
 
 	"github.com/go-keel/keel/pkg/rule"
 
-	v1 "github.com/go-keel/keel-admin/api/keel_admin/v1"
+	v1 "github.com/go-keel/keel-admin/admin_api/keel_admin/v1"
 )
 
 func TestAnonymousFromProto(t *testing.T) {

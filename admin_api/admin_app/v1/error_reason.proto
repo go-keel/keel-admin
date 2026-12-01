@@ -4,9 +4,9 @@ package api.admin_app.v1;
 
 import "errors/errors.proto";
 
-option go_package = "github.com/go-keel/keel-admin/api/admin_app/v1;v1";
+option go_package = "github.com/go-keel/keel-admin/admin_api/admin_app/v1;v1";
 
-// This package's reasons: the business area's, apart from the kernel's in api/keel_admin/v1/error_reason.proto. A
+// This package's reasons: the business area's, apart from the kernel's in admin_api/keel_admin/v1/error_reason.proto. A
 // reason's name is what callers see, so a name here must not reuse a kernel reason's name (docs/admin/errors.md).
 // Numbers follow the kernel's tiers: 100 not found, 110 conflict, 120 permission boundary.
 enum ErrorReason {

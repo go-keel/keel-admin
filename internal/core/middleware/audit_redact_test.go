@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-keel/keel/pkg/redact"
 
-	v1 "github.com/go-keel/keel-admin/api/keel_admin/v1"
+	v1 "github.com/go-keel/keel-admin/admin_api/keel_admin/v1"
 )
 
 // TestRequestJSONRedactsSecrets: request_payload comes from the request body, and the bodies of CreateUser /

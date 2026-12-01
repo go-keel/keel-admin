@@ -105,14 +105,14 @@ followed, not rewritten.
 
 **The admin's convention docs are in `docs/admin/`**, shared like `docs/guides/` and `docs/practices/`. A page named
 like a guide is that guide's admin supplement: read both. `<app>` is the entry directory under `cmd/`, `<pkg>` the
-business proto package directory under `api/` (beside the kernel's `keel_admin`).
+business proto package directory under `admin_api/` (beside the kernel's `keel_admin`).
 
 ### Shape
 
 - **One binary**: `cmd/<app>` serves the proto HTTP endpoints and the embedded React SPA (`web/`) on one HTTP server;
   no gRPC, event consumer or task entry until one is added (`docs/admin/assembly.md`).
 - **The kernel is read-only for derived repositories**: backend `internal/core/` and `internal/server/`, the kernel's
-  contracts `api/keel_admin/v1/`, the admin database's complete schema `migrations/admin/`, and the frontend kernel
+  contracts `admin_api/keel_admin/v1/`, the admin database's complete schema `migrations/admin/`, and the frontend kernel
   (`docs/admin/shell.md`, "Frontend zones").
 - **Business modules live in the business area** (`internal/biz|data|service/`, `web/src/routes/_app/` outside `sys/`,
   `web/src/locales/app/`), never in the kernel; each is handed to the kernel as one `server.Module`
@@ -146,10 +146,10 @@ business proto package directory under `api/` (beside the kernel's `keel_admin`)
 
 ### Ask before acting (admin additions)
 
-Point 5 of the segment above covers the business areas listed in "Shape"; under `api/` only the business package
-`api/<pkg>/` is business area. Two more:
+Point 5 of the segment above covers the business areas listed in "Shape"; under `admin_api/` only the business package
+`admin_api/<pkg>/` is business area. Two more:
 
-6. **Changing the kernel** (`internal/core/`, `internal/server/`, `api/keel_admin/v1/`, `migrations/admin/`, the
+6. **Changing the kernel** (`internal/core/`, `internal/server/`, `admin_api/keel_admin/v1/`, `migrations/admin/`, the
    frontend kernel, including new kernel files): upgrading overwrites the kernel whole, so a local change is lost on
    the next upgrade; report the need upstream instead. Adding components to `web/src/components/ui/` with the shadcn
    CLI needs no question (a new third-party dependency still does).
@@ -176,7 +176,7 @@ them (`README.md`, "Delete the examples"; files are marked `Example file: delete
 
 - **Notices (notices and categories)**: a complete business module through endpoints, permission codes, data scope
   (categories are an explicitly assigned resource; notices are gated by `category_id`), audit and frontend pages.
-  Backend `api/admin_app/v1/notice.proto` → `internal/service/notice.go`, `notice_category.go`, `notice_perm.go`,
+  Backend `admin_api/admin_app/v1/notice.proto` → `internal/service/notice.go`, `notice_category.go`, `notice_perm.go`,
   `NoticeModule` in `module.go` →
   `internal/biz/notice.go` → `internal/data/notice.go`, `internal/data/model.go`; tests `internal/biz/notice_test.go`,
   `internal/data/notice_integration_test.go` (MySQL and PostgreSQL, under `make integration`); table scripts

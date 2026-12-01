@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS sys_user (
     password       VARCHAR(128)    NOT NULL,
     nickname       VARCHAR(64)     NOT NULL DEFAULT '',
     -- Contact details: optional, not unique, not used to log in (format validated in the contract, see
-    -- api/keel_admin/v1/user.proto).
+    -- admin_api/keel_admin/v1/user.proto).
     email          VARCHAR(254)    NOT NULL DEFAULT '',
     phone          VARCHAR(32)     NOT NULL DEFAULT '',
     dept_id        BIGINT UNSIGNED NOT NULL,

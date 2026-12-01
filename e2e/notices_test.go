@@ -25,7 +25,7 @@ func noticeIDs(t testing.TB, u *user, query string) []int64 {
 
 // Basis: docs/admin/permission-model/data-scope.md §5.2 (SELF, DEPT, ALL_SUB; no condition denies all; root is ALL),
 // §5.5 (ownership comes from the identity; out of scope and missing are indistinguishable); scenarios.md S3, S4;
-// notice.proto and error_reason.proto of api/admin_app/v1; internal/service/notice_perm.go; ADR admin-0010 and
+// notice.proto and error_reason.proto of admin_api/admin_app/v1; internal/service/notice_perm.go; ADR admin-0010 and
 // internal/i18n/app.ja.toml (Japanese messages).
 func testNoticeScope(t *testing.T, e *env) {
 	root, ed1, ed2, nd := e.root(), e.fx.ed1, e.fx.ed2, e.fx.nd

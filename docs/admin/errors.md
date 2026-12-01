@@ -7,12 +7,12 @@ Read this before adding a domain error or a reason, handling an error in the fro
 changing code that fails with a `keel-admin/<id>` error, together with `docs/guides/errors.md`.
 
 The guide covers the error propagation chain, how each layer wraps and logs, and sentinel mappings; this page covers
-only what an admin built on keel-admin adds. `<pkg>` is the proto package directory under `api/`.
+only what an admin built on keel-admin adds. `<pkg>` is the proto package directory under `admin_api/`.
 
 ## Adding a domain error: four places
 
-1. Add the reason in the business package's `api/<pkg>/v1/error_reason.proto`, never in the kernel's
-   `api/keel_admin/v1/error_reason.proto` (kernel, taken from upstream whole). **A business reason's name must not
+1. Add the reason in the business package's `admin_api/<pkg>/v1/error_reason.proto`, never in the kernel's
+   `admin_api/keel_admin/v1/error_reason.proto` (kernel, taken from upstream whole). **A business reason's name must not
    reuse a kernel reason's**: callers and the frontend's generated reason type see only the name. → `make proto`.
 2. Add the sentinel in `internal/biz/errors.go`.
 3. Add the mapping in the module's errors function in `internal/service/errors.go`, the one its `server.Module`

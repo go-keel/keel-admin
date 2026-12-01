@@ -5,8 +5,8 @@
 #   make rename MODULE=example.com/demo [API_DOMAIN=demo]
 #   make rename MODULE=example.com/demo CMD=demo-admin   # also renames cmd/admin and bin/admin
 #
-# It also renames the business proto package segment under api/: the directory `api/admin_app/`, `package
-# api.admin_app.v1`, and the imports and doc paths that reference them. The kernel's contracts in `api/keel_admin/`
+# It also renames the business proto package segment under admin_api/: the directory `admin_api/admin_app/`, `package
+# api.admin_app.v1`, and the imports and doc paths that reference them. The kernel's contracts in `admin_api/keel_admin/`
 # keep their package in every repository and are never renamed. The segment goes into full gRPC method
 # names and OpenAPI type names (including the frontend types generated from openapi.yaml) and is the service's public
 # name: keep the template name and, once clients call it, it can no longer change. It defaults to the last segment of
@@ -38,7 +38,7 @@ TEMPLATE_MODULE=github.com/go-keel/keel-admin
 # The template repository's entry directory name (`cmd/<it>`, binary `bin/<it>`): what the one rename replaces.
 TEMPLATE_CMD=admin
 
-# The template's business package segment (`api/<it>/`), what the rename turns into this repository's own, and the
+# The template's business package segment (`admin_api/<it>/`), what the rename turns into this repository's own, and the
 # kernel's, which no rename touches.
 TEMPLATE_DOMAIN=admin_app
 KERNEL_DOMAIN=keel_admin
@@ -108,7 +108,7 @@ if [ "$current" != "$TEMPLATE_MODULE" ] && [ "$current" != "$new" ]; then
 	exit 1
 fi
 
-# Module path → package segment under api/. Rules in the header comment.
+# Module path → package segment under admin_api/. Rules in the header comment.
 domain_of() {
 	seg=${1##*/}
 	if printf '%s' "$seg" | grep -qE '^v[0-9]+$'; then
@@ -132,7 +132,7 @@ case "$new_domain" in
 	;;
 esac
 if [ "$new_domain" = "$KERNEL_DOMAIN" ]; then
-	echo "rename: the proto package segment '${new_domain}' is the kernel's (api/${KERNEL_DOMAIN}/); set another one with API_DOMAIN=xxx" >&2
+	echo "rename: the proto package segment '${new_domain}' is the kernel's (admin_api/${KERNEL_DOMAIN}/); set another one with API_DOMAIN=xxx" >&2
 	exit 1
 fi
 
@@ -140,11 +140,11 @@ fi
 # is not a decision for a rename script, so fail before touching files.
 old_domain=$TEMPLATE_DOMAIN
 move_from=
-if [ "$old_domain" != "$new_domain" ] && [ -d "api/$old_domain" ]; then
+if [ "$old_domain" != "$new_domain" ] && [ -d "admin_api/$old_domain" ]; then
 	move_from=$old_domain
 fi
-if [ -n "$move_from" ] && [ -e "api/$new_domain" ]; then
-	echo "rename: api/${new_domain} already exists; cannot rename api/${move_from} to it" >&2
+if [ -n "$move_from" ] && [ -e "admin_api/$new_domain" ]; then
+	echo "rename: admin_api/${new_domain} already exists; cannot rename admin_api/${move_from} to it" >&2
 	exit 1
 fi
 
@@ -207,7 +207,7 @@ replace_domain() {
 	if [ "$od" = "$new_domain" ]; then
 		return 0
 	fi
-	expr="s|^api/${od}/|api/${new_domain}/|;s|\\([^A-Za-z0-9_-]\\)api/${od}/|\\1api/${new_domain}/|g"
+	expr="s|^admin_api/${od}/|admin_api/${new_domain}/|;s|\\([^A-Za-z0-9_-]\\)admin_api/${od}/|\\1admin_api/${new_domain}/|g"
 	expr="${expr};s|^api\\.${od}\\.|api.${new_domain}.|;s|\\([^A-Za-z0-9_]\\)api\\.${od}\\.|\\1api.${new_domain}.|g"
 	expr="${expr};s|import \"${od}/|import \"${new_domain}/|g"
 
@@ -280,8 +280,8 @@ changed=$(
 	fi
 	# Move the directory first, so the changed files listed below carry the renamed path
 	if [ -n "$move_from" ]; then
-		mv "api/$move_from" "api/$new_domain"
-		echo "  api/${move_from}/ → api/${new_domain}/"
+		mv "admin_api/$move_from" "admin_api/$new_domain"
+		echo "  admin_api/${move_from}/ → admin_api/${new_domain}/"
 	fi
 	replace_all "$current"
 	replace_domain "$old_domain"
@@ -295,9 +295,9 @@ if [ -z "$changed" ]; then
 fi
 
 if [ -n "$newcmd" ]; then
-	echo "rename: → ${new} (api/ package segment ${new_domain}, entry cmd/${newcmd})"
+	echo "rename: → ${new} (admin_api/ package segment ${new_domain}, entry cmd/${newcmd})"
 else
-	echo "rename: → ${new} (api/ package segment ${new_domain})"
+	echo "rename: → ${new} (admin_api/ package segment ${new_domain})"
 fi
 printf '%s\n' "$changed"
 

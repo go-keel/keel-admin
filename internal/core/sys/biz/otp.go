@@ -30,7 +30,7 @@ type OTPGate interface {
 // by an attacker who intercepted it; that is the risk this limit pays for directly, and it grows linearly with N.
 //
 // Correspondingly, merging consecutive sensitive steps into a single endpoint remains the preferred solution (see
-// UpdateRole in api/keel_admin/v1/role.proto): it does not spend this allowance.
+// UpdateRole in admin_api/keel_admin/v1/role.proto): it does not spend this allowance.
 const DefaultMaxOTPUses = 3
 
 // NormalizeMaxOTPUses turns the configured value into a usable limit. proto3 cannot tell "not set" from "set to 0",

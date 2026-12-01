@@ -1,4 +1,4 @@
-# buf plugins are pinned in api/buf.gen.yaml as go run ...@version; nothing to install globally.
+# buf plugins are pinned in admin_api/buf.gen.yaml as go run ...@version; nothing to install globally.
 # buf itself is pinned too: @latest would generate different output on different machines and days, and the
 # generated files are committed, so that drift shows up as "make proto gives me a huge diff".
 .PHONY: init
@@ -7,13 +7,13 @@ init:
 
 .PHONY: proto
 # scripts/sync-proto.sh first copies the imported .proto files into third_party/ from the versions in go.mod; then
-# generate from the root buf.yaml workspace, api/ only. Delete api/'s generated files first: buf generate only writes
+# generate from the root buf.yaml workspace, admin_api/ only. Delete admin_api/'s generated files first: buf generate only writes
 # outputs for .proto files that still exist, so a deleted .proto would leave its *.pb.go behind, still compiling.
-# Not buf generate --clean: the outputs are api/ itself and the repo root, so it would delete sources too.
+# Not buf generate --clean: the outputs are admin_api/ itself and the repo root, so it would delete sources too.
 proto:
 	scripts/sync-proto.sh
-	find api -name '*.pb.go' -delete
-	buf generate api --template api/buf.gen.yaml -o api
+	find admin_api -name '*.pb.go' -delete
+	buf generate admin_api --template admin_api/buf.gen.yaml -o admin_api
 	# The frontend's error routing depends on the reason enum; regenerate it too (see scripts/gen-error-reason.mjs)
 	node scripts/gen-error-reason.mjs
 	# The frontend's API types are derived from openapi.yaml, generated in the same chain as the reasons and
@@ -26,7 +26,7 @@ proto:
 # a WKT (duration), which buf bundles, and protovalidate's rules from third_party/protovalidate (copied there by
 # make proto), named as a second module of an inline workspace.
 # The config and template are inline rather than files: internal/conf has a single proto, not worth more config files.
-# Keep the protoc-gen-go version the same as in api/buf.gen.yaml.
+# Keep the protoc-gen-go version the same as in admin_api/buf.gen.yaml.
 CONF_BUF_CONFIG = {"version":"v2","modules":[{"path":"internal/conf"},{"path":"third_party/protovalidate"}]}
 CONF_GEN_TEMPLATE = {"version":"v2","plugins":[{"local":["go","run","google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11"],"out":"internal/conf","opt":["paths=source_relative"]}]}
 
@@ -54,7 +54,7 @@ routes:
 # On a mismatch the generated files are already fresh: review the diff, commit them, and the next run passes.
 .PHONY: check-generated
 check-generated:
-	@list() { { find api internal/conf -name '*.pb.go'; find third_party web/src/generated -type f; echo openapi.yaml; echo web/src/routeTree.gen.ts; } | LC_ALL=C sort | xargs cksum; }; \
+	@list() { { find admin_api internal/conf -name '*.pb.go'; find third_party web/src/generated -type f; echo openapi.yaml; echo web/src/routeTree.gen.ts; } | LC_ALL=C sort | xargs cksum; }; \
 	before=$$(mktemp); after=$$(mktemp); trap 'rm -f "$$before" "$$after"' EXIT; \
 	list >"$$before"; $(MAKE) -s proto config perms routes >/dev/null || exit 1; list >"$$after"; \
 	diff "$$before" "$$after" >/dev/null || { \
@@ -155,7 +155,7 @@ lint-strict:
 	[ $$miss -eq 0 ] || { echo "Markers and registrations of shared files and segments must match both ways: every file with the shared-file marker or a shared segment must be registered in scripts/cross-repo-sync.list (the latter as seg; for a new registration, the UPGRADING.md entry tells derived repositories to add the line), and every registered file must carry the matching marker"; exit 1; }
 
 # Rename after forking: replaces this repository's module references in go.mod, non-generated .go, .proto
-# go_package and .md, together with the business proto package segment under api/ (directory and package), in one go;
+# go_package and .md, together with the business proto package segment under admin_api/ (directory and package), in one go;
 # never touches *.pb.go (sed would corrupt rawDesc). The package segment defaults to the last element of the
 # module path; API_DOMAIN overrides it; optional CMD=<entry name> also renames the cmd/admin directory and the
 # bin/admin binary. Idempotent; the reasons are in the script header.

@@ -13,7 +13,7 @@ layer. The reasons behind the mechanism are in `docs/admin/permission-model/READ
 The code below uses a fictional "article" module: the resource `Article` (articles, isolated by department / owner) and
 `ArticleCategory` (categories, granted per instance by explicit assignment), in the business domain `cms`. The
 repository may not contain it; replace the names with your own resource. `<pkg>` is the proto package directory under
-`api/`, `<module>` is the module path in this repository's `go.mod`, `<app>` is the entry directory name.
+`admin_api/`, `<module>` is the module path in this repository's `go.mod`, `<app>` is the entry directory name.
 
 Read first: `api-endpoint.md`, `domain-model.md`, `errors.md`, `assembly.md` and `testing.md` in `docs/guides/`, and
 their supplements of the same name in `docs/admin/`.
@@ -37,7 +37,7 @@ Not every module needs isolation by person or department. Decide first (the cons
 ## 1. proto: the RPC and its HTTP annotation
 
 ```proto
-// api/<pkg>/v1/article.proto (fictional)
+// admin_api/<pkg>/v1/article.proto (fictional)
 service ArticleService {
   rpc ListArticle(ListArticleRequest) returns (ListArticleReply) {
     option (google.api.http) = { get: "/v1/articles" };
@@ -335,7 +335,7 @@ derived repo that wants a guarantee adds its own check.
 
 The target ID that the audit records is taken automatically from the request's `id` field. When the target is
 identified only by several fields (no single integer primary key), give the request type an `AuditTarget() string`
-method, in a `.go` file of your own under `api/<pkg>/v1/` (`make proto` does not touch it); the trade-off is in
+method, in a `.go` file of your own under `admin_api/<pkg>/v1/` (`make proto` does not touch it); the trade-off is in
 `permission-model/sessions-and-audit.md` §9.
 
 ### Options endpoints (`*Options`): steps to add one
@@ -511,7 +511,7 @@ an id out of scope, the 404 domain error. In two layers:
 
 | # | Step | Files |
 |---|---|---|
-| 1 | proto definition + `make proto` | `api/<pkg>/v1/<domain>.proto` |
+| 1 | proto definition + `make proto` | `admin_api/<pkg>/v1/<domain>.proto` |
 | 2 | three-segment code constants + Groups + Perms + resource type constants | `internal/biz/<domain>.go` |
 | 3 | DO + repo interface + use case (inject `perm.ScopeResolver`) | `internal/biz/<domain>.go` |
 | 4 | GORM model (with owner columns) + repo implementation (`ApplyScope` on every path) | the `model.go` holding the PO + `internal/data/<domain>.go` |

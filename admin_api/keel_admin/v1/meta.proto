@@ -3,7 +3,7 @@ package api.keel_admin.v1;
 
 import "google/api/annotations.proto";
 
-option go_package = "github.com/go-keel/keel-admin/api/keel_admin/v1;v1";
+option go_package = "github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1";
 
 service MetaService {
   // Full code-fixed permission registry (root only — for role config UI).

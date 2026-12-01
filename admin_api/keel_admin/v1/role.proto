@@ -6,7 +6,7 @@ import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
 import "keel_admin/v1/types.proto";
 
-option go_package = "github.com/go-keel/keel-admin/api/keel_admin/v1;v1";
+option go_package = "github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1";
 
 service RoleService {
   // Role management list: shown paged, so paged on the server (offset/limit), with filtering pushed down to the

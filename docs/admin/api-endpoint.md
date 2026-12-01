@@ -6,7 +6,7 @@
 Read this when adding or changing an endpoint in the admin, together with `docs/guides/api-endpoint.md`.
 
 The guide covers the whole chain proto → service → biz → data and the shape of list endpoints; this page covers only
-the rules the admin adds. `<pkg>` is the proto package directory under `api/`, `<app>` is the entry directory name.
+the rules the admin adds. `<pkg>` is the proto package directory under `admin_api/`, `<app>` is the entry directory name.
 
 ## HTTP only
 
@@ -32,7 +32,7 @@ On top of the guide's steps:
 5. **Business protos never import `keel_admin/v1/`.** A message the business needs, `NamedRef` included, is defined in
    the business package's `types.proto`. Every admin carries the same kernel files, so a Go program that links its own
    kernel and another admin's client would register them twice and panic before `main`. For the same reason, calling
-   another admin's kernel endpoints uses this repository's own `api/keel_admin/v1` client, pointed at that admin.
+   another admin's kernel endpoints uses this repository's own `admin_api/keel_admin/v1` client, pointed at that admin.
 
 ## List endpoints: the admin additions
 

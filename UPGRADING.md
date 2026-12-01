@@ -3,6 +3,33 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-01 · 3
+
+**What changed.** The admin's contracts moved from `api/` to `admin_api/`: the kernel's to `admin_api/keel_admin/v1/`,
+the business package's to `admin_api/<pkg>/v1/`, the buf template to `admin_api/buf.gen.yaml`. `buf.yaml`'s module,
+the `proto` and `check-generated` targets, `scripts/gen-error-reason.mjs` and `scripts/rename.sh` follow. Proto package
+names (`api.keel_admin.v1`, `api.<pkg>.v1`), HTTP routes and gRPC service names are unchanged. `api/` is free for a
+program with another purpose (`docs/admin/assembly.md`, "Another program in this repository";
+`docs/adr/admin-0018-admin-contracts-in-admin-api.md`). `scripts/gen-error-reason.mjs` no longer fails when a proto
+declares a reason with the same name as one of the middleware's sentinels.
+
+**Why.** `openapi.yaml` and the frontend's reason types were generated from all of `api/`, so another program's
+contracts reached the admin frontend, and a reason it shared with the middleware broke `make proto`.
+
+**How to apply.**
+
+1. `git mv api admin_api`. If `admin_api/` now holds contracts of a program other than the admin, move them back to
+   `api/<domain>/<version>/` per `docs/admin/assembly.md`.
+2. In Go code, change the imports `<module>/api/keel_admin/` and `<module>/api/<pkg>/` to `<module>/admin_api/…`; in
+   your own `.proto` files, change `go_package` the same way. In docs and comments of your own, change the paths.
+3. In `scripts/cross-repo-sync.list`, change the eight `api/keel_admin/v1/*.proto` lines to
+   `admin_api/keel_admin/v1/*.proto` and add `docs/adr/admin-0018-admin-contracts-in-admin-api.md` (with your direct
+   upstream in the first field), so the sync finds the moved kernel contracts and the new ADR. Then take the kernel,
+   the scripts and the admin docs with `make sync-upstream`; in `buf.yaml` change `- path: api` to
+   `- path: admin_api`; in your `Makefile`, change `api` to `admin_api` in the `proto` target and in the `find` of
+   `check-generated`.
+4. `make all`, then `make check test`.
+
 ## 2026-12-01 · 2
 
 > Follows keel-layout bc29ed9

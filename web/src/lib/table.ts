@@ -9,7 +9,7 @@ import type { SupportedLocale } from './locale';
  * Page size options and default: a **kernel default**; changing it here changes every list page without its own.
  * For a single page that differs, pass `pageSizes` to DataTable instead of changing this.
  *
- * **The maximum pairs with the server's limit cap**: every list request in `api/keel_admin/v1/*.proto` declares
+ * **The maximum pairs with the server's limit cap**: every list request in `admin_api/keel_admin/v1/*.proto` declares
  * `limit` with `lte: 200`, and the two must be equal. A mismatch fails silently: the UI offers the option, the
  * request is rejected by protovalidate with 400, and the user sees only a toast and a pager that does not move.
  * A derived repo that passes a larger `pageSizes` to a page must change that endpoint's `lte` too.

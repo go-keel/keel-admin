@@ -5,7 +5,7 @@ import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
 
-option go_package = "github.com/go-keel/keel-admin/api/keel_admin/v1;v1";
+option go_package = "github.com/go-keel/keel-admin/admin_api/keel_admin/v1;v1";
 
 service DeptService {
   rpc ListDept(ListDeptRequest) returns (ListDeptReply) {

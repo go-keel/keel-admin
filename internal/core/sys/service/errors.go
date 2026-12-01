@@ -10,7 +10,7 @@ import (
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 
-	v1 "github.com/go-keel/keel-admin/api/keel_admin/v1"
+	v1 "github.com/go-keel/keel-admin/admin_api/keel_admin/v1"
 	"github.com/go-keel/keel-admin/internal/core/perm"
 	"github.com/go-keel/keel-admin/internal/core/sys/biz"
 	"github.com/go-keel/keel-admin/internal/core/timefmt"

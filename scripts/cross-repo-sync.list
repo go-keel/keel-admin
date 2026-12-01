@@ -71,7 +71,7 @@ keel-layout deploy/nginx/site.conf.example
 # docs/admin is a directory entry: the two file sets must match as well; a derived repository puts its own docs
 # in another directory under docs/.
 #keel-admin docs/admin
-# The kernel (its contracts in api/keel_admin/v1, internal/core, internal/server, the admin database's schema
+# The kernel (its contracts in admin_api/keel_admin/v1, internal/core, internal/server, the admin database's schema
 # migrations/admin, the kernel copy internal/i18n/sys.{en,zh-CN}.toml, and the frontend kernel, scoped as in the
 # frontend directory rules of AGENTS.md) differs from upstream only by the module path make rename replaces, so it is
 # compared after norm normalization. The kernel contracts are listed file by file: their generated *.pb.go are
@@ -81,14 +81,14 @@ keel-layout deploy/nginx/site.conf.example
 # scripts/), so lint-strict cannot flag a missing registration; a new whole directory in a kernel tree relies on
 # a line added here by hand.
 # scripts/rename.sh is deliberately not registered: each repository extends it as needed (this one added CMD).
-#keel-admin api/keel_admin/v1/audit.proto norm
-#keel-admin api/keel_admin/v1/auth.proto norm
-#keel-admin api/keel_admin/v1/dept.proto norm
-#keel-admin api/keel_admin/v1/error_reason.proto norm
-#keel-admin api/keel_admin/v1/meta.proto norm
-#keel-admin api/keel_admin/v1/role.proto norm
-#keel-admin api/keel_admin/v1/types.proto norm
-#keel-admin api/keel_admin/v1/user.proto norm
+#keel-admin admin_api/keel_admin/v1/audit.proto norm
+#keel-admin admin_api/keel_admin/v1/auth.proto norm
+#keel-admin admin_api/keel_admin/v1/dept.proto norm
+#keel-admin admin_api/keel_admin/v1/error_reason.proto norm
+#keel-admin admin_api/keel_admin/v1/meta.proto norm
+#keel-admin admin_api/keel_admin/v1/role.proto norm
+#keel-admin admin_api/keel_admin/v1/types.proto norm
+#keel-admin admin_api/keel_admin/v1/user.proto norm
 #keel-admin internal/core norm
 #keel-admin internal/server norm
 #keel-admin migrations/admin norm
@@ -122,3 +122,4 @@ keel-layout deploy/nginx/site.conf.example
 #keel-admin docs/adr/admin-0010-languages-and-copy-ownership.md
 #keel-admin docs/adr/admin-0011-user-settings-storage-and-write-granularity.md
 #keel-admin docs/adr/admin-0012-raw-handlers-under-v1.md
+#keel-admin docs/adr/admin-0018-admin-contracts-in-admin-api.md
