@@ -384,12 +384,8 @@ function useNoticeColumns(
       {
         id: 'actions',
         header: tSys('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 85px, Chinese 72px, Japanese 72px; only one
-        // button, "Delete"
-        size: widthFor(
-          { default: 85, 'zh-CN': 72, 'ja-JP': 72 },
-          i18n.language,
-        ),
+        // Measured content width (buttons + padding + 8px margin): English 85px, Chinese 72px; only one button, "Delete"
+        size: widthFor({ default: 85, 'zh-CN': 72 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={

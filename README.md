@@ -169,9 +169,8 @@ docs means the upstream template, keep it.
 
 ### Delete the examples
 
-The template carries two examples; delete them completely after forking: notices (notices and categories,
-through endpoints, permission codes, explicit assignment in the data scope, audit and frontend pages), and the Japanese
-UI (demonstrating "add a UI language"). The boundary of the examples is marked with comments, and only where the
+The template carries one example; delete it completely after forking: notices (notices and categories,
+through endpoints, permission codes, explicit assignment in the data scope, audit and frontend pages). The boundary of the examples is marked with comments, and only where the
 compiler cannot help:
 
 - **"Example file: delete the whole file after forking"** at the top of a file: delete the file (step 1).
@@ -202,9 +201,9 @@ imports the compiler now reports as unused. Three steps, in this order:
      so expect several rounds. Then run `go vet -tags e2e ./...` the same way: the end-to-end tests under `e2e/`
      compile only with their build tag.
    - Frontend: `(cd web && pnpm build)`; the build's router plugin first rewrites `web/src/routeTree.gen.ts` for the
-     remaining pages, then reports the broken imports in `web/src/languages.ts`; once that passes, run `(cd web && pnpm format)` and then `(cd web && pnpm lint)`,
-     whose formatting check runs before the type check; the type check then points at the `ja-JP` entry in
-     `web/src/languages.ts`, the menu items in `web/src/nav.ts` and the workbench shortcuts in `web/src/routes/_app/index.tsx` that reference deleted pages.
+     remaining pages; once that passes, run `(cd web && pnpm format)` and then `(cd web && pnpm lint)`, whose formatting
+     check runs before the type check; the type check then points at the menu items in `web/src/nav.ts` and the
+     workbench shortcuts in `web/src/routes/_app/index.tsx` that reference deleted pages.
 
    When the compiler reports `bizDB` as "declared and not used", **do not delete it**: it is the business database
    connection (both databases are required, see `docs/adr/admin-0002-two-databases-and-default-ownership.md`), and

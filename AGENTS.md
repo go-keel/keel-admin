@@ -170,7 +170,7 @@ Module: `github.com/go-keel/keel-admin`
 
 ### Example code
 
-Two examples show the rules in real code; convention docs never cite them, and a derived repository usually deletes
+The examples show the rules in real code; convention docs never cite them, and a derived repository usually deletes
 them (`README.md`, "Delete the examples"; files are marked `Example file: delete the whole file after forking` or lines
 `Example: delete after forking`).
 
@@ -182,7 +182,4 @@ them (`README.md`, "Delete the examples"; files are marked `Example file: delete
   `internal/data/notice_integration_test.go` (MySQL and PostgreSQL, under `make integration`); table scripts
   `migrations/business/{mysql,postgres}/0_schema.sql`; frontend `web/src/routes/_app/notices/` and the two notice
   shortcuts on the workbench (`web/src/routes/_app/index.tsx`).
-- **Japanese (`ja-JP`)**: the five steps of adding a UI language (`docs/admin/shell.md`, "Adding a UI language"):
-  `web/src/languages.ts`, `web/src/locales/app/ja-JP.ts`, `web/src/locales/sys/ja-JP.ts`, `internal/i18n/app.ja.toml`
-  and `sys.ja.toml`, and the Japanese widths in `web/src/styles/index.css`. The `Asia/Shanghai` entry in
-  `web/src/timezones.ts` is an example too.
+- **Time zone**: the `Asia/Shanghai` entry in `web/src/timezones.ts`.

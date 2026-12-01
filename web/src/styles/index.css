@@ -41,13 +41,6 @@
   --keel-sidebar-width: 12rem;
 }
 
-/* Example: delete after forking. Japanese menu names are longer than Chinese (kana mixed with kanji): the longest item
- * is the notices folder "コミュニティのお知らせ", measured at 154px of text width; 15rem includes the icon, spacing, expand
- * arrow and margin. */
-:root:lang(ja) {
-  --keel-sidebar-width: 15rem;
-}
-
 @theme inline {
   --font-sans: var(--app-font-sans);
   --font-heading: var(--font-sans);

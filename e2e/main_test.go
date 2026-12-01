@@ -104,7 +104,6 @@ var cases = []struct {
 	// Example end
 	{"audit_coverage", testAuditCoverage},
 	{"meta", testMeta},
-	{"japanese_fallback", testJapaneseFallback}, // Example: delete after forking
 	{"raw_routes", testRawRoutes},
 	{"lockout_config", testLockoutConfig},
 	{"captcha_base64", testCaptchaBase64},

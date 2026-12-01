@@ -90,12 +90,8 @@ function useCategoryColumns(): DataTableColumn<NoticeCategoryListItem>[] {
       {
         id: 'actions',
         header: tSys('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 254px, Chinese 163px, Japanese 201px; the
-        // longest set is "View announcements ↗ + Delete"
-        size: widthFor(
-          { default: 254, 'zh-CN': 163, 'ja-JP': 201 },
-          i18n.language,
-        ),
+        // Measured content width (buttons + padding + 8px margin): English 254px, Chinese 163px; the longest set is "View announcements ↗ + Delete"
+        size: widthFor({ default: 254, 'zh-CN': 163 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={[

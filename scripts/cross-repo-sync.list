@@ -98,11 +98,10 @@ keel-layout deploy/nginx/site.conf.example
 #keel-admin web/src/components norm !web/src/components/ui
 #keel-admin web/src/hooks norm
 #keel-admin web/src/lib norm
-# locales/sys is registered per file, not as a directory: a directory entry requires identical file sets, and
-# this directory differs both ways: the bundled ja-JP.ts is marked as an example to delete after forking, so
-# deleting it per the README would report a missing file, and a <language>.ts a derived repository adds per
-# docs/admin/shell.md (adding a UI language) would report an extra one. The kernel here is just the Chinese and
-# English files (frontend directory rules in AGENTS.md, code areas in GLOSSARY.md); the list follows the rules.
+# locales/sys is registered per file, not as a directory: a directory entry requires identical file sets, and a
+# <language>.ts a derived repository adds per docs/admin/shell.md (adding a UI language) would report an extra file.
+# The kernel here is just the Chinese and English files (frontend directory rules in AGENTS.md, code areas in
+# GLOSSARY.md); the list follows the rules.
 #keel-admin web/src/locales/sys/en-US.ts norm
 #keel-admin web/src/locales/sys/zh-CN.ts norm
 #keel-admin web/src/routes/_app/sys norm

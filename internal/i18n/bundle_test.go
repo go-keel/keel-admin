@@ -1,12 +1,16 @@
 package i18n
 
 import (
+	"context"
 	"testing"
 	"testing/fstest"
 
 	"github.com/BurntSushi/toml"
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 	"golang.org/x/text/language"
+
+	"github.com/go-keel/keel/middleware/locale"
+	"github.com/go-keel/keel/middleware/metadata"
 )
 
 // TestSysLocaleFilesHaveSameKeys keeps the key sets of the kernel's two language files equal.
@@ -70,6 +74,45 @@ func TestLoadMessageFiles_SkipsTranslateDrafts(t *testing.T) {
 	if err != nil || got != "你好" {
 		t.Fatalf("expected 你好, got %q (err %v)", got, err)
 	}
+}
+
+// TestPartialTranslationFallsBackToEnglish: a language registered with only part of the entries, loaded the way
+// startup loads files, gets its own text where it has one and the English file's text elsewhere, through the locale
+// middleware the server runs. Not the message ID, and not the default text in code: that text is what a request gets
+// when no file has the entry at all.
+func TestPartialTranslationFallsBackToEnglish(t *testing.T) {
+	fsys := fstest.MapFS{
+		"sys.en.toml": {Data: []byte("Greeting = \"Hello\"\nFarewell = \"Goodbye\"\n")},
+		"sys.fr.toml": {Data: []byte("Greeting = \"Bonjour\"\n")},
+	}
+	b := goi18n.NewBundle(language.English)
+	b.RegisterUnmarshalFunc("toml", toml.Unmarshal)
+	loadMessageFiles(b, fsys)
+
+	for _, c := range []struct{ id, want string }{
+		{"Greeting", "Bonjour"},
+		{"Farewell", "Goodbye"},
+	} {
+		msg := &goi18n.Message{ID: c.id, Other: "text in code"}
+		if got := localizeIn(t, b, "fr", msg); got != c.want {
+			t.Errorf("%s in fr: got %q, want %q", c.id, got, c.want)
+		}
+	}
+}
+
+// localizeIn translates msg behind the locale middleware, for a request with this Accept-Language.
+func localizeIn(t *testing.T, b *goi18n.Bundle, lang string, msg *goi18n.Message) string {
+	t.Helper()
+	ctx, err := metadata.Set(context.Background(), metadata.KeyAcceptLanguage, lang)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	_, _ = locale.Server(b)(func(ctx context.Context, _ any) (any, error) {
+		got = locale.Localize(ctx, msg)
+		return nil, nil
+	})(ctx, nil)
+	return got
 }
 
 func messageIDs(t *testing.T, name string) map[string]bool {

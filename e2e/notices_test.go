@@ -26,7 +26,7 @@ func noticeIDs(t testing.TB, u *user, query string) []int64 {
 // Basis: docs/admin/permission-model/data-scope.md §5.2 (SELF, DEPT, ALL_SUB; no condition denies all; root is ALL),
 // §5.5 (ownership comes from the identity; out of scope and missing are indistinguishable); scenarios.md S3, S4;
 // notice.proto and error_reason.proto of admin_api/admin_app/v1; internal/service/notice_perm.go; ADR admin-0010 and
-// internal/i18n/app.ja.toml (Japanese messages).
+// internal/i18n/app.zh-CN.toml (business messages in the request's language).
 func testNoticeScope(t *testing.T, e *env) {
 	root, ed1, ed2, nd := e.root(), e.fx.ed1, e.fx.ed2, e.fx.nd
 	root.post(t, "/v1/notices/categories", obj{"name": "QA-运营"}).wantError(t, 409, "NOTICE_CATEGORY_EXISTS")
@@ -93,10 +93,8 @@ func testNoticeScope(t *testing.T, e *env) {
 		}
 	}
 	e.fx.view.get(t, "/v1/notices").wantError(t, 403, "FORBIDDEN")
-	ja := ed1.as()
-	ja.token, ja.lang = ed1.token, "ja"
-	if m := ja.del(t, "/v1/notices/999999").wantError(t, 404, "NOTICE_NOT_FOUND"); m != "お知らせが見つかりません。" {
-		t.Fatalf("Japanese message: %q", m)
+	if m := ed1.del(t, "/v1/notices/999999").wantError(t, 404, "NOTICE_NOT_FOUND"); m != "公告不存在。" {
+		t.Fatalf("Chinese message: %q", m)
 	}
 }
 

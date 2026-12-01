@@ -1,10 +1,8 @@
 import type { Locale } from 'react-day-picker';
-import { ja, zhCN } from 'react-day-picker/locale';
+import { zhCN } from 'react-day-picker/locale';
 import appEnUS from '@/locales/app/en-US';
-import appJaJP from '@/locales/app/ja-JP';
 import appZhCN from '@/locales/app/zh-CN';
 import sysEnUS from '@/locales/sys/en-US';
-import sysJaJP from '@/locales/sys/ja-JP';
 import sysZhCN from '@/locales/sys/zh-CN';
 import type { DeepPartial } from '@/locales/types';
 
@@ -41,17 +39,6 @@ export const languages = [
     app: appZhCN,
     sys: sysZhCN,
     calendarLocale: zhCN,
-  },
-  // Example: delete after forking. Japanese is the demo language shipped upstream and shows three things: business copy
-  // fully translated and self-guarded (`locales/app/ja-JP.ts` also has the `Translations<typeof appEnUS>` type
-  // constraint), the kernel translated only in part with the rest falling back to English (`locales/sys/ja-JP.ts`), and
-  // sidebar / actions column widths given a separate value per language (`widthFor` in `styles/` and `notices/`).
-  {
-    code: 'ja-JP',
-    label: '日本語',
-    app: appJaJP,
-    sys: sysJaJP,
-    calendarLocale: ja,
   },
 ] as const satisfies readonly LanguageEntry[];
 

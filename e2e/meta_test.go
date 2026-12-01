@@ -73,19 +73,6 @@ func testMeta(t *testing.T, e *env) {
 	// Example end
 }
 
-// Example: delete after forking
-// Basis: ADR admin-0010 and internal/i18n/sys.ja.toml (Japanese covers the generic errors; untranslated login
-// messages fall back to English).
-func testJapaneseFallback(t *testing.T, e *env) {
-	v := e.fx.view.as()
-	v.token, v.lang = e.fx.view.token, "ja"
-	eq(t, "forbidden in Japanese", v.get(t, "/v1/sys/users/options").wantError(t, 403, "FORBIDDEN"), "この操作を行う権限がありません。")
-	msg := v.loginWith(t, "wrong-password", "").wantError(t, 401, "INVALID_CREDENTIAL")
-	if !strings.HasPrefix(msg, "Sign-in failed.") {
-		t.Fatalf("login message should fall back to English: %q", msg)
-	}
-}
-
 // Basis: docs/admin/raw-http.md, "Paths go under /v1/"; internal/server/spa.go (brand JSON, index.html and
 // version.json not cached, deep links fall back to index.html, the logo anonymous, unknown /v1/ paths 404); docs/admin/shell.md, "Brand"; ADR admin-0012; the proto comments on the fixed
 // paths that must not be read as {id}.
