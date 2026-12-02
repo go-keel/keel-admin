@@ -99,10 +99,11 @@ already wrap it, so do not wrap them again.
 
 On mobile, form dialogs, section dialogs and drawers go full screen and action dialogs stay centred; section
 navigation becomes a scrolling row on top; the rules are the same. **A form has at most one step-up point**; the
-reasons are in `docs/adr/admin-0007-operation-split-and-step-up-placement.md`. A form that needs it asks for the code
-when Save passes validation, in a small dialog holding only the code (`needOtp`; `docs/admin/permission.md`, "step-up"):
-Enter there submits; a refused code (wrong, already used) keeps the dialog open for the next one, and any other failure
-goes back to the form.
+reasons are in `docs/adr/admin-0007-operation-split-and-step-up-placement.md`. Where a form with
+`needOtp` collects the code is the container's (`docs/admin/permission.md`, "step-up"): a form on one page has it above
+its buttons, and a request that fails empties it; a form inside section navigation (`FormDialog` with `sections`,
+`SectionForm`) asks for it when Save passes validation, in a small dialog holding only the code: Enter there submits; a
+refused code (wrong, already used) keeps the dialog open for the next one, and any other failure goes back to the form.
 
 ### Forms
 
@@ -201,7 +202,7 @@ to write it: see "Confirming an action" below.
      onClose={onClose}
      title={id ? t('xxx.edit') : t('xxx.create')}
      form={form}
-     needOtp // only when step-up is required: Save asks for the code, which is passed to onSubmit
+     needOtp // only when step-up is required: the container collects the code and passes it to onSubmit
      // details and options: skeleton while pending, error and retry on failure; no saving in either case
      queries={[detail, deptsQuery]}
      onSubmit={(v, otp) => saveXxx(id, v, otp)}

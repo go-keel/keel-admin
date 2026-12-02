@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -91,7 +92,7 @@ function toastSuccess<R>(success: SuccessText<R> | undefined, result: R) {
  * code is single-use, so submitting the old one always fails), is busy while running; a throw = failure, stay put (the
  * request layer has already toasted the error); returning `false` = the page blocked it itself, also stay put; anything
  * else is success: say the sentence (`success`), then the container closes (`onDone`). A missing code disables the
- * confirm button (like `confirmDisabled`). Forms ask for their code on Save instead (`useStepUp`).
+ * confirm button (like `confirmDisabled`). Forms collect theirs in `useStepUp`.
  */
 function useConfirmFlow<R>({
   open,
@@ -352,13 +353,14 @@ function FormBody({
 }
 
 /**
- * The step-up of a form (`needOtp`): the code is not a field of the form but asked for when Save passes validation, in
- * a small dialog above the form holding only the code. One form, one submit, one code (ADR admin-0007), and the code
- * reads as "confirm this save", not as a field of whichever section is shown.
+ * The step-up of a form (`needOtp`). One form, one submit, one code (ADR admin-0007).
  *
- * - Enter in the code submits: Save was already a deliberate click (unlike ActionDialog, where Enter would be the only
- *   step).
- * - The server refused the code itself (wrong, already used): the prompt stays, emptied, for the next code. Any other
+ * - `inline`, a form on one page: the code is typed above the form's own buttons (`field`). A failed request empties it
+ *   (the server may have counted it as used); fields that fail validation send nothing, so it stays.
+ * - Otherwise, a form inside section navigation: the code is asked for when Save passes validation, in a small dialog
+ *   above the form holding only the code, so that it does not read as a field of whichever section is shown. Enter in
+ *   it submits: Save was already a deliberate click (unlike ActionDialog, where Enter would be the only step). The
+ *   server refused the code itself (wrong, already used): the prompt stays, emptied, for the next code. Any other
  *   failure closes it and goes back to the form, whose fields are what needs fixing. Either way the request layer has
  *   already said why.
  * - Without an authenticator bound, the form says so on top and Save is disabled, so nobody fills a whole form only to
@@ -366,11 +368,13 @@ function FormBody({
  */
 function useStepUp<R>({
   needOtp,
+  inline,
   open,
   success,
   onDone,
 }: {
   needOtp?: boolean;
+  inline?: boolean;
   open: boolean;
   success?: SuccessText<R>;
   onDone: () => void;
@@ -380,9 +384,12 @@ function useStepUp<R>({
   const [asking, setAsking] = useState(false);
   const [code, setCode] = useState('');
   const pending = useRef<(code: string) => Promise<R | false>>(null);
+  const fieldId = useId();
 
   useEffect(() => {
-    if (open) setAsking(false);
+    if (!open) return;
+    setAsking(false);
+    setCode(''); // a code is single-use: never offer the previous round's
   }, [open]);
 
   const exec = async (otp: string) => {
@@ -400,7 +407,7 @@ function useStepUp<R>({
       }
     } catch (e) {
       // The request layer has already toasted the error.
-      if (isCodeRejected(e)) setCode('');
+      if (inline || isCodeRejected(e)) setCode('');
       else setAsking(false);
     } finally {
       setBusy(false);
@@ -411,7 +418,12 @@ function useStepUp<R>({
   const submit = async (run: (code: string) => Promise<R | false>) => {
     pending.current = run;
     if (!needOtp) return exec('');
-    setCode(''); // a code is single-use: never offer the previous round's
+    if (inline) {
+      if (code !== '') return exec(code);
+      document.getElementById(fieldId)?.focus();
+      return;
+    }
+    setCode('');
     setAsking(true);
   };
 
@@ -421,16 +433,30 @@ function useStepUp<R>({
     blocked,
     submit,
     notice: blocked ? <OtpField value="" onChange={() => {}} /> : null,
-    prompt: needOtp ? (
-      <OtpPrompt
-        open={asking}
-        busy={busy}
-        code={code}
-        onCode={setCode}
-        onCancel={() => setAsking(false)}
-        onConfirm={() => void exec(code)}
-      />
-    ) : null,
+    /** The code above the form's buttons, with `inline`; `tried`: Save has been pressed, so an empty code is an error. */
+    field: (tried: boolean) =>
+      needOtp && inline && !blocked ? (
+        <FieldGroup data-field-rows className="border-t p-4">
+          <OtpField
+            id={fieldId}
+            orientation="responsive"
+            value={code}
+            onChange={setCode}
+            invalid={tried && code === ''}
+          />
+        </FieldGroup>
+      ) : null,
+    prompt:
+      needOtp && !inline ? (
+        <OtpPrompt
+          open={asking}
+          busy={busy}
+          code={code}
+          onCode={setCode}
+          onCancel={() => setAsking(false)}
+          onConfirm={() => void exec(code)}
+        />
+      ) : null,
   };
 }
 
@@ -520,8 +546,9 @@ function bodyState(
  *   before closing; close directly when unchanged. The form library decides "edited", the page reports nothing.
  * - **The button is disabled while submitting to prevent double clicks**; failure stays put (the request layer has
  *   already toasted the error), only success closes it.
- * - With `needOtp`, Save asks for the one-time code in a small dialog once the fields pass validation (`useStepUp`);
- *   the code goes to onSubmit with the submission. A form has at most one step-up point (ADR admin-0007).
+ * - With `needOtp`, the one-time code is typed above the buttons; with `sections`, Save asks for it in a small dialog
+ *   once the fields pass validation (`useStepUp`). The code goes to onSubmit with the submission. A form has at most
+ *   one step-up point (ADR admin-0007).
  *
  * Fields go either in `children` (groups one after the other in one scroll) or, when splitting makes the form easier
  * to fill in (`docs/admin/forms.md`, "Container roles"; never by the number of groups), in `sections`: the large
@@ -586,7 +613,13 @@ export function FormDialog<T extends FieldValues, R>({
   const sections = body.sections;
   const [active, setActive] = useState(sections?.[0]?.id ?? '');
   const [flagged, setFlagged] = useState<string[]>([]);
-  const step = useStepUp({ needOtp, open, success, onDone: onClose });
+  const step = useStepUp({
+    needOtp,
+    inline: !sections,
+    open,
+    success,
+    onDone: onClose,
+  });
 
   // Clear the previous round's submission traces on every open.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only on open; sections is a fresh array every render
@@ -707,6 +740,7 @@ export function FormDialog<T extends FieldValues, R>({
                 </FormBody>
               </div>
             )}
+            {state === 'ready' ? step.field(tried) : null}
             <DialogFooter className="m-0">
               <Button type="button" variant="outline" onClick={requestClose}>
                 {t('action.cancel')}

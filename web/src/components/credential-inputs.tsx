@@ -93,10 +93,13 @@ export function OtpField({
   id,
   invalid,
   autoFocus,
+  orientation,
 }: {
   value: string;
   onChange: (value: string) => void;
   autoFocus?: boolean;
+  /** `responsive` in a form dialog, whose fields are rows. */
+  orientation?: 'responsive';
   /**
    * Give it only when the input must be targeted from outside; by default an id is generated, avoiding clashes on one
    * page.
@@ -124,7 +127,7 @@ export function OtpField({
     );
   }
   return (
-    <Field data-invalid={invalid || undefined}>
+    <Field orientation={orientation} data-invalid={invalid || undefined}>
       <FieldLabel htmlFor={fieldId}>{t('action.otp')}</FieldLabel>
       <OtpInput
         id={fieldId}

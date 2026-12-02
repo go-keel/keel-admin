@@ -64,7 +64,7 @@ const SESSION_KILLED: ReadonlySet<ErrorReason> = new Set<ErrorReason>([
 
 /**
  * Whether the server refused the one-time code itself (wrong, or already used) rather than the submission: the code
- * prompt of a form stays open for another code instead of going back to the form.
+ * prompt of a form with sections stays open for another code instead of going back to the form.
  */
 export function isCodeRejected(error: unknown): boolean {
   return (

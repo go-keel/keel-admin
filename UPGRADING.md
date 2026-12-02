@@ -3,6 +3,23 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-03 · 1
+
+**What changed.** A `FormDialog` with `needOtp` and no `sections` collects the one-time code in the dialog itself, above
+its buttons, instead of asking for it in a second dialog on Save. Forms inside section navigation (`FormDialog` with
+`sections`, `SectionForm`) still ask in the small dialog. `docs/admin/permission.md`, "step-up", and
+`docs/admin/forms.md` have the rule.
+
+**Why.** The second dialog was there because a code shown under the sections read as if each section asked for one. A
+form on one page has no such problem, and the second dialog was only an extra step.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/` with `make sync-upstream`. Pages need no change: they still pass only
+   `needOtp`.
+2. In browser tests and manuals of your own, fill the code in the form before Save for a form without sections.
+3. `make check test`, then `make build-web`.
+
 ## 2026-12-01 · 4
 
 **What changed.** Three additions to the frontend kernel. `SearchSelect` (`web/src/components/search-select.tsx`) is the

@@ -478,11 +478,13 @@ For operations that need step-up (those with `RequireOTP` in the bindings), the 
 a code is needed and asks for it before sending**, instead of "hit `OTP_STEPUP` first, then pop up a dialog and
 replay", which sends a request that is bound to fail:
 
-- An operation with other inputs (a form) → `needOtp` on `FormDialog` / `SectionForm`: Save validates the fields, then
-  a small dialog asks for the code alone, and the code goes with the submission. Not a field of the form: it is the
-  confirmation of this save, not part of any one section, and a long form does not end with a box that reads like data.
-- An operation with no other inputs (resetting someone else's OTP, deleting a role) → confirm and collect the code in
-  one dialog (`ActionDialog` / `ConfirmPopover` with `needOtp`).
+- A form on one page → `needOtp` on `FormDialog`: the code is typed in the dialog itself, in a place of its own between
+  the fields and the buttons that does not scroll with them, so it does not read like data. No second dialog.
+- A form inside section navigation → `needOtp` on `FormDialog` with `sections`, or on `SectionForm`: Save validates the
+  fields, then a small dialog asks for the code alone. The code confirms this save and is not part of any one section;
+  shown under the sections, it would read as if each of them asked for one.
+- Confirming one action, with or without parameters (deleting a role, resetting someone's password) → confirm and
+  collect the code in one dialog (`ActionDialog` / `ConfirmPopover` with `needOtp`).
 - No authenticator bound → render guidance in place (bind one in the profile, from the avatar menu) and disable Save,
   rather than letting the user fill everything in and then hit a wall.
 
