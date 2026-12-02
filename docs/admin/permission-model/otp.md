@@ -38,9 +38,8 @@ There is no field to write it by hand, so it cannot drift from the bindings.
 
 **The frontend cooperates (explicit integration, no automatic replay)**:
 
-- The template's web core provides a **standard OTP input component** (a 6-digit code input embedded in the
-  confirmation dialog); the business uses it explicitly in the form or confirmation dialog that triggers a require_otp
-  operation, and the request carries `X-OTP-Code` once;
+- The template's web core provides a **standard OTP input component** (a 6-digit code input), which its form and
+  confirmation containers show where `docs/admin/permission.md`, "step-up", says; the request carries `X-OTP-Code` once;
 - The caller passes `needOtp` to the form or action dialog of an operation whose binding has `RequireOTP`; nothing
   exposes the list of such operations, so the two are kept in step by hand (the backend binding decides). The code is
   collected before submission and the request is sent once, with no implicit replay;

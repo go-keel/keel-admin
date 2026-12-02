@@ -45,8 +45,9 @@ translated outside the sentinel uses `locale.Localize`, which falls back the sam
 The response body is always Kratos's `{code, reason, message}`, with `message` already localized by
 `Accept-Language` (`keel:docs/http.md#error-responses`). A 401 covers three situations with entirely different
 meanings: the identity does not hold (go to the login page), the login flow is not finished (wrong captcha, OTP
-needed: show it in place), and a step-up challenge (open a dialog). HTTP cannot express the difference, so
-**clients dispatch on the reason, not the status**.
+needed: show it in place), and a step-up refusal (show the message: the code is collected before sending, see
+`docs/admin/permission.md`, "step-up"). HTTP cannot express the difference, so **clients dispatch on the reason, not
+the status**.
 
 The status is still chosen by meaning: pick it per `docs/guides/errors.md` "HTTP status codes"; in this repository
 401 is limited to identity not holding + login flow not finished + step-up. Changing a reason's status changes client

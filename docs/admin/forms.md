@@ -216,9 +216,9 @@ to write it: see "Confirming an action" below.
    `onSubmit` throwing = failure (the request layer has shown the toast), and the dialog stays put; returning `false`
    = the page blocked it itself (call `form.setError(...)` first to mark the field), and it also stays put; anything
    else is success and the dialog closes. Not closing on an outside click, confirming discarded changes and greying
-   out while submitting are all handled by `FormDialog`; the page writes none of them. A form with three or more
-   groups passes `sections` instead of children (rule 1 under "Container roles" above), and switching to the section
-   with an error is the container's too:
+   out while submitting are all handled by `FormDialog`; the page writes none of them. A form that is easier to
+   fill in when split passes `sections` instead of children (rule 1 under "Container roles" above), and switching to the
+   section with an error is the container's too:
 
    ```tsx
    <FormDialog
