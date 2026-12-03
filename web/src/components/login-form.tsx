@@ -25,6 +25,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { api, unwrap } from '@/lib/api';
 import { loadState, retryFailed } from '@/lib/load-state';
+import { clearPreview } from '@/lib/preview';
 import { loginMetaQueryOptions } from '@/lib/query';
 
 const formSchema = z.object({
@@ -76,10 +77,20 @@ export function LoginForm({ heading }: { heading?: ReactNode }) {
   });
 
   const enter = async () => {
-    // A sign-in starts a new identity: drop everything cached for the previous session (its profile, lists, options),
-    // or a session that expired without an explicit logout would gate pages and show data with the old identity.
+    // A sign-in starts a new identity: drop everything cached for the previous session (its profile, lists, options,
+    // and any root role preview), or a session that expired without an explicit logout would gate pages and show data
+    // with the old identity.
+    clearPreview();
     queryClient.clear();
-    await navigate({ to: redirect ?? '/' });
+    // Accept only relative same-origin paths (starting with "/" and not "//") and pass via href so query strings and
+    // hashes (e.g. filtered list URLs) are parsed instead of matched as a literal pathname.
+    const target =
+      redirect?.startsWith('/') &&
+      !redirect.startsWith('//') &&
+      !/[\r\n]/.test(redirect)
+        ? redirect
+        : '/';
+    await navigate({ href: target });
   };
 
   const onSubmit = form.handleSubmit(

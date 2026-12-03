@@ -83,14 +83,13 @@ func TestLoginBadOTPRecordsLockoutFailure(t *testing.T) {
 // to try passwords one by one.
 func TestLoginOTPCheckedBeforePassword(t *testing.T) {
 	repo := loginTestUser(t, "u", "pw")
+	uc := newLoginUseCase(repo, noopLoginLog{}, &fakeLockoutGuard{}, AuthConfig{})
 	var hashes []string
-	orig := passwordVerify
-	passwordVerify = func(p, h string) (bool, error) {
+	orig := uc.verifyPwd
+	uc.verifyPwd = func(p, h string) (bool, error) {
 		hashes = append(hashes, h)
 		return orig(p, h)
 	}
-	t.Cleanup(func() { passwordVerify = orig })
-	uc := newLoginUseCase(repo, noopLoginLog{}, &fakeLockoutGuard{}, AuthConfig{})
 	uc.otp = &fakeOTPGate{bound: true, valid: false}
 
 	_, _, _, err := uc.Login(context.Background(), "u", "pw", "000000", "", "", "1.2.3.4")

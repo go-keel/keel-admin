@@ -139,26 +139,34 @@ export const setSessionKilledHandler = (
   sessionKilled = handler;
 };
 
-function goLogin(): void {
-  const { pathname, search } = window.location;
-  if (pathname === LOGIN_PATH) return;
-  sessionKilled(pathname + search);
-}
+let logoutInFlight = false;
 
 export function performErrorAction(action: ErrorAction): void {
   if (action.kind === 'login') {
+    const { pathname, search } = window.location;
+    if (pathname === LOGIN_PATH) {
+      if (action.text) toast.error(action.text, { id: action.text });
+      return;
+    }
     // The cookie is httpOnly and the frontend cannot delete it: ask the server to clear it, otherwise the browser keeps
     // sending a dead ticket and every request ends in a wasted 401. Not through the client below: it would hit the
     // middleware again. An empty body is rejected with 400 (the RPC request is required), so send {} explicitly.
-    // Do not wait for it: the redirect must not be held up by this step.
-    void fetch('/v1/sys/auth/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-    }).catch(() => {});
+    // Deduplicate concurrent 401s so N failing requests do not fire N parallel logouts.
+    if (!logoutInFlight) {
+      logoutInFlight = true;
+      void fetch('/v1/sys/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+        .catch(() => {})
+        .finally(() => {
+          logoutInFlight = false;
+        });
+    }
     // The text itself is the toast ID: every request in flight fails at once, and the sentence shows once.
     if (action.text) toast.error(action.text, { id: action.text });
-    goLogin();
+    sessionKilled(pathname + search);
     return;
   }
   // The text itself is the toast ID: the same message arriving twice (page prefetch and component fetch both

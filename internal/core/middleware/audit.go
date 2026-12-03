@@ -74,11 +74,7 @@ func Audit(rec audit.Recorder) mw.Middleware {
 // empty (better missing than wrong).
 func auditTargetID(req any) string {
 	if t, ok := req.(auditTargeter); ok {
-		id := t.AuditTarget()
-		if len(id) > targetIDMaxLen {
-			return id[:targetIDMaxLen]
-		}
-		return id
+		return truncateRunes(t.AuditTarget(), targetIDMaxLen)
 	}
 	if g, ok := req.(idGetter); ok && g.GetId() != 0 {
 		return strconv.FormatInt(g.GetId(), 10)
@@ -87,11 +83,23 @@ func auditTargetID(req any) string {
 }
 
 func auditReason(tr transport.Transporter) string {
-	r := tr.RequestHeader().Get(auditReasonHeader)
-	if len(r) > auditReasonMaxLen {
-		return r[:auditReasonMaxLen]
+	return truncateRunes(tr.RequestHeader().Get(auditReasonHeader), auditReasonMaxLen)
+}
+
+// truncateRunes caps s at maxRunes Unicode code points so VARCHAR(N) inserts never fail and multi-byte UTF-8
+// characters are never split mid-sequence (PostgreSQL rejects invalid UTF-8 bytes outright).
+func truncateRunes(s string, maxRunes int) string {
+	if len(s) <= maxRunes {
+		return s
 	}
-	return r
+	n := 0
+	for i := range s {
+		if n == maxRunes {
+			return s[:i]
+		}
+		n++
+	}
+	return s
 }
 
 // requestJSON renders the request as request_payload, with fields marked

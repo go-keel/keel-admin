@@ -139,26 +139,20 @@ type AuthUseCase struct {
 	lockout    LockoutGuard
 	cfg        AuthConfig
 	captcha    captcha.Provider
+	// verifyPwd defaults to pwd.VerifyPassword and is overridden only by in-package timing tests.
+	verifyPwd func(password, hash string) (bool, error)
 }
 
 // NewAuthUseCase builds the auth use case. lockout + cfg drive the login
 // brute-force guard (sys.lockout.*) — see Login. captchaProvider drives Login's
 // step 0 admission gate (sys.captcha.*); nil means captcha is off.
 func NewAuthUseCase(users UserRepo, loginLog LoginLogger, cache PermCache, otp OTPGate, signer jwt.Signer, sessionTTL time.Duration, lockout LockoutGuard, cfg AuthConfig, captchaProvider captcha.Provider) *AuthUseCase {
-	return &AuthUseCase{users: users, loginLog: loginLog, cache: cache, otp: otp, signer: signer, sessionTTL: sessionTTL, lockout: lockout, cfg: cfg, captcha: captchaProvider}
+	return &AuthUseCase{users: users, loginLog: loginLog, cache: cache, otp: otp, signer: signer, sessionTTL: sessionTTL, lockout: lockout, cfg: cfg, captcha: captchaProvider, verifyPwd: pwd.VerifyPassword}
 }
-
-// passwordVerify is pwd.VerifyPassword, kept behind a package-level
-// indirection so tests can substitute a call-counting fake without widening
-// NewAuthUseCase's already-large parameter list (9 fields). Swapping this
-// var is not goroutine-safe, but this package's tests never run with
-// t.Parallel(), so serial test execution keeps the swap safe — see
-// auth_timing_test.go's swapCountingPasswordVerify.
-var passwordVerify = pwd.VerifyPassword
 
 // dummyHash is a pre-computed Argon2id hash of a fixed decoy password, used
 // to run a throwaway verify on every Login failure branch that would
-// otherwise return before ever calling passwordVerify. Without this,
+// otherwise return before ever calling verifyPwd. Without this,
 // "unknown username", "account disabled" and "account locked" all return
 // far faster than "known username, wrong password" (which pays the real
 // Argon2id cost) — a timing side channel that lets an attacker enumerate
@@ -282,7 +276,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, username, password, otpCode, c
 	// match too: every branch that rejects before the real password check runs a dummy Argon2id check (see
 	// dummyHash), or the response time would leak the same information.
 	reject := func(e LoginEntry) error {
-		_, _ = passwordVerify(password, dummyHash)
+		_, _ = uc.verifyPwd(password, dummyHash)
 		e.Username, e.IP = username, ip
 		uc.loginLog.Log(ctx, e)
 		return ErrLoginRejected
@@ -377,7 +371,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, username, password, otpCode, c
 	}
 
 	// Step 4: the password.
-	if ok, _ := passwordVerify(password, u.Password); !ok {
+	if ok, _ := uc.verifyPwd(password, u.Password); !ok {
 		recordFailure(u)
 		uc.loginLog.Log(ctx, LoginEntry{UserID: u.ID, Username: username, Success: false, IP: ip, Msg: LoginMsgBadPassword})
 		return "", "", nil, ErrLoginRejected

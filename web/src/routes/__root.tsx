@@ -45,16 +45,21 @@ function DocumentTitle() {
   // Subscribe to language changes: the title uses tDynamic with dynamic keys, so t's static dependency does not track
   // it.
   useTranslation();
-  const page = useRouterState({
-    select: (s) =>
-      s.matches
+  const { page, href } = useRouterState({
+    select: (s) => ({
+      href: s.location.href,
+      page: s.matches
         .filter((m) => m.staticData.titleKey)
         .map((m) => tDynamic(m.staticData.titleKey ?? '', m.pathname))
         .reverse()
         .join(' · '),
+    }),
   });
+  // Re-sync on href changes too: a history.back() bounced by beforeLoad back to /login leaves `page` unchanged (""),
+  // while the browser's popstate restores the previous history entry's title.
   useEffect(() => {
+    void href;
     document.title = page ? `${page} · ${brandTitle()}` : brandTitle();
-  }, [page]);
+  }, [page, href]);
   return null;
 }

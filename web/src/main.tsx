@@ -9,6 +9,7 @@ import { setSessionKilledHandler } from '@/lib/api';
 import { resolveBrand } from '@/lib/brand';
 import '@/lib/i18n';
 import '@/timezones';
+import { clearPreview } from '@/lib/preview';
 import { queryClient } from '@/lib/query';
 import { initTheme } from '@/lib/theme';
 import '@/styles/index.css';
@@ -46,8 +47,11 @@ declare module '@tanstack/react-router' {
   }
 }
 
-// On session invalidation navigate through the router instead of a full reload, saving a blank screen.
+// On session invalidation clear cached identity/preview state before navigating through the router, so pressing Back
+// cannot re-enter the authenticated shell with a stale profile.
 setSessionKilledHandler((redirect) => {
+  clearPreview();
+  queryClient.clear();
   void router.navigate({ to: '/login', search: { redirect }, replace: true });
 });
 

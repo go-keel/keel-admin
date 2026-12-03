@@ -21,16 +21,11 @@ func (v *countingVerifier) verify(_, _ string) (bool, error) {
 	return false, nil
 }
 
-// swapCountingPasswordVerify replaces the package-level passwordVerify for
-// the duration of one test and restores it via t.Cleanup. Package-level var
-// swap is not goroutine-safe, but this package's tests don't run with
-// t.Parallel(), so serial execution keeps it safe.
-func swapCountingPasswordVerify(t *testing.T) *countingVerifier {
-	t.Helper()
+// attachCountingPasswordVerify replaces uc.verifyPwd on one AuthUseCase instance, keeping tests isolated and safe for
+// parallel execution.
+func attachCountingPasswordVerify(uc *AuthUseCase) *countingVerifier {
 	cv := &countingVerifier{}
-	orig := passwordVerify
-	passwordVerify = cv.verify
-	t.Cleanup(func() { passwordVerify = orig })
+	uc.verifyPwd = cv.verify
 	return cv
 }
 
@@ -73,10 +68,10 @@ func TestDummyHashIsValidArgon2id(t *testing.T) {
 // use the response time to probe whether a username exists. After the fix this branch must also run one
 // verify (its result discarded).
 func TestLoginUnknownUsernameRunsDummyVerify(t *testing.T) {
-	cv := swapCountingPasswordVerify(t)
 	guard := &fakeLockoutGuard{}
 	cfg := AuthConfig{LockoutEnabled: false}
 	uc := newLoginUseCase(notFoundUserRepo{}, noopLoginLog{}, guard, cfg)
+	cv := attachCountingPasswordVerify(uc)
 
 	_, _, _, err := uc.Login(context.Background(), "ghost", "whatever", "", "", "", "1.2.3.4")
 	if err != ErrLoginRejected {
@@ -90,11 +85,11 @@ func TestLoginUnknownUsernameRunsDummyVerify(t *testing.T) {
 // TestLoginLockedRunsDummyVerify: a lockout hit used to return directly before verify, likewise skipping the
 // Argon2id cost and exposing an "account locked" timing signal.
 func TestLoginLockedRunsDummyVerify(t *testing.T) {
-	cv := swapCountingPasswordVerify(t)
 	repo := loginTestUser(t, "alice", "correct-pass")
 	guard := &fakeLockoutGuard{failures: map[string]int64{"alice": 5}}
 	cfg := AuthConfig{LockoutEnabled: true, LockoutMaxFailures: 5, LockoutLockMinutes: 15}
 	uc := newLoginUseCase(repo, noopLoginLog{}, guard, cfg)
+	cv := attachCountingPasswordVerify(uc)
 
 	_, _, _, err := uc.Login(context.Background(), "alice", "correct-pass", "", "", "", "1.2.3.4")
 	if err != ErrLoginRejected {
@@ -109,12 +104,12 @@ func TestLoginLockedRunsDummyVerify(t *testing.T) {
 // rejected" and also needs the dummy verify to keep constant time; otherwise the response time tells
 // "wrong password" from "account disabled".
 func TestLoginDisabledUserRunsDummyVerify(t *testing.T) {
-	cv := swapCountingPasswordVerify(t)
 	repo := loginTestUser(t, "alice", "correct-pass")
 	repo.user.Status = 0
 	guard := &fakeLockoutGuard{}
 	cfg := AuthConfig{LockoutEnabled: false}
 	uc := newLoginUseCase(repo, noopLoginLog{}, guard, cfg)
+	cv := attachCountingPasswordVerify(uc)
 
 	_, _, _, err := uc.Login(context.Background(), "alice", "correct-pass", "", "", "", "1.2.3.4")
 	if err != ErrLoginRejected {
@@ -131,11 +126,11 @@ func TestLoginDisabledUserRunsDummyVerify(t *testing.T) {
 // dummy hash, not skipped, not double-counted) after the refactor to the
 // passwordVerify indirection.
 func TestLoginBadPasswordStillCallsVerifyExactlyOnce(t *testing.T) {
-	cv := swapCountingPasswordVerify(t)
 	repo := loginTestUser(t, "alice", "correct-pass")
 	guard := &fakeLockoutGuard{}
 	cfg := AuthConfig{LockoutEnabled: false}
 	uc := newLoginUseCase(repo, noopLoginLog{}, guard, cfg)
+	cv := attachCountingPasswordVerify(uc)
 
 	_, _, _, err := uc.Login(context.Background(), "alice", "wrong-pass", "", "", "", "1.2.3.4")
 	if err != ErrLoginRejected {

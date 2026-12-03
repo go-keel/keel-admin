@@ -92,38 +92,46 @@ func RegisterSPA(brand *conf.Brand) api.RawRegister {
 			return
 		}
 
-		branded := brandIndex(webFS, title)
-		fileServer := http.FileServer(http.FS(webFS))
 		// HandlePrefix: gorilla mux's HandleFunc("/") matches "/" exactly, so deep links (/sys/users) and static files
 		// (/version.json) would 404; only a prefix route catches everything.
 		// Registered anonymously: the frontend shell (including the login page itself) must be reachable logged out.
-		sc.Anonymous().HandlePrefix("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Registered /v1 routes (proto and the two brand paths above) match first; what lands here is an API path
-			// nobody claims, so it returns 404 instead of index.html.
-			if strings.HasPrefix(r.URL.Path, "/v1") {
-				http.NotFound(w, r)
-				return
-			}
-			if r.URL.Path != "/" {
-				if _, err := fs.Stat(webFS, strings.TrimPrefix(r.URL.Path, "/")); err != nil {
-					r.URL.Path = "/" // SPA fallback
-				}
-			}
-			// index.html and version.json are not cached (update detection depends on getting the latest); hash-named
-			// output is immutable, marked so for long browser/CDN caching, and an update fetches only changed files
-			if r.URL.Path == "/" || r.URL.Path == "/version.json" {
-				w.Header().Set("Cache-Control", "no-store")
-			} else if hashedAsset.MatchString(r.URL.Path) {
-				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-			}
-			if r.URL.Path == "/" && branded != nil {
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				_, _ = w.Write(branded)
-				return
-			}
-			fileServer.ServeHTTP(w, r)
-		}))
+		sc.Anonymous().HandlePrefix("/", newSPAHandler(webFS, title))
 	}
+}
+
+func newSPAHandler(webFS fs.FS, title string) http.Handler {
+	branded := brandIndex(webFS, title)
+	fileServer := http.FileServer(http.FS(webFS))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Registered /v1 routes (proto and the two brand paths above) match first; what lands here is an API path
+		// nobody claims, so it returns 404 instead of index.html. Check the segment boundary so frontend routes like
+		// /v10 or /v1-docs are not treated as API paths.
+		if r.URL.Path == "/v1" || strings.HasPrefix(r.URL.Path, "/v1/") {
+			http.NotFound(w, r)
+			return
+		}
+		if r.URL.Path != "/" {
+			// Fall back to index.html for both missing paths and directories (such as /assets), so FileServer never
+			// serves an HTML directory listing.
+			info, err := fs.Stat(webFS, strings.TrimPrefix(r.URL.Path, "/"))
+			if err != nil || info.IsDir() {
+				r.URL.Path = "/" // SPA fallback
+			}
+		}
+		// index.html and version.json are not cached (update detection depends on getting the latest); hash-named
+		// output is immutable, marked so for long browser/CDN caching, and an update fetches only changed files
+		if r.URL.Path == "/" || r.URL.Path == "/version.json" {
+			w.Header().Set("Cache-Control", "no-store")
+		} else if hashedAsset.MatchString(r.URL.Path) {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		if r.URL.Path == "/" && branded != nil {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(branded)
+			return
+		}
+		fileServer.ServeHTTP(w, r)
+	})
 }
 
 // newLogoHandler serves the brand logo on its single entry.

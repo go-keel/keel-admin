@@ -250,11 +250,22 @@ GOLANGCI = github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 # check-generated goes first: only once the generated files come from the current sources do the build and
 # type check that follow check the real thing; after adding a route file, tsc reports the path as missing
 # unless the route tree is regenerated first. It needs buf installed (make init).
+# Fast local static check that never mutates generated files; use while iterating. Run `make check` once when finished.
+.PHONY: check-fast
+check-fast:
+	@# Only files git knows (tracked + new, not ignored): recursing by directory would scan ignored local directories
+	@# and nested agent worktrees.
+	@bad=$$(gofmt -l $$(for f in $$(git ls-files -co --exclude-standard '*.go'); do [ -f "$$f" ] && echo "$$f"; done)); \
+		test -z "$$bad" || { echo "$$bad"; echo "gofmt: the files above are not formatted"; exit 1; }
+	go build ./...
+	go vet ./...
+	cd web && pnpm lint
+
 .PHONY: check
 check:
 	$(MAKE) check-generated
-	@# Only files git knows (tracked + new, not ignored): recursing by directory would scan the full repository
-	@# copies of subagents under .claude/worktrees/, which git treats as nested repositories and does not list.
+	@# Only files git knows (tracked + new, not ignored): recursing by directory would scan ignored local directories
+	@# and nested agent worktrees.
 	@bad=$$(gofmt -l $$(for f in $$(git ls-files -co --exclude-standard '*.go'); do [ -f "$$f" ] && echo "$$f"; done)); \
 		test -z "$$bad" || { echo "$$bad"; echo "gofmt: the files above are not formatted"; exit 1; }
 	go build ./...

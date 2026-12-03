@@ -1,7 +1,8 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OTP_LENGTH, OtpInput } from '@/components/credential-inputs';
+import { LoadFailed } from '@/components/data-region';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -41,6 +42,7 @@ export function OtpBindPanel({
 }) {
   const { t } = useTranslation();
   const [uri, setUri] = useState('');
+  const [failed, setFailed] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -50,26 +52,32 @@ export function OtpBindPanel({
   // guards it, because across StrictMode's repeated call it is the same component instance.
   const issued = useRef(false);
 
-  useEffect(() => {
+  const issue = useCallback(async () => {
     if (issued.current) return;
     issued.current = true;
-    void (async () => {
-      try {
-        const reply = unwrap(
-          await api.POST('/v1/sys/auth/otp/bind', {
-            body: {},
-            headers: authHeader(bearer),
-          }),
-        );
-        // Deliberately no "discard the result on unmount" cancellation: it fights the one-shot guard above: StrictMode
-        // discards the first result on unmount, the guard blocks a second call on remount, and the secret is never
-        // filled in. setState after unmount is a harmless no-op in React 18+.
-        setUri(reply.provisioningUri ?? '');
-      } catch {
-        // The request middleware has already toasted.
-      }
-    })();
+    setFailed(false);
+    try {
+      const reply = unwrap(
+        await api.POST('/v1/sys/auth/otp/bind', {
+          body: {},
+          headers: authHeader(bearer),
+        }),
+      );
+      // Deliberately no "discard the result on unmount" cancellation: it fights the one-shot guard above: StrictMode
+      // discards the first result on unmount, the guard blocks a second call on remount, and the secret is never
+      // filled in. setState after unmount is a harmless no-op in React 18+.
+      setUri(reply.provisioningUri ?? '');
+    } catch {
+      // Allow an explicit retry instead of leaving the QR code permanently blank; the request middleware already
+      // toasted the error.
+      issued.current = false;
+      setFailed(true);
+    }
   }, [bearer]);
+
+  useEffect(() => {
+    void issue();
+  }, [issue]);
 
   // otpauth://totp/<issuer>:<account>?secret=XXX&... : manual entry needs only the secret.
   const secret = new URL(uri || 'otpauth://x').searchParams.get('secret') ?? '';
@@ -91,6 +99,10 @@ export function OtpBindPanel({
     }
   };
 
+  if (failed && !uri) {
+    return <LoadFailed onRetry={() => void issue()} />;
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-sm">{t('otp.bindHint')}</p>
@@ -108,12 +120,15 @@ export function OtpBindPanel({
             id="otp-secret"
             readOnly
             value={secret}
-            className="font-mono text-xs"
+            className="font-mono text-xs tracking-tight"
           />
           <Button
             type="button"
             variant="outline"
-            onClick={() => void navigator.clipboard?.writeText(secret)}
+            disabled={!secret}
+            onClick={() => {
+              void navigator.clipboard?.writeText(secret).catch(() => {});
+            }}
           >
             {t('otp.copy')}
           </Button>

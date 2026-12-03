@@ -70,7 +70,9 @@ export const Route = createFileRoute('/_app')({
 function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Once a new version has been detected, turn this page change into a full page load (see lib/update.ts)
-  reloadIfUpdatePending(pathname);
+  useEffect(() => {
+    reloadIfUpdatePending(pathname);
+  }, [pathname]);
   useRecheckGateOnProfileChange();
   // Collapse state is controlled: shell preferences all live in localStorage, not the cookie built into SidebarProvider
   // (see lib/sidebar.ts).

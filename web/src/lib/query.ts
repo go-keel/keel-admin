@@ -2,6 +2,7 @@ import { QueryClient, queryOptions } from '@tanstack/react-query';
 import type { components } from '@/generated/openapi';
 import { api, unwrap } from './api';
 import type { Profile } from './perm';
+import { clearPreview } from './preview';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,5 +69,6 @@ export const systemInfoQueryOptions = queryOptions({
 /** Explicit logout. The cookie is httpOnly, so only the server can clear it. */
 export async function logout(): Promise<void> {
   await api.POST('/v1/sys/auth/logout', { body: {} });
+  clearPreview();
   queryClient.clear();
 }

@@ -93,7 +93,7 @@ shareable gets its own page. Eight supporting rules:
    an outside click, above the section dialog when that is where the button is.
 
 An overlay you build yourself from `Dialog` / `Sheet` wraps its content in `KeepLastOpen`
-(`web/src/components/containers.tsx`): after closing it holds the last frame until the exit animation finishes;
+(`web/src/components/containers/`): after closing it holds the last frame until the exit animation finishes;
 otherwise the state the page clears on close is drawn as an empty box during the exit. The kernel's containers
 already wrap it, so do not wrap them again.
 
@@ -194,7 +194,7 @@ to write it: see "Confirming an action" below.
    It handles fetching the details fresh (refetched on every open, dropped on close, sent only while open) and
    filling the form only once; the query options need not say so.
 
-3. **Shell** (`FormDialog` in `web/src/components/containers.tsx`):
+3. **Shell** (`FormDialog` in `web/src/components/containers/`):
 
    ```tsx
    <FormDialog

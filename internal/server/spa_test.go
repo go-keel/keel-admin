@@ -140,3 +140,29 @@ func TestBrandIndexInjectsTitleAndLogoEntry(t *testing.T) {
 		t.Fatalf("index should not carry a logo address: %s", got)
 	}
 }
+
+func TestSPAHandler_APIPrefixAndDirectoryFallback(t *testing.T) {
+	webFS := fstest.MapFS{
+		"index.html":             {Data: []byte("<html><head><title>App</title></head><body>SPA</body></html>")},
+		"assets/app-12345678.js": {Data: []byte("console.log('ok')")},
+	}
+	h := newSPAHandler(webFS, "Demo")
+
+	for _, p := range []string{"/v1", "/v1/unknown"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status = %d, want 404", p, rec.Code)
+		}
+	}
+
+	// Non-API routes starting with /v1 (e.g. /v10) and directories (e.g. /assets) fall back to branded index.html
+	// rather than returning 404 or a directory listing.
+	for _, p := range []string{"/v10", "/v1-docs", "/assets"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>Demo</title>") {
+			t.Errorf("%s: status = %d body = %q, want branded index.html", p, rec.Code, rec.Body.String())
+		}
+	}
+}
