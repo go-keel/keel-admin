@@ -19,26 +19,31 @@ kernel.
 
 ## Pinned columns and column widths
 
-**The identity column is pinned left and the actions column pinned right; every column has an explicit numeric width,
-and widths can be dragged; a table given a `tableKey` remembers dragged widths. A tree table pins only the actions
-column, not the hierarchy column.** The page declares pinning explicitly on the table; the shared part does not infer
-it.
+**The identity column is pinned left and the actions column pinned right; data columns have explicit numeric widths and
+can be dragged (remembered when `tableKey` is passed), while `actions` columns (by default when `size` is omitted) and
+any bounded column opting into `meta: { fitContent: true }` size themselves in real time to fit their rendered
+content. A tree table pins only the actions column, not the hierarchy column.** The page declares pinning explicitly on
+the table; the shared part does not infer it.
 
 - The horizontal offset of a pinned column is computed from the column widths, so **without widths, the pinning you
-  wrote silently fails**: no error, no warning, it just does not stick. A missing width is named in development mode
-  and rendered with a fallback width, but the fallback is not permission: a column width is a property of its content,
-  given column by column by whoever writes the table.
-- **Default values are measured in English; the actions column gives a value measured in each UI language its area
-  ships; other columns as needed** (`widthFor` in `lib/table.ts`; the language keys are checked against the
-  `SupportedLocale` type, so a misspelling fails to compile). Kernel pages give English (the default) and Chinese, the
-  languages the kernel ships; a business page gives every UI language the repository ships. A language without its own
-  value falls back to the English default, so a language a derived repository adds keeps the English widths on kernel
-  pages, which it cannot edit. Widths in styles (the sidebar and similar) are overridden per language with CSS
-  `:lang()`, not in JS.
-- **The actions column's width is the measured content width** (measure the longest set of buttons plus cell padding,
-  then add 8px; with `maxInline`, the widest case is that many cells), with a comment beside it recording the measured
-  number: it varies with permissions (the number of buttons) and language, and the next person who changes the copy
-  needs to know the baseline.
+  wrote silently fails**: no error, no warning, it just does not stick. Data columns missing a `size` (and not using
+  `fitContent`) are named in development mode and rendered with a fallback width, but the fallback is not permission: a
+  data column width is a property of its content, given column by column by whoever writes the table.
+- **`actions` columns fit their content by default; other short, bounded columns opt in with `meta: { fitContent: true }`**:
+  when `id: 'actions'` omits `size` (and does not set `meta: { fitContent: false }`), or any column sets
+  `meta: { fitContent: true }` (such as IDs, status/flag badges, counts, IPs and `DateTimeText` timestamps), `DataTable`
+  measures the rendered header and visible row cells after layout and feeds the pixel width back into TanStack
+  Table—adapting automatically across permissions, UI languages, pagination and appearance density. Fit-content columns
+  are not resizable (non-last ones keep a non-interactive header divider; end-pinned ones use symmetric
+  `px-(--card-spacing)`, while other fit-content columns keep standard `p-2` cell padding with outer table edges still
+  aligned to `--card-spacing`) and are excluded from remembered column widths. **Do not enable `fitContent` on unbounded
+  or long-text columns** (titles, names, emails, reasons): those stay explicit `size` with truncation and drag-to-resize
+  so one long value cannot stretch the whole table.
+- **Data column defaults are measured in English, with per-language values via `widthFor` only when a column's header
+  or content varies significantly across languages** (`widthFor` in `lib/table.ts`; the language keys are checked
+  against the `SupportedLocale` type, so a misspelling fails to compile). A language without its own value falls back
+  to the English default, so a language a derived repository adds keeps the English widths on kernel pages, which it
+  cannot edit. Widths in styles (the sidebar and similar) are overridden per language with CSS `:lang()`, not in JS.
 - **To remember dragged column widths, pass `tableKey` to `DataTable`** (unique across the system, written
   `domain.page`, such as `sys.users`); without it, widths last for the session and reset on refresh. What is stored is
   a preference (in the browser, so it follows the device, not the account), kept per UI language: a drag applies only
@@ -49,12 +54,13 @@ it.
 
 Why these rules:
 
-- **Widths are explicit because dragging needs a fixed table layout.** Under an auto layout the browser lays columns
-  out by content and dragging narrower does nothing; under a fixed layout a column without a width gets a share of the
-  leftover space or collapses, the scroll canvas is the sum of the widths, and the Nth pinned column's offset is the sum
-  of the widths before it. Resizable, multi-pinned columns therefore cost auto-fit. Measuring the content in code and
-  writing the number is fine, and suits the actions column, whose buttons are fixed per table; it does not suit content
-  columns, whose width would change with the data: those truncate with hover, or the user drags them wider.
+- **Data column widths are explicit because dragging needs a fixed table layout; `fitContent` restores auto-fit where
+  dragging is not wanted.** Under an auto layout the browser lays columns out by content and dragging narrower does
+  nothing; under a fixed layout a column without a width gets a share of the leftover space or collapses, the scroll
+  canvas is the sum of the widths, and the Nth pinned column's offset is the sum of the widths before it. Content
+  columns keep explicit widths so they can be dragged wider or truncated with hover, while `actions` columns and bounded
+  badge/flag columns (`meta: { fitContent: true }`) supply their exact rendered width into the same fixed-layout
+  pipeline instead of drifting across permissions, languages or density presets.
 - **The page declares pinning because inference needs two kinds of rule**: "first column left" goes by position,
   "actions column right" by meaning, and a wrong guess needs a veto marker. The declaration is the table library's own
   column-pinning state and shows at a glance what sticks. A tree table leaves its hierarchy column unpinned: it is read
@@ -106,8 +112,8 @@ a group name the user understands at a glance?**
   a `menu`, because delete and disable do not belong in the handiest spot. If it really must be exposed on the row,
   give it its own `button` cell.
 - **When the user has permission for none of the group, the cell is not rendered; when the `primary` item lacks
-  permission, the cell falls back to `menu`**, rather than promoting the second item: promoted names vary in length,
-  and the column would have to reserve space for the longest. The kernel does both; the page neither checks for empty
+  permission, the cell falls back to `menu`**, rather than promoting the second item: promoted names vary unpredictably
+  and the primary slot stays reserved for the main action. The kernel does both; the page neither checks for empty
   nor writes branches.
 - **The page decides how many cells the column holds at most**: give `maxInline` a number, and **the trailing "⋯"
   counts as a cell**. If everything fits, everything is laid out flat; if not, the last cell goes to "⋯" and the rest
@@ -123,8 +129,9 @@ a group name the user understands at a glance?**
 - **Button colors come only from `tone`**: none is outlined, `positive` is green text with a green border (the action
   that moves things forward, such as confirm or approve; **at most one per row**), `destructive` has a light red
   background (dangerous actions). Pages do not set `variant`.
-- **Buttons draw no icon by default**: `button` and `menu` draw one only when given `icon`, `split` needs `showIcon`,
-  and turning it on means remeasuring the column width; none of the kernel's system pages turns it on.
+- **Buttons draw no icon by default**: `button` and `menu` draw one only when given `icon`, and `split` needs
+  `showIcon`; none of the kernel's system pages turns it on so button rows stay visually light, with icons appearing
+  only in menus.
 - **When an action is unavailable for this row right now but people should know it exists**: set `disabled: true` and
   give the reason in `disabledReason`. A button on the row is greyed out and shows the reason on hover; a menu item is
   greyed out with the reason on a line under its name. Availability is decided by the server and passed in; the page
@@ -203,3 +210,6 @@ parameter validation rejects the request with a 400. Change both sides together.
   them uneven. Width follows the content; controls set no width.
 - **The "All" option of a dropdown filter is added first by `FilterBar`**, with an empty value meaning no filter; the
   page does not write it. A field that really must not have "All" sets `hideAllOption`.
+- **Cascading dropdowns compute options from the draft**: pass `options: (draft) => FilterOption[]` to a `select` or
+  `treeSelect` field in `FilterBar`; when an upstream filter changes and the current selection is no longer among the
+  returned options, `FilterBar` clears it back to "All" automatically.

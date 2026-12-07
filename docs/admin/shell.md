@@ -131,12 +131,12 @@ Do these steps in order (they are assembly seam additions and need no question):
 4. **Backend**: translate every business entry in `internal/i18n/app.<code>.toml`; optionally translate
    `internal/i18n/sys.<code>.toml` (partly is fine too). A file placed in `internal/i18n/` is loaded automatically, no
    code change needed.
-5. **Widths**: the actions column of every business page gets the new language's measured value through
-   `widthFor({ default, '<code>': N }, locale)` (`docs/admin/tables.md`); other column widths and widths in styles (such
-   as the sidebar's, a `:root:lang(<language>)` override in `web/src/styles/`) as needed. Kernel pages keep the English
-   widths for this language. Measure both numbers on real pages instead of scaling by ratio (`docs/admin/tables.md`,
-   "Pinned columns and column
-widths").
+5. **Widths**: `actions` columns (fit-content by default) and columns marked `meta: { fitContent: true }` adjust to the
+   new language automatically; give other data columns per-language widths through
+   `widthFor({ default, '<code>': N }, locale)` (`docs/admin/tables.md`) only when needed, and override CSS style widths
+   (such as the sidebar's) via `:root:lang(<language>)` in `web/src/styles/`. Kernel pages keep the English widths for
+   this language. Measure any manual column or style widths on real pages instead of scaling by ratio
+   (`docs/admin/tables.md`, "Pinned columns and column widths").
 
 The kernel overwrites only the Chinese and English copy (`sys.en`, `sys.zh-CN`); other languages a derived repo adds
 are neither checked nor overwritten by the kernel. The reasoning for ownership and fallback is in

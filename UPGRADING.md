@@ -3,6 +3,44 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-08 · 1
+
+**What changed.**
+- `DataTable` now supports content-fitting columns via `meta: { fitContent: true }` (`DataTableColumnMeta`), enabled
+  by default on `id: 'actions'` when `size` is omitted (pass `size` or `fitContent: false` to opt out) and opt-in for
+  other bounded columns (IDs, status/flag badges, counts, IPs and `DateTimeText` timestamps across kernel/example
+  pages). It measures rendered headers and visible row cells in real time (across permissions, UI language, pagination
+  and appearance density), disables resizing on that column (while keeping a non-interactive header divider on non-last
+  columns), excludes it from remembered widths, and feeds its measured width into pinning and `spreadWidths`.
+- `RowActions` uses `inline-flex` so its buttons keep their intrinsic width, while `maxInline` folding and permission
+  filtering work as before.
+- End-pinned fit-content columns use symmetric `--card-spacing` horizontal padding alongside aligning the last column's
+  outer edge with `--card-spacing`, other fit-content columns keep standard `p-2` padding, and all kernel/example
+  `actions` and bounded columns omit hardcoded `widthFor(...)` and fixed pixel sizes (`docs/admin/tables.md`,
+  `docs/admin/shell.md`).
+- Pinned columns render an inner-edge `1px` border and soft shadow (`scrollEdges` in `lib/table.ts`) whenever
+  horizontally scrollable content sits beneath them.
+- `FilterBar` supports dynamic `options: (draft) => FilterOption[]` on `select` and `treeSelect` fields (clearing
+  dependent values when an upstream filter invalidates them), and `/sys/audit` places `targetType` before `action`
+  so `action` narrows by the selected target type.
+
+**Why.** Hardcoding per-language `widthFor` pixel widths on actions and bounded badge columns required manual
+re-measurement whenever copy, permissions, languages or appearance density changed, and forced normal users to inherit
+widths sized for rare fallback states; the scroll-edge seam clarifies the boundary between scrolled content and sticky
+columns, and cascading `targetType` → `action` filtering avoids invalid audit filter combinations.
+
+**How to apply.**
+
+1. Take the frontend kernel (`web/src/components`, `web/src/lib`, `web/src/routes/_app/sys`) and `docs/admin/` with
+   `make sync-upstream` (no `scripts/cross-repo-sync.list` edit or `make all` regeneration is needed; existing business
+   pages with explicit `size` and static `FilterBar` options remain backwards compatible).
+2. Optional (recommended for your business list pages under `web/src/routes/_app/`): remove hardcoded
+   `size: widthFor(...)` on `actions` columns (now fit-content by default; clean up any unused `widthFor` import and
+   `i18n.language` memo dependency), add `meta: { fitContent: true }` to short bounded columns (IDs, status/flag badges,
+   counts, IPs, `DateTimeText` timestamps; never unbounded text columns), and pass `options: (draft) => FilterOption[]`
+   where dropdown filters cascade (`docs/admin/tables.md`).
+3. `make check test`, then `make build-web`.
+
 ## 2026-12-03 · 2
 
 **What changed.**

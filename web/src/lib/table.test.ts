@@ -8,6 +8,8 @@ import {
   parseColumnWidths,
   rememberColumnWidths,
   restoreColumnWidths,
+  sameColumnWidths,
+  scrollEdges,
   spreadWidths,
   toOffsetParams,
   toTotal,
@@ -200,5 +202,40 @@ describe('remembered column widths', () => {
       rememberColumnWidths(memory, 'en-US', { name: 240, gone: 300 }, cols),
     ).toEqual({ 'en-US': { name: 240 } });
     expect(rememberColumnWidths(memory, 'en-US', {}, cols)).toEqual({});
+  });
+});
+
+describe('sameColumnWidths', () => {
+  it('matches empty and identical width maps', () => {
+    expect(sameColumnWidths({}, {})).toBe(true);
+    expect(
+      sameColumnWidths({ actions: 120, id: 80 }, { id: 80, actions: 120 }),
+    ).toBe(true);
+  });
+
+  it('rejects maps with different values or different keys', () => {
+    expect(sameColumnWidths({ actions: 120 }, { actions: 121 })).toBe(false);
+    expect(sameColumnWidths({ actions: 120 }, { actions: 120, id: 80 })).toBe(
+      false,
+    );
+    expect(sameColumnWidths({ actions: 120 }, { id: 120 })).toBe(false);
+  });
+});
+
+describe('scrollEdges', () => {
+  it('reports both edges false when there is no horizontal overflow', () => {
+    expect(scrollEdges(0, 800, 800)).toEqual({ start: false, end: false });
+    expect(scrollEdges(0, 800, 801)).toEqual({ start: false, end: false });
+  });
+
+  it('tracks start and end edges across scroll positions', () => {
+    expect(scrollEdges(0, 800, 1200)).toEqual({ start: false, end: true });
+    expect(scrollEdges(150, 800, 1200)).toEqual({ start: true, end: true });
+    expect(scrollEdges(399.5, 800, 1200)).toEqual({ start: true, end: false });
+  });
+
+  it('handles negative RTL scrollLeft offsets', () => {
+    expect(scrollEdges(-150, 800, 1200)).toEqual({ start: true, end: true });
+    expect(scrollEdges(-400, 800, 1200)).toEqual({ start: true, end: false });
   });
 });

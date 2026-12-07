@@ -15,7 +15,6 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useList } from '@/hooks/use-list';
 import { useZodForm } from '@/lib/form';
-import { widthFor } from '@/lib/table';
 import {
   createCategory,
   deleteCategory,
@@ -69,12 +68,12 @@ function CategoriesPage() {
 }
 
 function useCategoryColumns(): DataTableColumn<NoticeCategoryListItem>[] {
-  const { t, i18n } = useTranslation('app');
+  const { t } = useTranslation('app');
   const { t: tSys } = useTranslation();
   const router = useRouter();
   return useMemo(
     () => [
-      { id: 'id', accessorKey: 'id', header: 'ID', size: 90 },
+      { id: 'id', accessorKey: 'id', header: 'ID', meta: { fitContent: true } },
       {
         id: 'name',
         accessorKey: 'name',
@@ -84,14 +83,12 @@ function useCategoryColumns(): DataTableColumn<NoticeCategoryListItem>[] {
       {
         id: 'createdAt',
         header: tSys('table.createdAt'),
-        size: 220,
+        meta: { fitContent: true },
         cell: ({ row }) => <DateTimeText value={row.original.createdAt} />,
       },
       {
         id: 'actions',
         header: tSys('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 254px, Chinese 163px; the longest set is "View announcements ↗ + Delete"
-        size: widthFor({ default: 254, 'zh-CN': 163 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={[
@@ -128,7 +125,7 @@ function useCategoryColumns(): DataTableColumn<NoticeCategoryListItem>[] {
         ),
       },
     ],
-    [t, tSys, router, i18n.language],
+    [t, tSys, router],
   );
 }
 

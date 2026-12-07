@@ -29,7 +29,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { useList } from '@/hooks/use-list';
 import { usePerm } from '@/hooks/use-profile';
 import { useZodForm } from '@/lib/form';
-import { widthFor } from '@/lib/table';
 import {
   batchDeleteNotices,
   categoryOptionsQueryOptions,
@@ -336,13 +335,13 @@ function exportColumns(
 function useNoticeColumns(
   categories: { id?: string; name?: string }[],
 ): DataTableColumn<NoticeListItem>[] {
-  const { t, i18n } = useTranslation('app');
+  const { t } = useTranslation('app');
   const { t: tSys } = useTranslation();
   const can = usePerm();
 
   return useMemo(
     () => [
-      { id: 'id', accessorKey: 'id', header: 'ID', size: 90 },
+      { id: 'id', accessorKey: 'id', header: 'ID', meta: { fitContent: true } },
       {
         id: 'title',
         accessorKey: 'title',
@@ -378,14 +377,12 @@ function useNoticeColumns(
       {
         id: 'createdAt',
         header: tSys('table.createdAt'),
-        size: 220,
+        meta: { fitContent: true },
         cell: ({ row }) => <DateTimeText value={row.original.createdAt} />,
       },
       {
         id: 'actions',
         header: tSys('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 85px, Chinese 72px; only one button, "Delete"
-        size: widthFor({ default: 85, 'zh-CN': 72 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={
@@ -413,6 +410,6 @@ function useNoticeColumns(
         ),
       },
     ],
-    [t, tSys, can, categories, i18n.language],
+    [t, tSys, can, categories],
   );
 }

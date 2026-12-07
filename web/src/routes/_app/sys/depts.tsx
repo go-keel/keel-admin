@@ -10,7 +10,6 @@ import { RowActions } from '@/components/row-actions';
 import { Button } from '@/components/ui/button';
 import { usePerm, useProfile } from '@/hooks/use-profile';
 import { type DeptListItem, deptListQueryOptions } from '@/lib/depts';
-import { widthFor } from '@/lib/table';
 import { buildTree, type TreeNode } from '@/lib/tree';
 import { DeptDeleteDialog, DeptForm } from './-depts';
 
@@ -104,7 +103,7 @@ function useDeptColumns({
   onAddChild: (dept: DeptListItem) => void;
   onDelete: (dept: DeptListItem) => void;
 }): DataTableColumn<DeptRow>[] {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const can = usePerm();
 
   return useMemo(
@@ -139,17 +138,22 @@ function useDeptColumns({
           </div>
         ),
       },
-      { id: 'sort', accessorKey: 'sort', header: t('depts.sort'), size: 64 },
+      {
+        id: 'sort',
+        accessorKey: 'sort',
+        header: t('depts.sort'),
+        meta: { fitContent: true },
+      },
       {
         id: 'userCount',
         accessorKey: 'userCount',
         header: t('depts.userCount'),
-        size: 88,
+        meta: { fitContent: true },
       },
       {
         id: 'status',
         header: t('users.status'),
-        size: 96,
+        meta: { fitContent: true },
         cell: ({ row }) =>
           row.original.status === 1 ? (
             <StatusBadge tone="ok">{t('users.enabled')}</StatusBadge>
@@ -160,9 +164,6 @@ function useDeptColumns({
       {
         id: 'actions',
         header: t('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 288px, Chinese 213px; all three buttons laid
-        // out flat: "New sub-department | Edit | Delete"
-        size: widthFor({ default: 288, 'zh-CN': 213 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={[
@@ -202,6 +203,6 @@ function useDeptColumns({
         ),
       },
     ],
-    [t, can, onEdit, onAddChild, onDelete, i18n.language],
+    [t, can, onEdit, onAddChild, onDelete],
   );
 }

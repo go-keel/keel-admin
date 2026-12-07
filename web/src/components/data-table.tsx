@@ -7,6 +7,7 @@ import {
   columnSizingFeature,
   createExpandedRowModel,
   type ExpandedState,
+  metaHelper,
   type Row,
   type RowData,
   type RowSelectionState,
@@ -20,7 +21,9 @@ import {
 import type { TFunction } from 'i18next';
 import { ChevronsLeftIcon, ChevronsRightIcon } from 'lucide-react';
 import {
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -71,6 +74,8 @@ import {
   parseColumnWidths,
   rememberColumnWidths,
   restoreColumnWidths,
+  sameColumnWidths,
+  scrollEdges,
   spreadWidths,
 } from '@/lib/table';
 import { cn } from '@/lib/utils';
@@ -86,6 +91,16 @@ import { cn } from '@/lib/utils';
  * clearing it on page change all touch the same rowSelection state; spread over every derived repo, they would end up
  * with three different behaviours.
  */
+export type DataTableColumnMeta = {
+  /**
+   * Size this column from its rendered header and visible row cells instead of declaring a fixed `size`.
+   * Enabled by default for `id: 'actions'` when `size` is omitted (pass `size` or `fitContent: false` to opt out);
+   * any other column with short, bounded content can opt in with `meta: { fitContent: true }`.
+   * Fit-content columns are not resizable and are excluded from remembered column widths.
+   */
+  fitContent?: boolean;
+};
+
 export const dataTableFeatures = tableFeatures({
   columnPinningFeature,
   columnSizingFeature,
@@ -93,6 +108,7 @@ export const dataTableFeatures = tableFeatures({
   rowExpandingFeature,
   rowSelectionFeature,
   expandedRowModel: createExpandedRowModel(),
+  columnMeta: metaHelper<DataTableColumnMeta>(),
 });
 
 export type DataTableFeatures = typeof dataTableFeatures;
@@ -115,6 +131,12 @@ const EMPTY: never[] = [];
  */
 const PINNED_CELL =
   'sticky z-10 bg-card in-[tr:hover]:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] in-[tr:has([aria-expanded=true])]:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]';
+
+/** Inner-edge 1px border + soft shadow shown on the edge pinned column while scrolled content sits beneath it. */
+const PINNED_START_EDGE =
+  'shadow-[inset_-1px_0_0_var(--border),8px_0_12px_-6px_rgb(0_0_0/0.14)] dark:shadow-[inset_-1px_0_0_var(--border),8px_0_14px_-6px_rgb(0_0_0/0.45)]';
+const PINNED_END_EDGE =
+  'shadow-[inset_1px_0_0_var(--border),-8px_0_12px_-6px_rgb(0_0_0/0.14)] dark:shadow-[inset_1px_0_0_var(--border),-8px_0_14px_-6px_rgb(0_0_0/0.45)]';
 
 /**
  * The kernel table of admin lists, and also the **standard shell** of a list page: inside one border, from top to
@@ -238,10 +260,19 @@ export function DataTable<T extends RowData>({
   warnMissingSizes(columns);
 
   const selectable = bulkActions !== undefined;
-  const allColumns = useMemo(
-    () => (selectable ? [selectColumn<T>(t), ...columns] : columns),
-    [selectable, columns, t],
-  );
+  const allColumns = useMemo(() => {
+    const base = selectable ? [selectColumn<T>(t), ...columns] : columns;
+    return base.map((c) =>
+      isFitContent(c)
+        ? {
+            ...c,
+            minSize: c.minSize ?? 0,
+            enableResizing: false,
+            meta: { ...c.meta, fitContent: true },
+          }
+        : c,
+    );
+  }, [selectable, columns, t]);
   // The selection column pins itself leftmost, so the page does not write it into pinning: its position is not the
   // page's choice but the fixed shape "the checkbox is always at the start of the row".
 
@@ -274,6 +305,27 @@ export function DataTable<T extends RowData>({
     });
   };
 
+  const fitColumnKey = allColumns
+    .filter(isFitContent)
+    .map(columnIdOf)
+    .join('\0');
+  const fitColumnIds = useMemo(
+    () => (fitColumnKey ? fitColumnKey.split('\0') : []),
+    [fitColumnKey],
+  );
+  const [measuredWidths, setMeasuredWidths] = useState<Record<string, number>>(
+    {},
+  );
+  const effectiveSizing = useMemo(() => {
+    if (fitColumnIds.length === 0) return sizing;
+    const merged: ColumnSizingState = { ...sizing };
+    for (const id of fitColumnIds) {
+      const w = measuredWidths[id];
+      if (w !== undefined) merged[id] = w;
+    }
+    return merged;
+  }, [sizing, measuredWidths, fitColumnIds]);
+
   const allPinning = useMemo(
     () =>
       selectable
@@ -290,7 +342,7 @@ export function DataTable<T extends RowData>({
     getRowId,
     state: {
       columnPinning: allPinning,
-      columnSizing: sizing,
+      columnSizing: effectiveSizing,
       expanded,
       rowSelection,
     },
@@ -324,27 +376,118 @@ export function DataTable<T extends RowData>({
     writePreference(storageKey, JSON.stringify(widthMemory));
   }, [storageKey, resizing, widthMemory]);
 
-  // Container width: when the sum of column widths is less, the remainder goes only to unpinned columns
-  // (spreadWidths). The first frame measures it synchronously in a layout effect, so it does not draw one frame the
-  // browser's way and then jump.
+  // Container width and horizontal scroll edges: when the sum of column widths is less, the remainder goes only to
+  // unpinned columns (spreadWidths). The first frame measures it synchronously in a layout effect, so it does not draw
+  // one frame the browser's way and then jump. ui/table.tsx wraps <table> in `[data-slot=table-container]` with
+  // `overflow-x-auto`, so horizontal scrolling happens there rather than on `scrollRef`.
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(0);
+  const [scrollEdge, setScrollEdge] = useState({ start: false, end: false });
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    setViewport(el.clientWidth);
-    const observer = new ResizeObserver(() => setViewport(el.clientWidth));
+    const scroller =
+      el.querySelector<HTMLElement>('[data-slot="table-container"]') ?? el;
+    let rafId = 0;
+    const updateScroll = () => {
+      const next = scrollEdges(
+        scroller.scrollLeft,
+        scroller.clientWidth,
+        scroller.scrollWidth,
+      );
+      setScrollEdge((prev) =>
+        prev.start === next.start && prev.end === next.end ? prev : next,
+      );
+    };
+    const updateLayout = () => {
+      setViewport(el.clientWidth);
+      updateScroll();
+    };
+    const onScroll = () => {
+      if (rafId !== 0) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        updateScroll();
+      });
+    };
+    updateLayout();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    const observer = new ResizeObserver(updateLayout);
     observer.observe(el);
-    return () => observer.disconnect();
+    if (scroller !== el) observer.observe(scroller);
+    const tableEl = el.querySelector('table');
+    if (tableEl) observer.observe(tableEl);
+    return () => {
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+      scroller.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
   }, []);
+  // Measure fit-content columns synchronously before paint only when content-affecting inputs change, avoiding DOM
+  // reads on checkbox selection, modal opens, window resize, horizontal scroll or the post-measurement re-render.
+  const lastMeasureDeps = useRef<readonly unknown[] | undefined>(undefined);
+  useLayoutEffect(() => {
+    const deps = [fitColumnIds, state, data, allColumns, expanded, locale];
+    const prev = lastMeasureDeps.current;
+    if (prev && deps.every((d, i) => Object.is(d, prev[i]))) return;
+    lastMeasureDeps.current = deps;
+    if (fitColumnIds.length === 0) {
+      setMeasuredWidths((p) => (Object.keys(p).length === 0 ? p : {}));
+      return;
+    }
+    applyMeasuredFitWidths(scrollRef.current, fitColumnIds, setMeasuredWidths);
+  });
+  // Re-measure only for non-React layout changes: hidden -> visible, appearance --spacing / root font-size changes
+  // (detected via header height rather than column-drag width changes), or late webfont loads.
+  useEffect(() => {
+    if (fitColumnIds.length === 0) return;
+    const root = scrollRef.current;
+    if (!root) return;
+    const thead = root.querySelector('thead');
+    let wasVisible = root.clientWidth > 0;
+    let lastHeaderHeight = thead?.offsetHeight ?? 0;
+    const observer = new ResizeObserver(() => {
+      const visible = root.clientWidth > 0;
+      const headerHeight = thead?.offsetHeight ?? 0;
+      const becameVisible = !wasVisible && visible;
+      const densityChanged = visible && headerHeight !== lastHeaderHeight;
+      wasVisible = visible;
+      lastHeaderHeight = headerHeight;
+      if (becameVisible || densityChanged) {
+        applyMeasuredFitWidths(root, fitColumnIds, setMeasuredWidths);
+      }
+    });
+    observer.observe(root);
+    if (thead) observer.observe(thead);
+    let cancelled = false;
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(() => {
+        if (!cancelled) {
+          applyMeasuredFitWidths(root, fitColumnIds, setMeasuredWidths);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [fitColumnIds]);
+  const leafColumns = table.getAllLeafColumns();
   const widths = spreadWidths(
-    table.getAllLeafColumns().map((c) => ({
+    leafColumns.map((c) => ({
       id: c.id,
       size: c.getSize(),
-      pinned: c.getIsPinned() !== false,
+      pinned:
+        c.getIsPinned() !== false || c.columnDef.meta?.fitContent === true,
     })),
     viewport,
   );
+  const startEdgeId = scrollEdge.start
+    ? leafColumns.findLast((c) => c.getIsPinned() === 'start')?.id
+    : undefined;
+  const endEdgeId = scrollEdge.end
+    ? leafColumns.find((c) => c.getIsPinned() === 'end')?.id
+    : undefined;
 
   // Intersect the selection with the row ids actually rendered on the current page: after a successful bulk delete,
   // ids of deleted rows still in rowSelection disappear from the count and the bulk bar's arguments through this step,
@@ -405,11 +548,10 @@ export function DataTable<T extends RowData>({
             before the container width is measured. When filled there is no horizontal scroll anyway, so pinning not
             taking effect does no harm. */}
         <Table
-          // The first column's start padding aligns with the card padding (the left edge of the other sections). Only
-          // the
-          // first column: between cells the width is already the two sides' padding added, and the last column holds
-          // action buttons sized by measured width, so wider padding would eat the margin the page left.
-          className="**:data-[slot=table-cell]:first:ps-(--card-spacing) **:data-[slot=table-head]:first:ps-(--card-spacing)"
+          // The first and last columns' outer padding align with --card-spacing (matching the filter and footer bars):
+          // regular and middle fit-content columns keep standard 8px inner padding, while end-pinned fit-content columns
+          // (actions) use symmetric px-(--card-spacing) so buttons sit centered between the left seam and card border.
+          className="**:data-[slot=table-cell]:first:ps-(--card-spacing) **:data-[slot=table-head]:first:ps-(--card-spacing) **:data-[slot=table-cell]:last:pe-(--card-spacing) **:data-[slot=table-head]:last:pe-(--card-spacing)"
           style={{
             width: canvasWidth,
             minWidth: '100%',
@@ -419,66 +561,86 @@ export function DataTable<T extends RowData>({
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
-                {group.headers.map((header, i) => (
-                  <TableHead
-                    key={header.id}
-                    style={{
-                      width: widths[header.column.id] ?? header.getSize(),
-                      ...pinnedStyle(header.column.getIsPinned(), {
-                        start: header.column.getStart('start'),
-                        end: header.column.getAfter('end'),
-                      }),
-                    }}
-                    // Headers use the secondary text color: the hierarchy against the data comes from color, the
-                    // weight stays the component's default medium, so headers in narrow columns stay easy to read (as
-                    // in the reference shadcn admin).
-                    className={cn(
-                      'relative text-muted-foreground',
-                      header.column.getIsPinned() && PINNED_CELL,
-                    )}
-                  >
-                    {/* A text header longer than its column (a narrow default, or a column dragged narrow) is cut
-                        with an ellipsis instead of running into the next column, the full text in the hover title. A
-                        header that is a control (the select-all checkbox) is left alone: clipping would cut its focus
-                        ring. */}
-                    {header.isPlaceholder ? null : typeof header.column
-                        .columnDef.header === 'string' ? (
-                      <span
-                        className="block truncate"
-                        title={header.column.columnDef.header}
-                      >
+                {group.headers.map((header, i) => {
+                  const isLast = i === group.headers.length - 1;
+                  const fit = header.column.columnDef.meta?.fitContent === true;
+                  return (
+                    <TableHead
+                      key={header.id}
+                      style={{
+                        width: widths[header.column.id] ?? header.getSize(),
+                        ...pinnedStyle(header.column.getIsPinned(), {
+                          start: header.column.getStart('start'),
+                          end: header.column.getAfter('end'),
+                        }),
+                      }}
+                      // Headers use the secondary text color: the hierarchy against the data comes from color, the
+                      // weight stays the component's default medium, so headers in narrow columns stay easy to read (as
+                      // in the reference shadcn admin).
+                      className={cn(
+                        'relative text-muted-foreground',
+                        fit &&
+                          header.column.getIsPinned() === 'end' &&
+                          'px-(--card-spacing)',
+                        header.column.getIsPinned() && PINNED_CELL,
+                        header.column.id === startEdgeId && PINNED_START_EDGE,
+                        header.column.id === endEdgeId && PINNED_END_EDGE,
+                      )}
+                    >
+                      {/* A text header longer than its column (a narrow default, or a column dragged narrow) is cut
+                          with an ellipsis instead of running into the next column, the full text in the hover title. A
+                          header that is a control (the select-all checkbox) or a fit-content column is left unclipped
+                          so focus rings are not cut and intrinsic width can be measured. */}
+                      {header.isPlaceholder ? null : fit ? (
+                        <span
+                          data-fit-content={header.column.id}
+                          className="inline-flex w-max items-center"
+                        >
+                          <table.FlexRender header={header} />
+                        </span>
+                      ) : typeof header.column.columnDef.header === 'string' ? (
+                        <span
+                          className="block truncate"
+                          title={header.column.columnDef.header}
+                        >
+                          <table.FlexRender header={header} />
+                        </span>
+                      ) : (
                         <table.FlexRender header={header} />
-                      </span>
-                    ) : (
-                      <table.FlexRender header={header} />
-                    )}
-                    {/* No handle on the last column: there is no next column to its right to squeeze, dragging it
-                        only changes its own width, and it is usually the actions column, whose width is fixed by its
-                        buttons. */}
-                    {i < group.headers.length - 1 ? (
-                      <ResizeHandle
-                        label={t('table.resizeColumn')}
-                        width={header.getSize()}
-                        min={header.column.columnDef.minSize ?? 60}
-                        onPointerDown={header.getResizeHandler()}
-                        onStep={(delta) =>
-                          setSizing((prev) => ({
-                            ...prev,
-                            [header.column.id]: Math.max(
-                              header.column.columnDef.minSize ?? 60,
-                              header.getSize() + delta,
-                            ),
-                          }))
-                        }
-                        onReset={() =>
-                          setSizing(
-                            ({ [header.column.id]: _, ...rest }) => rest,
-                          )
-                        }
-                      />
-                    ) : null}
-                  </TableHead>
-                ))}
+                      )}
+                      {/* No handle on the last column (nothing to its right to squeeze) or on fit-content columns,
+                          whose width tracks their rendered content. Middle fit-content columns keep a non-interactive
+                          vertical divider so the header rhythm matches resizable columns. */}
+                      {isLast ? null : fit ? (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1 right-0 bottom-1 w-px bg-border"
+                        />
+                      ) : (
+                        <ResizeHandle
+                          label={t('table.resizeColumn')}
+                          width={header.getSize()}
+                          min={header.column.columnDef.minSize ?? 60}
+                          onPointerDown={header.getResizeHandler()}
+                          onStep={(delta) =>
+                            setSizing((prev) => ({
+                              ...prev,
+                              [header.column.id]: Math.max(
+                                header.column.columnDef.minSize ?? 60,
+                                header.getSize() + delta,
+                              ),
+                            }))
+                          }
+                          onReset={() =>
+                            setSizing(
+                              ({ [header.column.id]: _, ...rest }) => rest,
+                            )
+                          }
+                        />
+                      )}
+                    </TableHead>
+                  );
+                })}
               </TableRow>
             ))}
           </TableHeader>
@@ -519,6 +681,8 @@ export function DataTable<T extends RowData>({
                     row={row}
                     table={table}
                     widths={widths}
+                    startEdgeId={startEdgeId}
+                    endEdgeId={endEdgeId}
                   />
                 ))
             )}
@@ -595,28 +759,52 @@ function DataRow<T extends RowData>({
   row,
   table,
   widths,
+  startEdgeId,
+  endEdgeId,
 }: {
   row: Row<DataTableFeatures, T>;
   table: ReturnType<typeof useTable<DataTableFeatures, T>>;
   widths: Record<string, number>;
+  startEdgeId?: string;
+  endEdgeId?: string;
 }) {
   return (
     <TableRow>
-      {row.getAllCells().map((cell) => (
-        <TableCell
-          key={cell.id}
-          style={{
-            width: widths[cell.column.id],
-            ...pinnedStyle(cell.column.getIsPinned(), {
-              start: cell.column.getStart('start'),
-              end: cell.column.getAfter('end'),
-            }),
-          }}
-          className={cn('truncate', cell.column.getIsPinned() && PINNED_CELL)}
-        >
-          <table.FlexRender cell={cell} />
-        </TableCell>
-      ))}
+      {row.getAllCells().map((cell) => {
+        const fit = cell.column.columnDef.meta?.fitContent === true;
+        return (
+          <TableCell
+            key={cell.id}
+            style={{
+              width: widths[cell.column.id],
+              ...pinnedStyle(cell.column.getIsPinned(), {
+                start: cell.column.getStart('start'),
+                end: cell.column.getAfter('end'),
+              }),
+            }}
+            className={cn(
+              !fit && 'truncate',
+              fit &&
+                cell.column.getIsPinned() === 'end' &&
+                'px-(--card-spacing)',
+              cell.column.getIsPinned() && PINNED_CELL,
+              cell.column.id === startEdgeId && PINNED_START_EDGE,
+              cell.column.id === endEdgeId && PINNED_END_EDGE,
+            )}
+          >
+            {fit ? (
+              <div
+                data-fit-content={cell.column.id}
+                className="inline-flex w-max items-center"
+              >
+                <table.FlexRender cell={cell} />
+              </div>
+            ) : (
+              <table.FlexRender cell={cell} />
+            )}
+          </TableCell>
+        );
+      })}
     </TableRow>
   );
 }
@@ -923,7 +1111,9 @@ function warnMissingSizes<T extends RowData>(
   columns: DataTableColumn<T>[],
 ): void {
   if (!import.meta.env.DEV) return;
-  const missing = columns.filter((c) => c.size === undefined).map(columnIdOf);
+  const missing = columns
+    .filter((c) => !isFitContent(c) && c.size === undefined)
+    .map(columnIdOf);
   if (missing.length > 0) {
     console.warn(
       `DataTable: these columns have no size and render with the ${FALLBACK_COLUMN_WIDTH}px fallback: ${missing.join(', ')}`,
@@ -931,16 +1121,71 @@ function warnMissingSizes<T extends RowData>(
   }
 }
 
+const ACTIONS_COLUMN_ID = 'actions';
+
+const isFitContent = <T extends RowData>(c: DataTableColumn<T>): boolean => {
+  if (c.meta?.fitContent !== undefined) return c.meta.fitContent;
+  return columnIdOf(c) === ACTIONS_COLUMN_ID && c.size === undefined;
+};
+
 const columnIdOf = <T extends RowData>(c: DataTableColumn<T>): string =>
   c.id ?? String((c as { accessorKey?: unknown }).accessorKey);
 
-/** The column info column width memory needs; the fallbacks for default width and minimum match `defaultColumn`. */
+/**
+ * Measures the widest rendered header/cell content plus its cell padding and borders for every fit-content column.
+ * Returns `undefined` while the container has zero width (e.g. hidden inside a tab) so measured widths are kept.
+ */
+function measureFitColumnWidths(
+  root: HTMLElement,
+  fitIds: readonly string[],
+): Record<string, number> | undefined {
+  if (root.clientWidth === 0) return undefined;
+  const fitSet = new Set(fitIds);
+  const headChrome: Record<string, number> = {};
+  const bodyChrome: Record<string, number> = {};
+  const next: Record<string, number> = {};
+  for (const node of root.querySelectorAll<HTMLElement>('[data-fit-content]')) {
+    const id = node.getAttribute('data-fit-content');
+    if (!id || !fitSet.has(id)) continue;
+    const cell = node.parentElement;
+    if (!cell) continue;
+    const bucket = cell.tagName === 'TH' ? headChrome : bodyChrome;
+    let chrome = bucket[id];
+    if (chrome === undefined) {
+      const cs = getComputedStyle(cell);
+      chrome =
+        parseFloat(cs.paddingLeft) +
+        parseFloat(cs.paddingRight) +
+        parseFloat(cs.borderLeftWidth) +
+        parseFloat(cs.borderRightWidth);
+      bucket[id] = chrome;
+    }
+    const total = Math.ceil(node.getBoundingClientRect().width + chrome);
+    if (total > 0) next[id] = Math.max(next[id] ?? 0, total);
+  }
+  return next;
+}
+
+function applyMeasuredFitWidths(
+  root: HTMLElement | null,
+  fitIds: readonly string[],
+  setMeasuredWidths: Dispatch<SetStateAction<Record<string, number>>>,
+): void {
+  if (!root) return;
+  const next = measureFitColumnWidths(root, fitIds);
+  if (!next) return;
+  setMeasuredWidths((prev) => (sameColumnWidths(prev, next) ? prev : next));
+}
+
+/** The column info column width memory needs; fit-content columns are excluded so they are never restored or saved. */
 function columnWidthDefs<T extends RowData>(
   columns: DataTableColumn<T>[],
 ): ColumnWidthDef[] {
-  return columns.map((c) => ({
-    id: columnIdOf(c),
-    size: c.size ?? FALLBACK_COLUMN_WIDTH,
-    minSize: c.minSize ?? 60,
-  }));
+  return columns
+    .filter((c) => !isFitContent(c))
+    .map((c) => ({
+      id: columnIdOf(c),
+      size: c.size ?? FALLBACK_COLUMN_WIDTH,
+      minSize: c.minSize ?? 60,
+    }));
 }

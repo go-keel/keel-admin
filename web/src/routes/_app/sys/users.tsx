@@ -24,7 +24,6 @@ import { type FilterFieldsOf, useList } from '@/hooks/use-list';
 import { usePerm, useProfile } from '@/hooks/use-profile';
 import { deptOptionsQueryOptions } from '@/lib/depts';
 import { roleOptionsQueryOptions } from '@/lib/roles';
-import { widthFor } from '@/lib/table';
 import { flattenTree, indentLabel } from '@/lib/tree';
 import { type UserListItem, userList } from '@/lib/users';
 import {
@@ -171,13 +170,13 @@ function useUserColumns({
   onEdit: (id: string) => void;
   onAction: (kind: PendingAction['kind'], user: UserListItem) => void;
 }): DataTableColumn<UserListItem>[] {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const can = usePerm();
   const me = useProfile();
 
   return useMemo(
     () => [
-      { id: 'id', accessorKey: 'id', header: 'ID', size: 90 },
+      { id: 'id', accessorKey: 'id', header: 'ID', meta: { fitContent: true } },
       {
         id: 'username',
         accessorKey: 'username',
@@ -231,7 +230,7 @@ function useUserColumns({
       {
         id: 'status',
         header: t('users.status'),
-        size: 100,
+        meta: { fitContent: true },
         cell: ({ row }) =>
           row.original.status === 1 ? (
             <StatusBadge tone="ok">{t('users.enabled')}</StatusBadge>
@@ -242,8 +241,7 @@ function useUserColumns({
       {
         id: 'otp',
         header: t('users.otp'),
-        // The longest badge measured is the English "Required, not bound" at 131px + cell padding 16 + margin
-        size: 160,
+        meta: { fitContent: true },
         cell: ({ row }) =>
           row.original.otpBound ? (
             <StatusBadge tone="ok">{t('users.otpBound')}</StatusBadge>
@@ -261,7 +259,7 @@ function useUserColumns({
       {
         id: 'ipWhitelist',
         header: t('field.ipWhitelist'),
-        size: 200,
+        meta: { fitContent: true },
         // Only whether one is set: the allowlist itself is in the user's detail.
         cell: ({ row }) =>
           row.original.hasIpWhitelist ? t('users.ipRestricted') : '-',
@@ -269,17 +267,12 @@ function useUserColumns({
       {
         id: 'createdAt',
         header: t('table.createdAt'),
-        // Measured "2026-07-25 22:01:59 (CST)" at 174px + cell padding 16 + margin
-        size: 200,
+        meta: { fitContent: true },
         cell: ({ row }) => <DateTimeText value={row.original.createdAt} />,
       },
       {
         id: 'actions',
         header: t('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 225px, Chinese 163px. Measured on the
-        // **degraded** variant: without edit permission this cell becomes "Account actions ⌄", wider than the usual
-        // "Details | Edit + ⋯" (165 / 151); a fixed column width must fit it.
-        size: widthFor({ default: 225, 'zh-CN': 163 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={[
@@ -290,9 +283,9 @@ function useUserColumns({
                 onSelect: () => onView(row.original.id ?? ''),
               },
               // This row has seven or eight actions, a set of account maintenance actions: the main one, "Edit", sits
-              // on the left to click directly, the rest go into "⋯". Without edit permission nothing else moves up (the
-              // width is fixed and the names that would move up vary in length); the cell degrades itself into "Account
-              // actions ⌄".
+              // on the left to click directly, the rest go into "⋯". Without edit permission nothing else moves up (so
+              // the primary slot stays predictable instead of promoting a varying action); the cell degrades itself into
+              // "Account actions ⌄".
               {
                 kind: 'split',
                 key: 'manage',
@@ -320,7 +313,7 @@ function useUserColumns({
         ),
       },
     ],
-    [t, can, me, onView, onEdit, onAction, i18n.language],
+    [t, can, me, onView, onEdit, onAction],
   );
 }
 

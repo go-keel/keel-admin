@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
+import type { FilterOption } from '@/components/filter-bar';
 import type { components } from '@/generated/openapi';
 import { api, unwrap } from './api';
 import { defineList } from './list';
@@ -11,6 +12,8 @@ export type AuditLogListItem =
   components['schemas']['api.keel_admin.v1.AuditLogListItem'];
 export type LoginLogListItem =
   components['schemas']['api.keel_admin.v1.LoginLogListItem'];
+export type AuditActionGroup =
+  components['schemas']['api.keel_admin.v1.AuditActionGroup'];
 
 /**
  * Audit log definition: `created` is a following date range, sent as `createdFromAt`/`createdToAt`. operatorKeyword
@@ -72,3 +75,27 @@ export const auditActionsQueryOptions = queryOptions({
   queryKey: ['sys', 'audit-actions'],
   queryFn: async () => unwrap(await api.GET('/v1/sys/audit-logs/actions')),
 });
+
+/**
+ * Builds dropdown options for the audit action filter. When `targetType` is selected, only that target's actions are
+ * returned without the redundant target prefix; when empty ("All"), every group is flattened with `"Target · Action"`
+ * labels so any action can still be picked directly.
+ */
+export const auditActionOptions = (
+  groups: readonly AuditActionGroup[],
+  targetType?: string,
+): FilterOption[] => {
+  if (targetType) {
+    const group = groups.find((g) => (g.target ?? '') === targetType);
+    return (group?.actions ?? []).map((a) => ({
+      value: a.action ?? '',
+      label: a.name || a.action || '',
+    }));
+  }
+  return groups.flatMap((g) =>
+    (g.actions ?? []).map((a) => ({
+      value: a.action ?? '',
+      label: `${g.name || g.target} · ${a.name || a.action}`,
+    })),
+  );
+};

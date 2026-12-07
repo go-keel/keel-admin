@@ -122,10 +122,11 @@ export const rememberColumnWidths = (
 
 /**
  * The width each column actually renders at. When the widths add up to less than the container, the extra goes
- * **only to non-fixed columns, in proportion**; fixed columns (selection, identity and actions columns) always keep
- * their declared or dragged width, unaffected by the window or by other columns being dragged. Left to the browser,
- * `table-layout: fixed` would spread it over every column and the actions column would grow with the window. When
- * the widths are enough, they are returned as is and the container scrolls horizontally.
+ * **only to non-fixed columns, in proportion**; fixed columns (pinned columns and fit-content columns such as the
+ * selection, identity and actions columns) always keep their declared, measured or dragged width, unaffected by the
+ * window or by other columns being dragged. Left to the browser, `table-layout: fixed` would spread it over every
+ * column and the actions column would grow with the window. When the widths are enough, they are returned as is and
+ * the container scrolls horizontally.
  */
 export const spreadWidths = (
   columns: { id: string; size: number; pinned: boolean }[],
@@ -213,6 +214,31 @@ export const pageWindow = (page: number, pages: number, size = 5): number[] => {
     Math.max(1, pages - n + 1),
   );
   return Array.from({ length: n }, (_, i) => start + i);
+};
+
+/** Returns true when two column-width maps have the same keys and identical numeric values. */
+export const sameColumnWidths = (
+  a: Record<string, number>,
+  b: Record<string, number>,
+): boolean => {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((k) => a[k] === b[k]);
+};
+
+/**
+ * Reports whether horizontally scrolled content currently sits beneath the start/end pinned edges. Uses a 1px
+ * tolerance for fractional DPR/zoom rounding and `Math.abs` so negative RTL `scrollLeft` values work identically.
+ */
+export const scrollEdges = (
+  scrollLeft: number,
+  clientWidth: number,
+  scrollWidth: number,
+): { start: boolean; end: boolean } => {
+  const max = scrollWidth - clientWidth;
+  if (max <= 1) return { start: false, end: false };
+  const offset = Math.abs(scrollLeft);
+  return { start: offset > 1, end: offset < max - 1 };
 };
 
 /**

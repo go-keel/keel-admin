@@ -16,11 +16,11 @@ import {
 import { useList } from '@/hooks/use-list';
 import {
   type AuditLogListItem,
+  auditActionOptions,
   auditActionsQueryOptions,
   auditDetailQueryOptions,
   auditLogList,
 } from '@/lib/audit';
-import { widthFor } from '@/lib/table';
 
 /**
  * Audit log: records left by successful operations bound to Audit. **Filters are in the URL**: copying the link lands
@@ -42,21 +42,8 @@ function AuditPage() {
   // Opening and closing the details drawer is an action inside the page, not in the URL (container rules).
   const [viewing, setViewing] = useState<string>();
 
-  // Action options grouped by target type: a long flat list of action names is unsearchable. "All" is added as the
-  // first item by FilterBar; do not write it here.
-  const actionOptions: FilterOption[] = useMemo(
-    () =>
-      groups.flatMap((g) =>
-        (g.actions ?? []).map((a) => ({
-          value: a.action ?? '',
-          label: `${g.name || g.target} · ${a.name || a.action}`,
-        })),
-      ),
-    [groups],
-  );
-
-  // Target type options come from the same action list: it is grouped by target type, one group per type, with names
-  // already translated by the server in the request language.
+  // Target type options come from the action list, which is grouped by target type and already translated by the server.
+  // "All" is added as the first item by FilterBar; do not write it here.
   const targetOptions: FilterOption[] = useMemo(
     () =>
       groups.map((g) => ({
@@ -81,17 +68,18 @@ function AuditPage() {
                 type: 'input',
               },
               {
-                key: 'action',
-                label: t('audit.action'),
-                type: 'select',
-                options: actionOptions,
-                load: actions,
-              },
-              {
                 key: 'targetType',
                 label: t('audit.targetType'),
                 type: 'select',
                 options: targetOptions,
+                load: actions,
+              },
+              {
+                key: 'action',
+                label: t('audit.action'),
+                type: 'select',
+                options: (draft) =>
+                  auditActionOptions(groups, draft.targetType),
                 load: actions,
               },
               { key: 'targetId', label: t('audit.targetId'), type: 'input' },
@@ -113,10 +101,10 @@ function AuditPage() {
 function useAuditColumns(
   onView: (id: string) => void,
 ): DataTableColumn<AuditLogListItem>[] {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return useMemo(
     () => [
-      { id: 'id', accessorKey: 'id', header: 'ID', size: 100 },
+      { id: 'id', accessorKey: 'id', header: 'ID', meta: { fitContent: true } },
       {
         id: 'operator',
         header: t('audit.operator'),
@@ -143,7 +131,7 @@ function useAuditColumns(
       {
         id: 'targetType',
         header: t('audit.targetType'),
-        size: 140,
+        meta: { fitContent: true },
         cell: ({ row }) => (
           <Tooltip>
             <TooltipTrigger render={<span />}>
@@ -159,19 +147,21 @@ function useAuditColumns(
         header: t('audit.targetId'),
         size: 120,
       },
-      { id: 'ip', accessorKey: 'ip', header: 'IP', size: 140 },
+      {
+        id: 'ip',
+        accessorKey: 'ip',
+        header: 'IP',
+        meta: { fitContent: true },
+      },
       {
         id: 'createdAt',
         header: t('audit.time'),
-        size: 220,
+        meta: { fitContent: true },
         cell: ({ row }) => <DateTimeText value={row.original.createdAt} />,
       },
       {
         id: 'actions',
         header: t('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 88px, Chinese 72px; the longest set is
-        // "Details"
-        size: widthFor({ default: 88, 'zh-CN': 72 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={[
@@ -186,7 +176,7 @@ function useAuditColumns(
         ),
       },
     ],
-    [t, onView, i18n.language],
+    [t, onView],
   );
 }
 

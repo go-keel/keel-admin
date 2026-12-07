@@ -38,10 +38,10 @@ import { cn } from '@/lib/utils';
  *   the set, the cell is not rendered, so the page need not check for empty;
  * - `split`: like `menu`, but the action marked `primary` moves to the left half as a direct button, and the ⋯ on the
  *   right half holds the rest. **Without an item marked `primary` the whole cell is drawn as a `menu`**: when the
- *   primary action has no permission, the second one does not move up, because the column width is fixed and names
- *   that move up vary in length, so the column would need space for the longest. A dangerous action is not moved up
- *   even when marked (putting delete or disable in the handiest place should be avoided anyway); if it is the only
- *   one left after moving up, it is an ordinary button.
+ *   primary action has no permission, the second one does not move up, so the primary slot stays predictable and the
+ *   actions column does not jump on permission changes. A dangerous action is not moved up even when marked (putting
+ *   delete or disable in the handiest place should be avoided anyway); if it is the only one left after moving up, it
+ *   is an ordinary button.
  *
  * The choice comes down to one test: **can these actions get a group name the user understands at a glance**. If not
  * (only "More" or "Other" fits), they are not a group: give each its own `button` cell, and leave what does not fit
@@ -70,8 +70,8 @@ export type RowAction = {
   label: string;
   /**
    * The icon to the left of the menu item. Whether it is drawn on a **button** is up to the cell: `button` and `menu`
-   * draw it when given, `split` needs `showIcon`; icons do not appear on their own, since an icon on a button means
-   * the column's width must be measured again.
+   * draw it when given, `split` needs `showIcon`; icons do not appear on their own, so button rows stay visually
+   * consistent unless explicitly opted in.
    */
   icon?: ReactNode;
   onSelect?: () => void;
@@ -148,8 +148,7 @@ export type RowActionItem =
       label: string;
       /**
        * Whether the left half button draws that action's icon. Off by default: icons on buttons are heavy and noisy
-       * down a whole column, and drawing them means measuring the column width again. None of the kernel's system
-       * pages turns it on; icons appear only in menus.
+       * down a whole column. None of the kernel's system pages turns it on; icons appear only in menus.
        */
       showIcon?: boolean;
       items: RowActionNode[];
@@ -179,10 +178,10 @@ export function RowActions({
   actions: RowActionItem[];
   /**
    * The most cells this column holds, **with the unnamed "⋯" at the end counting as one**: if everything fits, all
-   * are laid flat; if not, the last cell goes to "⋯" and the rest fold into it. The column width is therefore exactly
-   * this many cells wide, so measuring the column width and writing this number are the same thing. **Without it
-   * everything is laid flat**: how many fit is this table's business, not the kernel's. Write it only when the number
-   * of cells varies with permissions and a narrow table cannot hold them; when unsure, leave it out.
+   * are laid flat; if not, the last cell goes to "⋯" and the rest fold into it. The column therefore stays capped at
+   * this many cells wide without manual sizing. **Without it everything is laid flat**: how many fit is this table's
+   * business, not the kernel's. Write it only when the number of cells varies with permissions and a narrow table
+   * cannot hold them; when unsure, leave it out.
    */
   maxInline?: number;
 }) {
@@ -201,7 +200,7 @@ export function RowActions({
   const folded = shown.slice(inline.length);
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="inline-flex items-center gap-1">
       {inline.map((a) => (
         <InlineItem key={a.key} item={a} onPending={setPending} />
       ))}

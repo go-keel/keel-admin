@@ -68,7 +68,7 @@ function useLoginColumns(): DataTableColumn<LoginLogListItem>[] {
   const { t } = useTranslation();
   return useMemo(
     () => [
-      { id: 'id', accessorKey: 'id', header: 'ID', size: 100 },
+      { id: 'id', accessorKey: 'id', header: 'ID', meta: { fitContent: true } },
       {
         id: 'username',
         header: t('users.username'),
@@ -79,7 +79,7 @@ function useLoginColumns(): DataTableColumn<LoginLogListItem>[] {
       {
         id: 'success',
         header: t('audit.result'),
-        size: 100,
+        meta: { fitContent: true },
         cell: ({ row }) =>
           row.original.success ? (
             <StatusBadge tone="ok">{t('audit.success')}</StatusBadge>
@@ -93,11 +93,16 @@ function useLoginColumns(): DataTableColumn<LoginLogListItem>[] {
         size: 280,
         cell: ({ row }) => row.original.msgName || '-',
       },
-      { id: 'ip', accessorKey: 'ip', header: 'IP', size: 140 },
+      {
+        id: 'ip',
+        accessorKey: 'ip',
+        header: 'IP',
+        meta: { fitContent: true },
+      },
       {
         id: 'createdAt',
         header: t('audit.time'),
-        size: 220,
+        meta: { fitContent: true },
         cell: ({ row }) => <DateTimeText value={row.original.createdAt} />,
       },
     ],

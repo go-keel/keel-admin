@@ -9,7 +9,6 @@ import { RowActions } from '@/components/row-actions';
 import { Button } from '@/components/ui/button';
 import { useList } from '@/hooks/use-list';
 import { type RoleListItem, roleList } from '@/lib/roles';
-import { widthFor } from '@/lib/table';
 import { RoleDeleteDialog, RoleDetail, RoleForm } from './-roles';
 
 export const Route = createFileRoute('/_app/sys/roles')({
@@ -112,7 +111,7 @@ function useRoleColumns({
   onEdit: (id: string) => void;
   onDelete: (role: RoleListItem) => void;
 }): DataTableColumn<RoleListItem>[] {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   return useMemo(() => {
     // "Yes" means the role carries an extra constraint (forced authenticator / sensitive), worth seeing at a glance;
@@ -124,32 +123,31 @@ function useRoleColumns({
         <StatusBadge tone="muted">{t('roles.no')}</StatusBadge>
       );
     return [
-      { id: 'id', accessorKey: 'id', header: 'ID', size: 90 },
+      { id: 'id', accessorKey: 'id', header: 'ID', meta: { fitContent: true } },
       { id: 'code', accessorKey: 'code', header: t('roles.code'), size: 200 },
       { id: 'name', accessorKey: 'name', header: t('roles.name'), size: 160 },
       {
         id: 'forceOtp',
         header: t('roles.forceOtp'),
-        // The header is the widest content: measured 142px in English and 98px in Chinese, plus 24px cell padding.
-        size: widthFor({ default: 170, 'zh-CN': 130 }, i18n.language),
+        meta: { fitContent: true },
         cell: ({ row }) => yesNo(row.original.forceOtp),
       },
       {
         id: 'sensitive',
         header: t('roles.sensitive'),
-        size: 110,
+        meta: { fitContent: true },
         cell: ({ row }) => yesNo(row.original.sensitive),
       },
       {
         id: 'permCount',
         accessorKey: 'permCount',
         header: t('roles.permCount'),
-        size: 110,
+        meta: { fitContent: true },
       },
       {
         id: 'status',
         header: t('roles.status'),
-        size: 100,
+        meta: { fitContent: true },
         cell: ({ row }) =>
           row.original.status === 1 ? (
             <StatusBadge tone="ok">{t('users.enabled')}</StatusBadge>
@@ -160,15 +158,12 @@ function useRoleColumns({
       {
         id: 'createdAt',
         header: t('table.createdAt'),
-        size: 220,
+        meta: { fitContent: true },
         cell: ({ row }) => <DateTimeText value={row.original.createdAt} />,
       },
       {
         id: 'actions',
         header: t('table.actions'),
-        // Measured content width (buttons + padding + 8px margin): English 203px, Chinese 175px; all three buttons laid
-        // out flat: "Details | Edit | Delete"
-        size: widthFor({ default: 203, 'zh-CN': 175 }, i18n.language),
         cell: ({ row }) => (
           <RowActions
             actions={[
@@ -196,5 +191,5 @@ function useRoleColumns({
         ),
       },
     ];
-  }, [t, onView, onEdit, onDelete, i18n.language]);
+  }, [t, onView, onEdit, onDelete]);
 }

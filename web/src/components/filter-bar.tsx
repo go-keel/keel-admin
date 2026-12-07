@@ -40,6 +40,10 @@ import {
  */
 export type FilterOption = SearchSelectOption;
 
+export type FilterOptions<K extends string = string> =
+  | FilterOption[]
+  | ((draft: FilterValues<K>) => FilterOption[]);
+
 /**
  * One field of the filter bar. `K` is the range of keys: used through `useList` it takes the list definition's keys,
  * so a misspelled key (not in the list definition) does not compile; otherwise the item would still render, but the
@@ -54,7 +58,11 @@ export type FilterField<K extends string = string> =
       key: K;
       label: string;
       type: 'select';
-      options: FilterOption[];
+      /**
+       * Static options, or a function of the current draft for cascading selects: when an upstream filter changes and
+       * the current value is no longer in the returned list, `FilterBar` clears it back to "All".
+       */
+      options: FilterOptions<K>;
       /**
        * When the options come from an endpoint, pass that query's result: if it failed, the dropdown shows "Failed to
        * load" and a retry.
@@ -72,7 +80,7 @@ export type FilterField<K extends string = string> =
       label: string;
       type: 'treeSelect';
       /** Options already indented by level (the page flattens the tree; the filter bar knows nothing of trees). */
-      options: FilterOption[];
+      options: FilterOptions<K>;
       load?: QueryLike;
       hideAllOption?: boolean;
     }
@@ -118,6 +126,11 @@ export type FilterValues<K extends string = string> = Record<K, string>;
  * component size change would need following.
  */
 
+const resolveOptions = <K extends string>(
+  options: FilterOptions<K>,
+  draft: FilterValues<K>,
+): FilterOption[] => (typeof options === 'function' ? options(draft) : options);
+
 export function FilterBar<K extends string = string>({
   fields,
   values,
@@ -159,7 +172,29 @@ export function FilterBar<K extends string = string>({
   }
 
   const set = (key: K, value: string) =>
-    setDraft((prev) => ({ ...prev, [key]: value }));
+    setDraft((prev) => {
+      const next: FilterValues<K> = { ...prev, [key]: value };
+      // Clear any dependent select whose current draft value is no longer valid under the new draft (for example,
+      // changing targetType clears an action from the previous targetType). Skip fields whose options have not arrived
+      // yet so editing another filter does not wipe a URL-restored selection before options load.
+      for (const field of fields) {
+        if (
+          field.key === key ||
+          (field.type !== 'select' && field.type !== 'treeSelect') ||
+          typeof field.options !== 'function'
+        ) {
+          continue;
+        }
+        if (field.load && loadState([field.load]) !== 'ready') continue;
+        const current = next[field.key];
+        if (!current) continue;
+        const valid = field.options(next);
+        if (!valid.some((option) => option.value === current)) {
+          next[field.key] = field.hideAllOption ? (valid[0]?.value ?? '') : '';
+        }
+      }
+      return next;
+    });
 
   return (
     <form
@@ -170,14 +205,21 @@ export function FilterBar<K extends string = string>({
         onSubmit(draft);
       }}
     >
-      {fields.map((field) => (
-        <FilterControl
-          key={field.key}
-          field={field}
-          value={draft[field.key] ?? ''}
-          onChange={(v) => set(field.key, v)}
-        />
-      ))}
+      {fields.map((field) => {
+        const resolvedOptions =
+          field.type === 'select' || field.type === 'treeSelect'
+            ? resolveOptions(field.options, draft)
+            : undefined;
+        return (
+          <FilterControl
+            key={field.key}
+            field={field}
+            value={draft[field.key] ?? ''}
+            resolvedOptions={resolvedOptions}
+            onChange={(v) => set(field.key, v)}
+          />
+        );
+      })}
       <div className="flex items-center gap-2">
         <Button type="submit">{t('filter.search')}</Button>
         <Button
@@ -196,13 +238,15 @@ export function FilterBar<K extends string = string>({
   );
 }
 
-function FilterControl({
+function FilterControl<K extends string>({
   field,
   value,
+  resolvedOptions,
   onChange,
 }: {
-  field: FilterField;
+  field: FilterField<K>;
   value: string;
+  resolvedOptions?: FilterOption[];
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
@@ -218,9 +262,10 @@ function FilterControl({
     // the
     // value is uniformly '': "no value" is the same value everywhere. The field's hideAllOption turns it off, for
     // selects that cannot have "All".
+    const baseOptions = resolvedOptions ?? [];
     const options = field.hideAllOption
-      ? field.options
-      : [{ value: '', label: t('filter.all') }, ...field.options];
+      ? baseOptions
+      : [{ value: '', label: t('filter.all') }, ...baseOptions];
     // An empty value falls back to the first option: without this key in the URL the select should not be blank (its
     // width follows the content, and with no text only an arrow is left). With "All" the first item is already that, so
     // this only covers hideAllOption with a current value that is not among the options.
