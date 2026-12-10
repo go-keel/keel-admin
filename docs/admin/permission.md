@@ -436,6 +436,8 @@ check functions are in `web/src/lib/perm.ts` (`has`) and `web/src/lib/route-meta
   `staticData`, stacked on top of the page's. The menu, the tab bar (`web/src/lib/sub-views.ts`) and the guard check
   layer by layer, and every layer must pass for entry.
 - **Element level**: render conditionally with `usePerm()(code)` inside the component.
+- **Not a permission**: whether a page applies to the brand or deployment being worked on is availability
+  (`staticData.requires`, `docs/admin/pages.md`, "Page availability"), display only and checked beside permission.
 
 ```tsx
 // web/src/routes/_app/<domain>/index.tsx (fictional)

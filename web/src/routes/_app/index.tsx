@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   ArrowUpRightIcon,
   Building2Icon,
@@ -14,11 +14,12 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { usePageAccess } from '@/hooks/use-page-access';
 import { useProfile } from '@/hooks/use-profile';
 import { useBusinessTimeZone } from '@/hooks/use-timezone';
 import { tDynamic } from '@/lib/i18n';
 import { getPreview } from '@/lib/preview';
-import { canEnter, pageTitleKey, routeLayersOf } from '@/lib/route-meta';
+import { pageTitleKey } from '@/lib/route-meta';
 import { formatTimeZoneOffset } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 import type { NavLeaf } from '@/nav';
@@ -48,14 +49,19 @@ function HomePage() {
   const profile = useProfile();
   const businessTz = useBusinessTimeZone();
   const preview = getPreview();
-  const router = useRouter();
+  const access = usePageAccess();
 
-  const entries = shortcuts.flatMap(({ path, icon }) => {
-    const layers = routeLayersOf(router, path) ?? [];
-    return canEnter(profile, layers)
-      ? [{ path, icon, title: tDynamic(pageTitleKey(layers), path) }]
-      : [];
-  });
+  const entries = shortcuts.flatMap(({ path, icon }) =>
+    access.canOpen(path)
+      ? [
+          {
+            path,
+            icon,
+            title: tDynamic(pageTitleKey(access.layersOf(path) ?? []), path),
+          },
+        ]
+      : [],
+  );
 
   const displayName = profile.nickname || profile.username || '—';
   const usernameDetail =

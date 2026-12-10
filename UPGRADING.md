@@ -3,6 +3,35 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-11 · 1
+
+**What changed.** The frontend kernel adds page availability. A route's `staticData` takes an optional `requires`
+(the feature it needs); the derived repo supplies the available features as a query in the new assembly seam
+`web/src/features.ts` (`availableFeaturesQuery`, `null` in the baseline), which the shell awaits like the profile. A
+permitted page whose feature is missing is left out of the menu, "My Favorites", sub-view tabs and the workbench
+shortcuts (favorites are hidden, never removed), and entering it goes to the home page with a notice instead of `/403`;
+the new kernel copy is `error.unavailable`. Every list of entries to pages now asks one module, `usePageAccess()`
+(`lib/page-access.ts`: `canOpen(path)` and `layersOf(path)`); `subViewTabs` takes it in place of the profile and the
+layer lookup: `subViewTabs(paths, usePageAccess())`.
+`docs/admin/pages.md`, "Page availability", has the rules.
+
+**Why.** An admin serving several brands with different features, or one code base deployed for many brands and for
+one, showed entries the person could not use in what they were working on.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/` with `make sync-upstream`. A UI language of your own adds
+   `error.unavailable` to its `locales/sys/<language>.ts`.
+2. Change every `subViewTabs(paths, profile, layersOf)` call to `subViewTabs(paths, access)`, with
+   `const access = usePageAccess();` at the component's top level.
+3. Add `web/src/features.ts` from upstream as it is (`availableFeaturesQuery = null`).
+4. Before giving `availableFeaturesQuery` a query, switch every entry list of your own that still filters with
+   `canEnter` (the workbench shortcuts in `web/src/routes/_app/index.tsx`, which `make sync-upstream` keeps as yours,
+   and any other page drawing links to pages) to `access.canOpen(path)`, with `const access = usePageAccess();` at the
+   component's top level (a hook must not be called inside the `flatMap` callback). Otherwise those entries still show
+   and lead back to the home page.
+5. Nothing else: while it is `null` every page stays available. To use it, follow "Page availability".
+
 ## 2026-12-09 · 1
 
 **What changed.**

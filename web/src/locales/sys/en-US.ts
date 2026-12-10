@@ -348,6 +348,8 @@ export default {
     retry: 'Retry',
     switchAccount: 'Sign out and switch account',
     loadFailed: 'Failed to load data.',
+    unavailable:
+      'This feature is not available here. You have been returned to the home page.',
     forbidden: {
       title: '403',
       desc: 'You are not authorized to access this page.',

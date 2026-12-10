@@ -1,5 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { PermCode } from '@/generated/perm-code';
+import type { AvailableFeatures } from './availability';
 import { has, type Profile } from './perm';
 
 /**
@@ -15,6 +16,8 @@ declare module '@tanstack/react-router' {
     perm?: PermCode;
     /** root-only route (RootOnly in the backend Bindings, no permission code applies) */
     root?: boolean;
+    /** Feature this layer needs among the available features (lib/availability.ts); omitted = always available */
+    requires?: string;
   }
 }
 
@@ -22,6 +25,7 @@ export type RouteMeta = {
   titleKey?: string;
   perm?: PermCode;
   root?: boolean;
+  requires?: string;
 };
 
 /**
@@ -41,6 +45,39 @@ export const canEnter = (
 ): boolean =>
   !!profile?.isRoot ||
   layers.every((meta) => !meta.root && has(profile, meta.perm));
+
+/**
+ * Whether every layer's `requires` is among the available features; `null` features = no restriction. Independent of
+ * permission and of root: a feature the current brand lacks is lacking for root too.
+ */
+export const isAvailable = (
+  features: AvailableFeatures,
+  layers: RouteLayers,
+): boolean =>
+  features === null ||
+  layers.every(
+    (meta) => meta.requires === undefined || features.includes(meta.requires),
+  );
+
+/**
+ * Whether to show an entry to it (menu, favorites, sub-view tabs, shortcuts): permitted and available. The shell's
+ * entry gate checks the two separately, since they lead to different places (403 vs the home page).
+ */
+export const canOpen = (
+  profile: Profile | undefined,
+  features: AvailableFeatures,
+  layers: RouteLayers,
+): boolean => canEnter(profile, layers) && isAvailable(features, layers);
+
+/**
+ * The shell's availability decision for a permitted page: send it to the home page when unavailable. The home page is
+ * never sent away, since it is where unavailable pages land.
+ */
+export const sendsHome = (
+  pathname: string,
+  features: AvailableFeatures,
+  layers: RouteLayers,
+): boolean => pathname !== '/' && !isAvailable(features, layers);
 
 /** Page name: the outermost layer with a title. The top bar, sidebar menu and favorites show it. */
 export const pageTitleKey = (layers: RouteLayers): string | undefined =>
@@ -96,15 +133,17 @@ export const documentTitleOf = (
  *
  * Uses `matchRoutes` rather than `routesByPath`: the latter's keys drop the trailing slash, so the default sub-view
  * (the index route) takes the page layer's key and a URL yields only one layer. When a URL has no matching route,
- * `matchRoutes` still returns the outer layers that match, so the innermost full path does not match, and that is how
- * "none" is detected.
+ * `matchRoutes` still returns the outer layers that match, so the innermost path does not match, and that is how
+ * "none" is detected. The comparison uses the match's interpolated `pathname` (`/orders/42/detail`), not the route
+ * template `fullPath` (`/orders/$id/detail`), so a URL with parameters finds its route.
  */
 export const routeLayersOf = (
   router: AnyRouter,
   path: string,
 ): RouteLayers | undefined => {
   const matches = router.matchRoutes(path);
-  const fullPath = matches.at(-1)?.fullPath;
-  if (fullPath !== path && fullPath !== `${path}/`) return undefined;
+  // Either side may carry a trailing slash (`/xxx/` for a directory's index); compare without it.
+  const bare = (p: string | undefined) => p?.replace(/(.)\/$/, '$1');
+  if (bare(matches.at(-1)?.pathname) !== bare(path)) return undefined;
   return matches.map((match) => match.staticData);
 };

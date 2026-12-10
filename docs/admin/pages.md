@@ -60,7 +60,8 @@ Each navigable sub-view therefore adds a route file, and switching does not carr
 level (the directory's `route.tsx`) draws the tab bar and the primary action; each sub-view is a route that declares its
 own list definition; the default sub-view is the directory's `index.tsx`, at the same URL as the page. A sub-view's own
 permission codes go in its `staticData`, stacked on the page level, and the menu and the 403 gate check level by level.
-The tab list is written in the page, filtered to the reachable ones with `subViewTabs` from `lib/sub-views.ts`, and the
+The tab list is written in the page, filtered to the reachable ones with `subViewTabs(paths, usePageAccess())` from `lib/sub-views.ts` (see "Page
+availability"), and the
 tabs render as real links the shadcn way (`render={<Link />}` + `nativeButton={false}`). A sub-view that needs no
 navigation is the page's local state.
 
@@ -145,6 +146,44 @@ across domains while prohibiting mixing direct pages and folders inside the same
 skipping a group that ends up empty, the current item, which group starts expanded, each item's icon and title key);
 the sidebar component only draws the result. A business need for another sidebar rule is a kernel change: report it
 upstream (`AGENTS.md`, "Ask before acting", point 6).
+
+## Page availability
+
+Use it when one admin serves several things whose features differ, such as brands on different business systems, or
+one code base deployed both for many brands and for one: a page the user is permitted to open may still not apply to
+what they are working on now. Availability (`GLOSSARY.md`) answers that, beside permission and independent of it.
+
+- **A page declares the feature it needs in its `staticData.requires`** (one string per layer, beside `perm`; a sub-view
+  layer may declare its own, and every layer must hold). The condition sits on the page, never on a menu item, folder
+  or group: a folder or group whose pages are all hidden disappears as it does for permission.
+- **The derived repo supplies the available features as one query**, `availableFeaturesQuery` in `web/src/features.ts`
+  (assembly seam): a plain object with only `queryKey` and a `queryFn` resolving to the feature names (not
+  `queryOptions(...)`; the rest follows the query client's defaults), or `null`, the baseline, for no restriction (an
+  admin without this need changes nothing). Where the data comes from is entirely yours, typically the brand
+  selected in your own switcher in the header's `HeaderStart` slot and your own backend's answer for it. The names are
+  yours; the kernel compares strings only. Combine conditions ("A or B") into one name before returning it. Other
+  fields such as `select` are rejected at compile time: the kernel builds the query itself, so the gate and the menu
+  read the same data.
+- **The kernel handles the query like the profile**: the shell awaits it after sign-in, before deciding any page, so a
+  bookmark is judged against the real set (after the permission check, so an unpermitted page still goes to `/403`; a
+  failure shows the retry screen); signing out clears it with the rest of the session cache. **To change it, refetch
+  it**: after a switch, `queryClient.invalidateQueries({ queryKey })` with your query's key; a page opened before the
+  new set arrives waits for it, the menu follows when it arrives, and the current page is checked again. Keep the set in the
+  query only, not in the browser: a stale copy would send a valid bookmark home and lose its address.
+- **Unavailable means hidden and not entered**: the menu, "My Favorites", sub-view tabs (`subViewTabs`) and the
+  workbench shortcuts leave the page out; favorites are only hidden, never removed, and come back as they were. Entering
+  an unavailable page (a bookmark, a typed URL, or the features changing while on it) goes to the home page `/` with a
+  short notice, not to `/403`: being unpermitted and being unavailable are different answers. Root is no exception: a
+  feature the current brand lacks is lacking for root too.
+- **The home page must not declare `requires`**: it is where unavailable pages land, so the gate never sends it away;
+  a `requires` there would only hide its menu entry.
+- **Display only, never a security boundary**: the backend still rejects calls by permission code, data scope and its
+  own checks. Different grants per brand (read-only on one, maintain on another) are data scope
+  (`docs/admin/permission-model/scenarios.md`, S11); fold the result into the available features for display.
+- **Every list of entries to pages asks one question**: `const access = usePageAccess();` at the component's top level
+  (it is a hook: never inside the `map` / `flatMap` callback), then `access.canOpen(path)` per entry (permitted and
+  available) and `access.layersOf(path)` for its title (`web/src/lib/page-access.ts`). The menu, favorites, sub-view
+  tabs and the workbench shortcuts all use it; never combine the permission and availability checks yourself.
 
 ## Controls and sizes
 

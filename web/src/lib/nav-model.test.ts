@@ -9,6 +9,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { PermCode } from '@/generated/perm-code';
 import type { NavGroup, NavLeaf } from '@/nav';
+import type { AvailableFeatures } from './availability';
 import {
   buildMenu,
   FAVORITES_KEY,
@@ -23,6 +24,7 @@ import {
   setNavFolderOpen,
   setNavGroupOpen,
 } from './nav-model';
+import { pageAccess } from './page-access';
 import type { Profile } from './perm';
 import type { RouteLayers } from './route-meta';
 
@@ -42,12 +44,17 @@ const biz = (path: string) => path as NavLeaf['path'];
 const routes: Record<string, RouteLayers> = {
   '/': [{ titleKey: 'app:dashboard.title' }],
   '/unlisted': [{ titleKey: 'app:unlisted.title' }],
+  '/login': [{}], // a route without staticData: public, no title
   '/orders': [
     { titleKey: 'app:orders.title', perm: 'ops:order:view' as PermCode }, // made-up business code
     { titleKey: 'app:orders.list' },
   ],
   '/returns': [
-    { titleKey: 'app:returns.title', perm: 'ops:return:view' as PermCode },
+    {
+      titleKey: 'app:returns.title',
+      perm: 'ops:return:view' as PermCode,
+      requires: 'returns', // made-up feature
+    },
   ],
   '/sys/users': [{ titleKey: 'nav.users', perm: 'sys:account:view' }],
   '/sys/roles': [{ titleKey: 'nav.roles', root: true }],
@@ -68,9 +75,16 @@ const business: NavGroup[] = [
   },
 ];
 
-const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
-  profile: root,
-  layersOf: (path) => routes[path],
+/** Tests pass the profile and features; the menu only sees the page access built from them. */
+const ctx = ({
+  profile = root,
+  features = null,
+  ...over
+}: Partial<Omit<MenuContext, 'access'>> & {
+  profile?: Profile;
+  features?: AvailableFeatures;
+} = {}): MenuContext => ({
+  access: pageAccess(profile, features, (path) => routes[path]),
   currentPage: '/',
   favorites: [],
   ...over,
@@ -179,6 +193,54 @@ describe('filtering by permission', () => {
   it('folder parent: absent when no child is permitted, and so is its whole group', () => {
     const menu = buildMenu(withFolder, ctx({ profile: user([]) }));
     expect(keys(menu)).toEqual([]);
+  });
+});
+
+describe('filtering by availability', () => {
+  it('no available features set: everything permitted shows', () => {
+    const menu = buildMenu(withFolder, ctx());
+    expect(paths(folderOf(menu)?.children ?? [])).toEqual([
+      '/orders',
+      '/returns',
+    ]);
+  });
+
+  it('a page whose feature is missing is absent, for root too', () => {
+    const menu = buildMenu(withFolder, ctx({ features: [] }));
+    expect(paths(folderOf(menu)?.children ?? [])).toEqual(['/orders']);
+  });
+
+  it('a page whose feature is present shows', () => {
+    const menu = buildMenu(withFolder, ctx({ features: ['returns'] }));
+    expect(paths(folderOf(menu)?.children ?? [])).toEqual([
+      '/orders',
+      '/returns',
+    ]);
+  });
+
+  it('a folder whose children are all unavailable is absent, and so is its empty group', () => {
+    const onlyReturns: NavGroup[] = [
+      {
+        labelKey: 'app:nav.trade',
+        items: [
+          {
+            labelKey: 'app:nav.returns',
+            children: [{ path: biz('/returns'), icon: FileTextIcon }],
+          },
+        ],
+      },
+    ];
+    expect(keys(buildMenu(onlyReturns, ctx({ features: [] })))).toEqual([
+      'nav-1', // only the System group is left
+    ]);
+  });
+
+  it('an unavailable favorite is hidden, and comes back when the feature does', () => {
+    const favorites = ['/returns', '/orders'];
+    const off = buildMenu(business, ctx({ favorites, features: [] }));
+    expect(paths(off[0]?.items ?? [])).toEqual(['/orders']);
+    const on = buildMenu(business, ctx({ favorites, features: ['returns'] }));
+    expect(paths(on[0]?.items ?? [])).toEqual(['/returns', '/orders']);
   });
 });
 

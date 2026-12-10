@@ -164,7 +164,7 @@ kernel upgrade can overwrite whole directories without touching the derived repo
 | Kernel | `components/` (except `ui/`), `hooks/`, `lib/`, `locales/sys/en-US.ts`, `locales/sys/zh-CN.ts`, from the route tree `routes/__root.tsx` `routes/login.tsx` `routes/_app.tsx` `routes/403.tsx`, the whole `routes/_app/sys/` directory | Whole directory / whole file overwritten, read-only for the derived repo (other language files the derived repo adds under `locales/sys/` are outside the overwrite) |
 | Generated artifacts | `generated/`, `routeTree.gen.ts` | Never edited or copied by hand; after changing the sources (proto, `routes/`) regenerate with `make all` (`make routes` when only routes changed; `make perms` after changing permission codes) |
 | Third-party components | `components/ui/` | The derived repo may add components with the shadcn CLI, never edits them by hand; on upgrade, the upstream files are overwritten one by one and the derived repo's additions are kept |
-| Assembly seams | `main.tsx`, `shell.ts`, `nav.ts`, `languages.ts`, `timezones.ts`, `header.tsx`, `login-layout.tsx`, `styles/` | Upstream provides the baseline, the derived repo appends on top (what each does is in this page) |
+| Assembly seams | `main.tsx`, `shell.ts`, `nav.ts`, `features.ts`, `languages.ts`, `timezones.ts`, `header.tsx`, `login-layout.tsx`, `styles/` | Upstream provides the baseline, the derived repo appends on top (what each does is in this page) |
 | Business area | everything under `routes/_app/` except `sys/`, `locales/app/` | Owned by the derived repo, never touched upstream |
 
 - **Page-private code sits next to its route with TanStack file routing's `-` prefix**

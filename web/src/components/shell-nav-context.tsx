@@ -1,4 +1,4 @@
-import { useRouter, useRouterState } from '@tanstack/react-router';
+import { useRouterState } from '@tanstack/react-router';
 import {
   createContext,
   type ReactNode,
@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useNavMode } from '@/hooks/use-nav-mode';
+import { usePageAccess } from '@/hooks/use-page-access';
 import { useProfile } from '@/hooks/use-profile';
 import { favoritePaths } from '@/lib/favorites';
 import {
@@ -23,7 +24,7 @@ import {
   setNavFolderOpen,
   setNavGroupOpen,
 } from '@/lib/nav-model';
-import { currentPageOf, routeLayersOf } from '@/lib/route-meta';
+import { currentPageOf } from '@/lib/route-meta';
 import {
   getSidebarOpen,
   type NavMode,
@@ -65,27 +66,17 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
  */
 export function ShellNavProvider({ children }: { children: ReactNode }) {
   const profile = useProfile();
-  const router = useRouter();
   const currentPage = useRouterState({
     select: (s) => currentPageOf(s.matches)?.path,
   });
   const favorites = favoritePaths(profile);
+  const access = usePageAccess();
   const isMobile = useIsMobile();
   const navMode = useNavMode();
 
-  const layersOf = useCallback(
-    (path: string) => routeLayersOf(router, path),
-    [router],
-  );
   const groups = useMemo(
-    () =>
-      buildMenu(nav, {
-        profile,
-        layersOf,
-        currentPage,
-        favorites,
-      }),
-    [profile, layersOf, currentPage, favorites],
+    () => buildMenu(nav, { access, currentPage, favorites }),
+    [access, currentPage, favorites],
   );
 
   const [sidebarOpen, setSidebarState] = useState(getSidebarOpen);

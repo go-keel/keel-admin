@@ -7,10 +7,13 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { PermCode } from '@/generated/perm-code';
 import {
+  canOpen,
   currentPageOf,
   documentTitleOf,
+  isAvailable,
   pageTitleKey,
   routeLayersOf,
+  sendsHome,
   viewTitleKey,
 } from './route-meta';
 
@@ -43,9 +46,17 @@ const returnsView = createRoute({
     perm: 'ops:order:return' as PermCode,
   },
 });
+const detail = createRoute({
+  getParentRoute: () => page,
+  path: '$id/detail',
+  staticData: { titleKey: 'orders.detail' },
+});
 const router = createRouter({
   routeTree: rootRoute.addChildren([
-    shell.addChildren([landing, page.addChildren([defaultView, returnsView])]),
+    shell.addChildren([
+      landing,
+      page.addChildren([defaultView, returnsView, detail]),
+    ]),
   ]),
   history: createMemoryHistory(),
 });
@@ -76,6 +87,21 @@ describe('routeLayersOf', () => {
     const layers = routeLayersOf(router, '/') ?? [];
     expect(pageTitleKey(layers)).toBe('dashboard');
     expect(viewTitleKey(layers)).toBe('dashboard');
+  });
+
+  it('a URL with parameters finds its route (compared with the filled-in path, not the template)', () => {
+    expect(viewTitleKey(routeLayersOf(router, '/orders/42/detail') ?? [])).toBe(
+      'orders.detail',
+    );
+  });
+
+  it('a trailing slash on either side does not matter', () => {
+    expect(
+      viewTitleKey(routeLayersOf(router, '/orders/42/detail/') ?? []),
+    ).toBe('orders.detail');
+    expect(viewTitleKey(routeLayersOf(router, '/orders/') ?? [])).toBe(
+      'orders.list',
+    );
   });
 
   it('undefined when there is no such route; matching only outer layers also counts as none', () => {
@@ -116,5 +142,45 @@ describe('documentTitleOf', () => {
     expect(
       documentTitleOf([{ pathname: '/login', staticData: {} }], 'Keel', tr),
     ).toBe('Keel');
+  });
+});
+
+describe('isAvailable / canOpen', () => {
+  const layers = [{ requires: 'sms' }, { requires: 'sms-batch' }]; // made-up features
+
+  it('no available features set: available', () => {
+    expect(isAvailable(null, layers)).toBe(true);
+  });
+
+  it('every layer must find its feature', () => {
+    expect(isAvailable(['sms'], layers)).toBe(false);
+    expect(isAvailable(['sms', 'sms-batch'], layers)).toBe(true);
+  });
+
+  it('layers without requires are always available', () => {
+    expect(isAvailable([], [{}, { titleKey: 'x' }])).toBe(true);
+  });
+
+  it('canOpen needs both permission and availability; root does not bypass availability', () => {
+    const root = { isRoot: true };
+    expect(canOpen(root, [], layers)).toBe(false);
+    expect(canOpen(root, null, layers)).toBe(true);
+    expect(canOpen({ isRoot: false, perms: [] }, null, [{ root: true }])).toBe(
+      false,
+    );
+  });
+});
+
+describe('sendsHome', () => {
+  const sms = [{ requires: 'sms' }]; // made-up feature
+
+  it('an unavailable page goes home; an available one does not', () => {
+    expect(sendsHome('/sms', [], sms)).toBe(true);
+    expect(sendsHome('/sms', ['sms'], sms)).toBe(false);
+    expect(sendsHome('/sms', null, sms)).toBe(false);
+  });
+
+  it('the home page is never sent away, even if it wrongly requires a feature', () => {
+    expect(sendsHome('/', [], sms)).toBe(false);
   });
 });

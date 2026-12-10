@@ -1,7 +1,7 @@
 import { api, unwrap } from './api';
+import type { PageAccess } from './page-access';
 import type { Profile } from './perm';
 import { profileQueryOptions, queryClient } from './query';
-import { canEnter, type RouteLayers } from './route-meta';
 
 /**
  * Favorite pages: a **user setting** that follows the account (defined in GLOSSARY.md, "The user's two kinds of
@@ -22,8 +22,9 @@ export const favoritePaths = (profile: Profile | undefined): string[] =>
   profile?.settings?.favoriteMenus ?? [];
 
 /**
- * Filtering before render: items whose route was deleted (layersOf returns undefined) or that lack permission are not
- * shown.
+ * Filtering before render: items whose route was deleted (layersOf returns undefined), that lack permission or that
+ * are unavailable (lib/availability.ts) are not shown. Only the display is filtered: the stored list is untouched, so an
+ * item comes back as it was once the page is permitted and available again.
  *
  * This step is required, not a safety net: the server deliberately does not check whether a favorited path exists
  * (routes are the frontend's business, and a server-side whitelist that drifts would only block newly launched pages),
@@ -31,13 +32,8 @@ export const favoritePaths = (profile: Profile | undefined): string[] =>
  */
 export const visibleFavorites = (
   paths: readonly string[],
-  profile: Profile | undefined,
-  layersOf: (path: string) => RouteLayers | undefined,
-): string[] =>
-  paths.filter((path) => {
-    const layers = layersOf(path);
-    return layers !== undefined && canEnter(profile, layers);
-  });
+  access: PageAccess,
+): string[] => paths.filter(access.canOpen);
 
 /** The full settings returned by the server overwrite the local cache directly; results are not computed on the
  * frontend. */

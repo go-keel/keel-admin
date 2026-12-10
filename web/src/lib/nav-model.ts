@@ -11,8 +11,8 @@ import {
 } from 'lucide-react';
 import type { NavGroup, NavLeaf } from '@/nav';
 import { visibleFavorites } from './favorites';
-import type { Profile } from './perm';
-import { canEnter, pageTitleKey, type RouteLayers } from './route-meta';
+import type { PageAccess } from './page-access';
+import { pageTitleKey } from './route-meta';
 
 /**
  * Every rule for what the sidebar shows, computed and then handed to the component to draw; the component has no
@@ -99,9 +99,8 @@ export type MenuGroup = {
 };
 
 export type MenuContext = {
-  profile: Profile | undefined;
-  /** Route metadata layers by URL, from routeLayersOf in lib/route-meta.ts */
-  layersOf: (path: string) => RouteLayers | undefined;
+  /** Which pages may get an entry, and their metadata for titles (lib/page-access.ts) */
+  access: PageAccess;
   /**
    * URL of the current page, from currentPageOf in lib/route-meta.ts: on a sub-view it is the URL of the page it belongs
    * to, so the menu still marks that page.
@@ -115,8 +114,8 @@ export type MenuContext = {
  * Computes the groups the sidebar shows. `groups` is passed in by the caller (the component passes the `nav.ts` list,
  * tests pass their own), and this function appends the kernel's System group last.
  *
- * Filtering does only three things: pages without permission are absent, parents whose children are all gone are
- * absent, and groups left empty are absent (an empty heading taking up space is only noise).
+ * Filtering does only three things: pages that cannot be opened (lib/page-access.ts) are absent, parents whose
+ * children are all gone are absent, and groups left empty are absent (an empty heading taking up space is only noise).
  */
 export function buildMenu(
   groups: readonly NavGroup[],
@@ -135,7 +134,7 @@ export function buildMenu(
   }
 
   const out: MenuGroup[] = [];
-  const favorites = visibleFavorites(ctx.favorites, ctx.profile, ctx.layersOf);
+  const favorites = visibleFavorites(ctx.favorites, ctx.access);
   if (favorites.length > 0) {
     const favoriteItems: MenuPage[] = favorites.map((path) =>
       // Items with no icon in the list fall back to the star: the favorites group needs some icon, and when grouped
@@ -160,16 +159,14 @@ export function buildMenu(
     const items: MenuItem[] = [];
     for (const item of group.items) {
       if (!('labelKey' in item)) {
-        if (canEnter(ctx.profile, ctx.layersOf(item.path) ?? [])) {
+        if (ctx.access.canOpen(item.path)) {
           items.push(toPage(item, ctx));
         }
         continue;
       }
       // A parent has no permission of its own: it is present when any child is accessible.
       const children = item.children
-        .filter((child) =>
-          canEnter(ctx.profile, ctx.layersOf(child.path) ?? []),
-        )
+        .filter((child) => ctx.access.canOpen(child.path))
         .map((child) => toPage(child, ctx));
       if (children.length === 0) continue;
       items.push({
@@ -363,7 +360,7 @@ const resolveGroupIcon = (
 const toPage = (leaf: NavLeaf, ctx: MenuContext): MenuPage => ({
   kind: 'page',
   path: leaf.path,
-  titleKey: pageTitleKey(ctx.layersOf(leaf.path) ?? []),
+  titleKey: pageTitleKey(ctx.access.layersOf(leaf.path) ?? []),
   icon: leaf.icon,
   active: ctx.currentPage === leaf.path,
 });

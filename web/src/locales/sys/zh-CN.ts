@@ -337,6 +337,7 @@ const zhCN: Translations<typeof sysEnUS> = {
     retry: '重试',
     switchAccount: '退出并切换账号',
     loadFailed: '数据加载失败。',
+    unavailable: '当前环境不支持此功能，已返回首页。',
     forbidden: {
       title: '403',
       desc: '抱歉，你没有访问该页面的权限。',

@@ -19,6 +19,12 @@ Favorites follow the account (`sys_user.settings`, delivered with `Profile`, wri
 the same permission codes before rendering: favorites whose permission was lost disappear together with the menu,
 leaving no dead links. What may go in and why writes are per item: the "User settings" section of `docs/admin/auth.md`.
 
+Beside the permission codes the same three places (menu, favorites, route guard) check **availability**: whether a page
+applies to what the person is working on now, declared per route in `staticData.requires` and reported by the derived
+repo as the available features. It is not a fifth dimension of this model and grants nothing: it only hides entries and
+sends an unavailable page to the home page instead of `/403`; the backend's checks are unchanged. Rules:
+`docs/admin/pages.md`, "Page availability".
+
 **Binding permissions to the UI** (how to write it: `docs/admin/permission.md` §9):
 
 - **Where the codes come from**: the profile (`/v1/sys/auth/profile`) carries the current user's effective permission
