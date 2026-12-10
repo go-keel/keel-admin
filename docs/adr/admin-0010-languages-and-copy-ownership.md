@@ -29,12 +29,14 @@ language that is not fully translated surfaces these failures each in its own wa
 4. **Backend copy is split like the frontend's into kernel files and business files**: `sys.*.toml` holds the messages
    referenced by `internal/core/`, `app.*.toml` those referenced by `internal/biz|service`, mirroring the frontend's two
    i18n namespaces `locales/sys/` and `locales/app/`.
-5. **Changing language does not refetch**: fields in an already loaded list that the backend translated and sent with
-   the data (such as the audit log's operation display names) are reinterpreted in the new language at the next real
-   fetch (paging, refresh, changing filters). This is the same as rule 3 of
-   `docs/adr/admin-0003-three-meanings-of-time-and-how-to-pass-them.md`, "changing the display time zone does not
-   refetch": both postpone "reinterpreting already loaded data" to the next fetch; the argument
-   is in that rule.
+5. **Changing language invalidates translatable queries**: fields in an already loaded list or detail view that the
+   backend translated and sent with the data (such as the audit log's operation display names or permission tree labels)
+   are refetched immediately when `changeLocale` runs (`invalidateTranslatableQueries()` in `web/src/lib/query.ts`),
+   while non-translatable bootstrap queries (`['sys', 'login-meta']`, `['sys', 'system-info']`) are excluded so offline
+   switching before login does not trigger spurious failed requests. (Contrast
+   `docs/adr/admin-0003-three-meanings-of-time-and-how-to-pass-them.md`: switching the display time zone still does
+   not refetch because timestamps arrive in UTC and convert purely in the browser, whereas localized backend labels do
+   not.)
 
 ## Why English is the fallback
 

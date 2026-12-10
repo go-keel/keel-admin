@@ -1,15 +1,12 @@
 import { useRouterState } from '@tanstack/react-router';
-import { StarIcon } from 'lucide-react';
+import { PanelLeftIcon, StarIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PreviewMenu } from '@/components/preview-menu';
-import {
-  ColorModeToggle,
-  RegionMenu,
-  ThemePresetMenu,
-} from '@/components/shell-controls';
+import { AppearanceMenu, RegionMenu } from '@/components/shell-controls';
+import { useShellNav } from '@/components/shell-nav-context';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { SidebarTrigger } from '@/components/ui/sidebar';
 import {
   Tooltip,
   TooltipContent,
@@ -30,63 +27,76 @@ export function AppHeader() {
   // sidebar).
   const { t } = useTranslation();
   const page = useRouterState({ select: (s) => currentPageOf(s.matches) });
+  const { setMobileOpen } = useShellNav();
+
+  const pageTitle = page ? tDynamic(page.titleKey, page.path) : undefined;
 
   return (
     <header
       className={cn(
-        'flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6',
-        // Translucent with backdrop blur while sticky (as in the reference shadcn admin): content scrolling underneath
-        // shows through faintly. When not sticky nothing passes beneath it, so its background is the content area's and
-        // needs no extra color.
+        'flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4 lg:px-6',
+        // Translucent with backdrop blur while sticky: content scrolling underneath shows through faintly without
+        // sacrificing crisp contrast for controls.
         shell.layout.stickyHeader &&
-          'sticky top-0 z-20 bg-background/50 backdrop-blur-md',
+          'sticky top-0 z-20 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80',
       )}
     >
-      {/* The left edge of the collapse button icon aligns with the content area below: the button has its own padding,
-          so pull it back a little. */}
-      {/* aria-label overrides the English screen-reader text inside the CLI-generated component. */}
-      <SidebarTrigger className="-ml-1" aria-label={t('nav.toggleSidebar')} />
-      {/* The page name is shown only here (the header layout of shadcn dashboard-01); the page header in the content
-          area does not repeat it. On a sub-view it shows the page the sub-view belongs to, which is also what the star
-          favorites; the tab bar shows the sub-view. */}
-      {page ? (
+      <Button
+        variant="ghost"
+        size="icon"
+        className="-ml-1 md:hidden"
+        aria-label={t('nav.openMenu')}
+        onClick={() => setMobileOpen(true)}
+      >
+        <PanelLeftIcon className="size-4" />
+      </Button>
+      {/* The page name is shown only here; the page header in the content area does not repeat it. On a sub-view it
+          shows the page the sub-view belongs to, which is also what the star favorites. */}
+      {page && pageTitle ? (
         <>
-          {/* The vertical separator has `data-vertical:self-stretch` and would stretch to the full header height; the
-              override needs the same variant prefix. */}
           <Separator
             orientation="vertical"
-            className="h-4 data-vertical:self-center"
+            className="h-4 data-vertical:self-center md:hidden"
           />
-          <h1 className="truncate font-medium text-base">
-            {tDynamic(page.titleKey, page.path)}
-          </h1>
-          {canFavorite(page.path) ? <FavoriteButton path={page.path} /> : null}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {canFavorite(page.path) ? (
+              <FavoriteButton path={page.path} />
+            ) : null}
+            <h1 className="truncate font-semibold text-[15px] text-foreground tracking-[-0.015em]">
+              {pageTitle}
+            </h1>
+          </div>
         </>
       ) : null}
       {/* Between the page name and the buttons on the right belongs to the derived repo (web/src/header.tsx): left
           slot, flexible space, right slot. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 empty:hidden">
         <HeaderStart />
       </div>
-      {/* Order: derived repo's right slot → time zone and language → appearance preset → color mode → permission
-          preview → avatar. */}
-      <div className="ml-auto flex items-center gap-2">
+      {/* Order: derived repo's right slot -> time zone & language -> appearance (color mode, preset, layout) ->
+          permission preview -> divider -> account menu. */}
+      <div className="ml-auto flex items-center gap-1">
         <HeaderEnd />
-        <RegionMenu />
-        <ThemePresetMenu />
-        <ColorModeToggle />
-        <PreviewMenu />
+        <div className="peer flex items-center gap-1 empty:hidden">
+          <RegionMenu />
+          <AppearanceMenu />
+          <PreviewMenu />
+        </div>
+        <Separator
+          orientation="vertical"
+          className="mx-1 hidden h-4 bg-border/80 peer-empty:hidden data-vertical:self-center sm:block"
+        />
         <UserMenu />
       </div>
     </header>
   );
 }
 
-/** Favorite the current page. Always visible (not on hover), keyboard reachable, present when the sidebar collapses to
- * icons. */
+/** Favorite the current page. Sits before the page name in the header, always visible and keyboard reachable. */
 function FavoriteButton({ path }: { path: string }) {
   const { t } = useTranslation();
   const favorited = favoritePaths(useProfile()).includes(path);
+  const [popKey, setPopKey] = useState(0);
   const label = t(favorited ? 'nav.unfavorite' : 'nav.favorite');
   return (
     <Tooltip>
@@ -94,13 +104,35 @@ function FavoriteButton({ path }: { path: string }) {
         render={
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             aria-label={label}
-            onClick={() => void toggleFavorite(path, favorited)}
+            aria-pressed={favorited}
+            className={cn(
+              'transition-[colors,transform] active:scale-95',
+              favorited
+                ? 'text-keel-accent hover:bg-accent hover:text-keel-accent'
+                : 'text-muted-foreground/50 hover:bg-accent hover:text-foreground',
+            )}
+            onClick={() => {
+              if (!favorited) {
+                setPopKey((n) => n + 1);
+              }
+              void toggleFavorite(path, favorited);
+            }}
           />
         }
       >
-        <StarIcon className={cn(favorited && 'fill-current')} />
+        <StarIcon
+          key={favorited && popKey > 0 ? popKey : 'idle'}
+          data-keel-motion=""
+          className={cn(
+            'size-4 transition-colors duration-150',
+            favorited && 'fill-keel-accent text-keel-accent',
+            favorited &&
+              popKey > 0 &&
+              'animate-[keel-star-pop_220ms_cubic-bezier(0.16,1,0.3,1)]',
+          )}
+        />
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>

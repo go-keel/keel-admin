@@ -69,6 +69,7 @@ export function SearchSelect({
   source,
   value,
   onChange,
+  onLabelChange,
   label,
   emptyOption,
   placeholder,
@@ -81,6 +82,8 @@ export function SearchSelect({
   source: SearchSelectSource;
   value: string;
   onChange: (value: string) => void;
+  /** Called whenever the selected item's resolved display label changes (empty when cleared). */
+  onLabelChange?: (label: string) => void;
   /** Shown inside the trigger before the value (the filter bar's field label). */
   label?: ReactNode;
   emptyOption?: string;
@@ -134,6 +137,13 @@ export function SearchSelect({
     ? (picked.data?.items[0] ??
       loaded.find((o) => o.value === value) ?? { value, label: value })
     : empty;
+
+  const resolvedLabel = value ? (selected?.label ?? value) : '';
+  const onLabelChangeRef = useRef(onLabelChange);
+  onLabelChangeRef.current = onLabelChange;
+  useEffect(() => {
+    onLabelChangeRef.current?.(resolvedLabel);
+  }, [resolvedLabel]);
 
   return (
     <Combobox
@@ -201,10 +211,21 @@ export function SearchSelect({
             </ComboboxItem>
           )}
         </ComboboxList>
-        {/* Options failed to load: with an empty item the list is not empty, so the failure goes below the list, not
-            into an empty state. */}
-        {batches.isError && !batches.data ? (
-          <LoadFailed className="py-3" onRetry={() => void batches.refetch()} />
+        {(batches.isPending && batches.isFetching && loaded.length === 0) ||
+        batches.isFetchingNextPage ? (
+          <p className="py-2 text-center text-muted-foreground text-xs">
+            {t('filter.loading')}
+          </p>
+        ) : null}
+        {/* Options failed to load: with an empty item or loaded pages the list is not empty, so the failure goes below
+            the list rather than into an empty state. */}
+        {batches.isError ? (
+          <LoadFailed
+            className="py-3"
+            onRetry={() =>
+              void (batches.data ? batches.fetchNextPage() : batches.refetch())
+            }
+          />
         ) : null}
       </ComboboxContent>
     </Combobox>

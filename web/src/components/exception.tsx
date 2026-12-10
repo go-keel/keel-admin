@@ -6,20 +6,27 @@ import { Button } from '@/components/ui/button';
 function ExceptionPanel({
   status,
   desc,
+  topRight,
   children,
 }: {
   status: string;
   desc: string;
+  topRight?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="font-semibold text-6xl text-muted-foreground tabular-nums">
+    <main className="relative flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-center text-foreground">
+      {topRight ? (
+        <header className="absolute top-4 right-4 flex items-center gap-1">
+          {topRight}
+        </header>
+      ) : null}
+      <h1 className="font-semibold text-6xl tracking-tight text-primary tabular-nums">
         {status}
-      </p>
+      </h1>
       <p className="max-w-prose text-muted-foreground text-sm">{desc}</p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         {children}
         {/* When rendered as <a>, nativeButton must be turned off explicitly, or Base UI warns that "button semantics
             were lost": by default it assumes render still produces a <button>. */}
@@ -27,17 +34,24 @@ function ExceptionPanel({
           {t('error.home')}
         </Button>
       </div>
-    </div>
+    </main>
   );
 }
 
 /** children: another way out beside "Back to home" (the 403 route adds "exit preview" while previewing). */
-export function Forbidden({ children }: { children?: React.ReactNode }) {
+export function Forbidden({
+  topRight,
+  children,
+}: {
+  topRight?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   const { t } = useTranslation();
   return (
     <ExceptionPanel
       status={t('error.forbidden.title')}
       desc={t('error.forbidden.desc')}
+      topRight={topRight}
     >
       {children}
     </ExceptionPanel>

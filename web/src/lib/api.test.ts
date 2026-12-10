@@ -6,6 +6,7 @@ import {
   dispatchError,
   isCodeRejected,
   performErrorAction,
+  setSessionInvalidatedHandler,
   stepUp,
 } from './api';
 import { clearPreview, setPreview } from './preview';
@@ -102,6 +103,15 @@ describe('performErrorAction: the same message does not stack', () => {
     for (const call of toastError.mock.calls) {
       expect(call).toEqual(['Invalid request', { id: 'Invalid request' }]);
     }
+  });
+
+  it('delegates login actions to the registered session-invalidated handler', () => {
+    const handler = vi.fn();
+    setSessionInvalidatedHandler(handler);
+    performErrorAction({ kind: 'login', text: 'Session ended' });
+    performErrorAction({ kind: 'login' });
+    expect(handler).toHaveBeenNthCalledWith(1, 'Session ended');
+    expect(handler).toHaveBeenNthCalledWith(2, undefined);
   });
 });
 

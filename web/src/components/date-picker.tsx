@@ -19,6 +19,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useZone } from '@/hooks/use-timezone';
 import { calendarLocaleFor } from '@/languages';
 import {
@@ -157,7 +158,10 @@ function PickerShell({
           </span>
           {zone ? <ZoneMark zone={zone} /> : null}
         </PopoverTrigger>
-        <PopoverContent className="w-auto flex-row gap-0 p-0" align="start">
+        <PopoverContent
+          className="w-auto max-w-[calc(100vw-1.5rem)] flex-col gap-0 p-0 md:flex-row"
+          align="start"
+        >
           {children(() => setOpen(false))}
         </PopoverContent>
       </Popover>
@@ -373,8 +377,9 @@ function PresetList({
   const { t } = useTranslation();
   return (
     <>
-      <Separator orientation="vertical" />
-      <div className="flex flex-col gap-1 p-3">
+      <Separator orientation="horizontal" className="md:hidden" />
+      <Separator orientation="vertical" className="hidden md:block" />
+      <div className="flex flex-wrap gap-1 p-2 md:flex-col md:p-3">
         {PRESETS.map((p) => (
           <Button
             key={p.key}
@@ -468,6 +473,7 @@ export function DateRangePicker({
 }) {
   const z = useDateZone(zone);
   const calendar = useCalendarProps(z.name);
+  const isMobile = useIsMobile();
   const { from, to } = value ?? EMPTY;
   const selected: DateRange | undefined =
     from || to ? { from: toDate(from), to: toDate(to) } : undefined;
@@ -482,7 +488,7 @@ export function DateRangePicker({
         <>
           <Calendar
             mode="range"
-            numberOfMonths={2}
+            numberOfMonths={isMobile ? 1 : 2}
             selected={selected}
             defaultMonth={selected?.from}
             {...calendar}
@@ -596,6 +602,7 @@ export function DateTimeRangePicker({
   const { t } = useTranslation();
   const zone = useDateZone(zoneOf).name;
   const calendar = useCalendarProps(zone);
+  const isMobile = useIsMobile();
   const wall = wallRangeOfInstant(value ?? EMPTY, zone);
   const [fromDay = '', fromTime = DAY_START] = wall.from.split(' ');
   const [toDay = '', toTime = DAY_END] = wall.to.split(' ');
@@ -623,7 +630,7 @@ export function DateTimeRangePicker({
           <div className="flex flex-col">
             <Calendar
               mode="range"
-              numberOfMonths={2}
+              numberOfMonths={isMobile ? 1 : 2}
               selected={selected}
               defaultMonth={selected?.from}
               {...calendar}
@@ -637,7 +644,7 @@ export function DateTimeRangePicker({
               }
             />
             <Separator />
-            <div className="flex gap-3 p-3">
+            <div className="flex flex-col gap-3 p-3 sm:flex-row">
               <TimeField
                 label={t('datePicker.fromTime')}
                 value={fromTime}

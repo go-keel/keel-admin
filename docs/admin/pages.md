@@ -27,21 +27,23 @@ drifts.
 
 ## Page layout
 
-The content area is full width with `p-4 md:p-6`. The page header (`PageHeader`) = an optional description + the
-primary action on the right (a standalone function **unrelated to the filters**, such as Create; Export follows the
-filters and goes in the filter bar's `actions`); with neither, write no page header. A page with a tab bar has no page
-header: its primary action sits on the right of the tab bar's row. A list page = the page header + one table card
-(the four-part structure is in `docs/admin/tables.md`). **Data is drawn inside the data block, the frame outside it**:
-a failed fetch makes only that data block show the failure, while the page header and the filter bar render as usual
-(`docs/admin/errors.md` "A failed fetch affects only its block").
+The content area is full width with `p-4 md:p-6`. Standard list and tree pages render a single `DataTable` card and
+pass page-level `actions` (such as an outline Export button and at most one solid primary Create button) and
+`emptyAction` directly into `DataTable`'s integrated top toolbar instead of rendering a separate `PageHeader` bar above
+the card. `PageHeader` (which carries no bottom margin of its own; wrap with `flex flex-col gap-4`) is reserved for
+non-list pages or standalone views that display an explicit description block above content, and pages with a sub-view
+tab bar place their primary action on the right of the tab bar's row. **Data is drawn inside the data block, the frame
+outside it**: a failed fetch makes only that data block show the failure, while the filter bar and actions render as
+usual (`docs/admin/errors.md` "A failed fetch affects only its block").
 
 **URL parameters carry only filters**, declared by the list's list definition (`defineList` in `lib/list.ts`, written
-in the domain's API file, spread into the route as `...xxxList.route`), so a refresh restores the filters, a link can
-be shared, and Back returns to the previous query's criteria. **The query follows page state; the URL only mirrors
-it**: only Search and Reset write the URL, and a URL change the query did not cause (first open, Back/Forward, the
-sidebar link to the current page) is restored as a first open (`docs/adr/admin-0005-list-definitions.md` item 7).
-URL reading and writing keep the router's defaults with no extra configuration, so ID-like values carry quotes (the
-trade-off is in `docs/adr/admin-0005-list-definitions.md`).
+in the domain's API file, spread into the route as `...xxxList.route`), so a refresh restores the filters and a link can
+be shared. **The query follows instant filter state; the URL mirrors it via `replace: true`**: dropdowns and pickers
+apply immediately, text and number inputs debounce (`350ms`) and apply immediately on `Enter` or clear (`×`), and
+committed updates replace the current history entry so intermediate queries do not pollute browser Back; a URL change
+the query did not cause (first open, Back/Forward, the sidebar link to the current page) is restored as a first open
+(`docs/adr/admin-0005-list-definitions.md` item 7). URL reading and writing keep the router's defaults with no extra
+configuration, so ID-like values carry quotes (the trade-off is in `docs/adr/admin-0005-list-definitions.md`).
 
 The page number, page size and whether a dialog / popover / drawer is open stay out of the URL: the filter bar's
 values and reset, pagination (back to page 1 whenever the result set changes) and the `loader` prefetching only page 1
@@ -64,22 +66,66 @@ navigation is the page's local state.
 
 ## Sidebar menu
 
-**The sidebar menu is organised only in `web/src/nav.ts`**: groups (`labelKey` optional: without it the items are
-flat; `collapsible` optional, off by default: only a labelled group can collapse, the label being the handle) → items:
-a page (`path` + `icon`) or a grouping parent (`labelKey` + `icon` + `children`, whose children are pages; nesting
-stops there). A derived repo changes this one file and leaves the sidebar component alone.
+**The navigation menu is organised only in `web/src/nav.ts`** with a maximum depth of **three levels**, allowing both
+**2-level** (`NavGroup -> NavLeaf[]`) and **3-level** (`NavGroup -> NavFolder[] -> NavLeaf[]`) groups to coexist
+across domains while prohibiting mixing direct pages and folders inside the same `NavGroup` at compile time:
 
-- **A parent only groups; every child must be a standalone page**: the parent itself is not a page and its whole row
-  only expands or collapses it; a child does not point at a sub-view, since sub-views are reached from the page's tab
-  bar. Menu items always show the page name; the icon is optional. Not "a parent may also be a page": every new parent
-  would first need a choice of kind, and a row whose name enters a page while its arrow expands does two jobs. Not
-  "children may point at sub-views": the menu and the tab bar would become two copies of the same entries. So a page
-  with a tab bar takes one menu item; to list its parts in the menu separately, split them into pages.
-- A parent has no permission of its own and appears when at least one child is reachable. Entering any page of the
-  group expands it automatically; it only expands, never collapses, and the open state is not remembered. With the
-  sidebar collapsed to icons, clicking a parent's icon pops its children out to the right without expanding the
-  sidebar (collapsing was the user's choice); not on hover, since touch screens have no hover and it opens by
-  accident.
+1. **Every page requires an icon**: `NavLeaf.icon` (`LucideIcon`) is required at compile time so every navigation page
+   renders a `16px` icon across all sidebar levels and modes (a favorited route outside `nav.ts` falls back to
+   `StarIcon`).
+2. **Choosing between 2-level and 3-level groups**:
+   - **2-level (`NavGroup -> NavLeaf[]`)**: use when a domain holds a flat set of peer pages (such as `Overview` and
+     `System`).
+   - **3-level (`NavGroup -> NavFolder[] -> NavLeaf[]`)**: use when a domain contains sub-modules of related pages (such
+     as `Operations -> Community announcements -> Categories / Manage announcements`).
+   - Direct pages (`NavLeaf`) and folders (`NavFolder`) cannot be mixed inside one `NavGroup`, and a 4th level is
+     rejected at compile time.
+
+| Group shape in `nav.ts` | Dual-rail (`dual`: Column 2 & Flyout) | Single-column (`single`) & Mobile drawer |
+|---|---|---|
+| **2-level** (`NavGroup -> NavLeaf[]`) | `NavGroup` titles Column 2; pages render flat with icons | `NavGroup` heading; pages render with icons |
+| **3-level** (`NavGroup -> NavFolder[] -> NavLeaf[]`) | `NavGroup` titles Column 2; each `NavFolder` renders as a **fixed-expanded, non-collapsible** sub-heading (with its folder icon) and indented child pages along an aligned vertical guide track with icons | `NavGroup` heading -> **default-collapsed** `NavFolder` (`icon` + arrow, auto-expanded when inside a child route) -> indented child pages along a vertical guide line with `16px` icons |
+
+3. **Dual-rail mode (`dual`) — `NavGroup` + fixed-expanded `Menu`**:
+   - **Column 1 (Primary rail, `68px` / `76px` on `en`)**: Level 1 `NavGroup` tiles.
+   - **Column 2 (Secondary panel, `224px` / `256px` on `en`) & collapsed Flyout Popovers**: Always visible when expanded
+     (never auto-hidden on single-page domains such as `Overview` / `/`). Direct pages render with their icons, and
+     `NavFolder` groups render as **fixed-expanded, non-collapsible** sub-headings anchored by their folder icon with
+     child pages indented cleanly along a vertical guide track (zero nested accordions or hidden children).
+4. **Single-column mode (`single`) & `<768px` mobile drawer — `NavGroup` + `MenuGroup` + `SubGroup`**:
+   - **Level 1 (`NavGroup`)**: Section heading (omitted `labelKey` renders flat with no heading; business groups support
+     `collapsible: true`).
+   - **Level 2 (`MenuGroup`: `NavLeaf` or `NavFolder`)**: Direct icon pages and collapsible folder rows (`icon` + arrow).
+   - **Level 3 (`SubGroup`: `NavFolder.children`)**: Indented child pages aligned along a vertical guide line under the
+     parent folder's icon, with each child page rendering its own `16px` icon.
+
+- **Fixed frame architecture**: Left sidebar (`AppSidebar`) + Right column (`AppHeader` top bar over `main` content
+  area). The desktop collapse/expand toggle sits permanently at the bottom footer of the sidebar (`AppSidebar`) across
+  both modes (with a `[` keyboard shortcut persisted in `localStorage` and ignored while focus is inside form inputs;
+  `AppHeader` carries no desktop sidebar toggle): in `dual` mode, it sits at the bottom footer of the primary rail
+  (`0px` viewport shift, hiding Column 2 when collapsed); in `single` mode, it sits at the bottom footer of the
+  `232px` (`280px` on `en`) sidebar and collapses it smoothly to a `56px` icon rail (`--keel-sidebar-collapsed-width:
+  56px`, where direct pages render icon links with tooltips, and `My Favorites` plus `NavFolder` entries open
+  click-triggered Flyout Popovers styled after `--sidebar`).
+- **Dual-rail click & active rules**: The active route's domain keeps a permanent left keel-orange bar and
+  `aria-current`, while Column 2 highlights whichever domain is being previewed. Clicking a domain declared with a
+  single direct page (`Overview` -> `/`) navigates straight to that page while keeping Column 2 open; clicking a
+  multi-page domain switches Column 2 when expanded (never collapsing on re-click) or opens a click-triggered Flyout
+  Popover styled after the secondary panel with an icon-only "Pin panel" button + tooltip (moving focus into the newly
+  opened panel) when collapsed.
+- **Unified `<768px` mobile drawer**: Regardless of desktop `navMode`, mobile renders the three-level vertical grouped
+  tree inside a slide-over drawer with `>= 44px` touch targets, closing automatically on route navigation or when the
+  viewport widens to desktop (`>= 768px`).
+- **A parent only groups; every child must be a standalone page**: the parent itself is not a page; a child does not
+  point at a sub-view, since sub-views are reached from the page's tab bar. Menu items always show the page name and its
+  required icon. Not "a parent may also be a page": every new parent would first need a choice of kind, and a row whose
+  name enters a page while its arrow expands does two jobs. Not "children may point at sub-views": the menu and the tab
+  bar would become two copies of the same entries. So a page with a tab bar takes one menu item; to list its parts in the
+  menu separately, split them into pages.
+- A parent has no permission of its own and appears when at least one child is reachable. Folder open/closed states
+  in single-column/mobile views **default collapsed** when inactive (auto-expanding when entering a child page) and
+  preserve manual toggles across domain switches within a session. Primary rail tiles in dual-rail mode expose their
+  full name via tooltips or titles.
 - **The list holds no permission codes**: menu visibility and the 403 gate both read `perm` / `root` level by level
   from the route's `staticData`, and `path` takes its type from the generated route tree, so a wrong path does not
   compile.
@@ -88,7 +134,7 @@ stops there). A derived repo changes this one file and leaves the sidebar compon
   always last; the nav.ts list sits between them, in declaration order.
 - **The landing page is in nav.ts too**: `/` is a business page, so its menu entry has no reason to
   belong to the kernel.
-- **Favorites are per page; the star sits after the page name in the header, and the header is the only place to add
+- **Favorites are per page; the star sits before the page name in the header, and the header is the only place to add
   or remove one**: the sidebar has no star and "My Favorites" has no remove button. Favoriting while on a sub-view
   favorites its page, and pages not in the menu can be favorited too. The landing page `/` gets no star: the logo and
   the error pages' "Back to home" all point to it, so the logo is its permanent entry.
@@ -135,21 +181,21 @@ two: the hidden file input (choosing an avatar image) and the table's column-wid
 - **One-time code inputs always use the kernel's `OtpInput`** (`OtpField` already contains it): browsers and
   1Password recognise a code field by its `autocomplete="one-time-code"`, and it accepts only 6 digits; a hand-written
   Input easily misses that.
-- **Password fields always use the kernel's `PasswordInput`**: it ends with an eye button that toggles plain text,
-  written as shadcn's `InputGroup`; give `autoComplete` for the context (`current-password` / `new-password`). A
-  hand-written `type="password"` Input lacks the button and differs from other pages.
+- **Password fields always use the kernel's `PasswordInput`**: it ends with a keyboard-focusable eye button (`aria-pressed`)
+  that toggles plain text, written as shadcn's `InputGroup`; give `autoComplete` for the context (`current-password` /
+  `new-password`). A hand-written `type="password"` Input lacks the button and differs from other pages.
 - **A new password is typed twice**: a second `PasswordInput` labelled with `field.confirmPassword`, checked by
   `samePassword` from `lib/form.ts` (the mismatch shows on the second field). The eye button lets someone check what
   they typed, but nothing makes them look; a typo in a new password locks the account until someone resets it.
-- **Hover hints use shadcn's `Tooltip`, not an element's `title` attribute**: the browser's native hint takes a
-  second or two to appear, looks different in each browser and ignores the theme, unlike every other popover on the
-  site. `TooltipProvider` is already mounted at the root in `main.tsx`, so pages use `Tooltip` / `TooltipTrigger` /
-  `TooltipContent` directly; when the trigger should be the element itself, pass it through `render` instead of adding
-  a wrapper. Icon buttons still get an `aria-label`, with the hover hint added through `Tooltip`; a component's own
-  `title` prop (the title of a dialog, drawer or card) is not a hover hint and is not covered here.
+- **Hover hints use shadcn's `Tooltip` only on focusable interactive triggers, not on non-focusable `<span>` or `<Badge>`
+  elements inside `<FieldLabel>` or table cells**: keyboard and touch users cannot reach non-focusable tooltips; put
+  essential hints inline via `FieldDescription` (or render a shadcn `<Button type="button" ... />` via
+  `TooltipTrigger`'s `render` prop next to a label, never nested inside `<label>`). `TooltipProvider` is already
+  mounted at the root in `main.tsx`. Icon buttons still get an `aria-label`, with the hover hint added through `Tooltip`.
 - **Where something aligns with a component, write no extra size number**: for a same-width placeholder render the
-  same component with `invisible`; for nested indentation use `grid-cols-[auto_1fr]` so the collapse button sizes the
-  first column; other spacing uses the `--spacing` steps. A hard-coded number that tracks a component's step falls one
+  same shadcn component with `aria-hidden="true" tabIndex={-1} className="invisible pointer-events-none"`; for nested
+  indentation step using `--spacing` (`calc(var(--spacing) * 4 * depth)` or Tailwind spacing classes like `pl-8` with a
+  border track); other spacing uses the `--spacing` steps. A hard-coded number that tracks a component's step falls one
   step out of line as soon as the component changes size; one that truly cannot be avoided goes into a single constant
   with a note saying which step it aligns with.
 

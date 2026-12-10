@@ -15,8 +15,11 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, type DataTableColumn } from '@/components/data-table';
 import { DateTimeText, StatusBadge } from '@/components/fields';
 import { FilterBar, type FilterOption } from '@/components/filter-bar';
-import { PageHeader } from '@/components/page-header';
-import { type RowAction, RowActions } from '@/components/row-actions';
+import {
+  type RowAction,
+  type RowActionGroup,
+  RowActions,
+} from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { PermCode } from '@/generated/perm-code';
@@ -25,7 +28,7 @@ import { usePerm, useProfile } from '@/hooks/use-profile';
 import { deptOptionsQueryOptions } from '@/lib/depts';
 import { roleOptionsQueryOptions } from '@/lib/roles';
 import { flattenTree, indentLabel } from '@/lib/tree';
-import { type UserListItem, userList } from '@/lib/users';
+import { isSelfBlocked, type UserListItem, userList } from '@/lib/users';
 import {
   type PendingAction,
   UserActionDialog,
@@ -83,6 +86,7 @@ function UsersPage() {
         key: 'otpBound',
         label: t('users.otp'),
         type: 'select',
+        secondary: true,
         options: [
           { value: '1', label: t('users.otpBound') },
           { value: '2', label: t('users.otpUnbound') },
@@ -92,6 +96,7 @@ function UsersPage() {
         key: 'roleId',
         label: t('users.roles'),
         type: 'select',
+        secondary: true,
         options: roles.map((r) => ({ value: r.id ?? '', label: r.name ?? '' })),
         load: rolesQuery,
       },
@@ -107,21 +112,17 @@ function UsersPage() {
     [t, depts, roles, deptsQuery, rolesQuery],
   );
 
+  const createAction = can('sys:account:create') ? (
+    <Button onClick={() => setEditing('new')}>{t('users.create')}</Button>
+  ) : null;
+
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        actions={
-          can('sys:account:create') ? (
-            <Button onClick={() => setEditing('new')}>
-              {t('users.create')}
-            </Button>
-          ) : null
-        }
-      />
-
       <DataTable<UserListItem>
         tableKey="sys.users"
         toolbar={<FilterBar fields={fields} {...list.filterBar} />}
+        actions={createAction}
+        emptyAction={createAction}
         columns={columns}
         // Pinned columns are declared explicitly by the page; the shared component does not infer them (see table
         // rules).
@@ -138,6 +139,7 @@ function UsersPage() {
         open={viewing !== undefined}
         id={viewing}
         onClose={() => setViewing(undefined)}
+        onEdit={setEditing}
       />
       <UserActionDialog
         pending={pending}
@@ -294,7 +296,7 @@ function useUserColumns({
                   // A non-root user changes their own data in the profile, with no entry in user management; the server
                   // refuses too, so no button here that is refused only after filling it in.
                   ...(can('sys:account:update') &&
-                  !selfBlocked(me, row.original)
+                  !isSelfBlocked(me, row.original.id ?? '')
                     ? [
                         {
                           key: 'edit',
@@ -317,34 +319,20 @@ function useUserColumns({
   );
 }
 
-/**
- * A non-root user on their own row: user management gives no write entry at all. Changing one's own data, password or
- * authenticator goes through the profile, which asks for one's own credentials (the password), while this page asks for
- * permissions over others. root is exempt, but the anti-lockout exception still applies, see "Disable" below.
- */
-function selfBlocked(
-  me: { isRoot?: boolean; userId?: string },
-  user: UserListItem,
-): boolean {
-  return !me.isRoot && user.id === me.userId;
-}
-
-/**
- * Row actions are filtered by permission one by one: **entries without permission are not rendered**, and page load
- * triggers no 403 (page gate = sys:account:view; loading sends only the list and options, none above it). Each confirms
- * and collects its code on its own: one-off actions are independent, not merged into a "batch action".
- */
 function rowActions(
   can: (code?: PermCode) => boolean,
   me: { isRoot?: boolean; userId?: string },
   user: UserListItem,
   t: TFunction<'sys'>,
   onAction: (kind: PendingAction['kind'], user: UserListItem) => void,
-) {
-  const items: RowAction[] = [];
-  if (selfBlocked(me, user)) return items;
+): RowActionGroup[] {
+  if (isSelfBlocked(me, user.id ?? '')) return [];
+  const credItems: RowAction[] = [];
+  const accountItems: RowAction[] = [];
+  const privItems: RowAction[] = [];
+
   if (can('sys:account:reset_pwd')) {
-    items.push({
+    credItems.push({
       key: 'reset_pwd',
       icon: <KeyRoundIcon />,
       label: t('users.resetPassword'),
@@ -353,7 +341,7 @@ function rowActions(
   }
   // Nothing to reset if never bound: the entry would only teach that by a click.
   if (can('sys:account:reset_otp') && user.otpBound) {
-    items.push({
+    credItems.push({
       key: 'reset_otp',
       icon: <ShieldOffIcon />,
       label: t('users.resetOtp'),
@@ -367,7 +355,7 @@ function rowActions(
     can('sys:account:disable') &&
     user.id !== me.userId
   ) {
-    items.push({
+    accountItems.push({
       key: 'disable',
       icon: <BanIcon />,
       label: t('users.disable'),
@@ -376,7 +364,7 @@ function rowActions(
     });
   }
   if (user.status !== 1 && can('sys:account:enable')) {
-    items.push({
+    accountItems.push({
       key: 'enable',
       icon: <CircleCheckIcon />,
       label: t('users.enable'),
@@ -384,7 +372,7 @@ function rowActions(
     });
   }
   if (can('sys:account:kick')) {
-    items.push({
+    accountItems.push({
       key: 'kick',
       icon: <LogOutIcon />,
       label: t('users.kick'),
@@ -396,7 +384,7 @@ function rowActions(
   // it is a separate action that collects its own code in the dialog. The server forbids changing oneself, so one's own
   // row has no entry.
   if (me.isRoot && user.id !== me.userId) {
-    items.push({
+    privItems.push({
       key: 'root',
       icon: <ShieldIcon />,
       label: user.isRoot ? t('users.revokeRoot') : t('users.grantRoot'),
@@ -404,5 +392,21 @@ function rowActions(
       tone: user.isRoot ? undefined : 'destructive',
     });
   }
-  return items;
+  return [
+    {
+      key: 'credentials',
+      label: t('users.groupCredentials'),
+      items: credItems,
+    },
+    {
+      key: 'account',
+      label: t('users.groupAccount'),
+      items: accountItems,
+    },
+    {
+      key: 'privilege',
+      label: t('users.groupPrivilege'),
+      items: privItems,
+    },
+  ].filter((g) => g.items.length > 0);
 }

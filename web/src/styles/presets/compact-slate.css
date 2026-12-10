@@ -5,7 +5,7 @@
  * density of the whole site without touching a single component.
  *
  * A non-default preset must define both the light and the dark set: color mode is an independent axis, and defining
- * only one makes the other fall back to neutral, mixing two color sets on one page. */
+ * only one makes the other fall back to the default preset, mixing two color sets on one page. */
 :root[data-theme-preset="compact-slate"] {
   --background: oklch(0.995 0.002 250);
   --foreground: oklch(0.21 0.03 258);
@@ -21,9 +21,11 @@
   --muted-foreground: oklch(0.52 0.02 256);
   --accent: oklch(0.94 0.012 252);
   --accent-foreground: oklch(0.28 0.04 258);
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.53 0.12 160);
-  --warning: oklch(0.6 0.14 72);
+  --destructive: oklch(0.54 0.22 27);
+  --destructive-solid: oklch(0.54 0.21 25);
+  --destructive-solid-foreground: #ffffff;
+  --success: oklch(0.51 0.12 160);
+  --warning: oklch(0.49 0.14 68);
   --border: oklch(0.9 0.008 252);
   --input: oklch(0.9 0.008 252);
   --ring: oklch(0.45 0.13 258);
@@ -36,10 +38,19 @@
   --sidebar-foreground: oklch(0.21 0.03 258);
   --sidebar-primary: oklch(0.45 0.13 258);
   --sidebar-primary-foreground: oklch(0.985 0.005 250);
-  --sidebar-accent: oklch(0.94 0.012 252);
+  --sidebar-accent: oklch(0.915 0.018 252);
   --sidebar-accent-foreground: oklch(0.28 0.04 258);
   --sidebar-border: oklch(0.9 0.008 252);
   --sidebar-ring: oklch(0.45 0.13 258);
+  --rail: oklch(0.26 0.04 258);
+  --rail-foreground: oklch(0.84 0.015 252);
+  --rail-active: oklch(0.36 0.065 258);
+  --rail-active-foreground: oklch(0.985 0.005 250);
+  --rail-border: oklch(0.34 0.04 258);
+  --keel-accent: oklch(0.68 0.18 42);
+  --keel-accent-foreground: oklch(0.21 0.03 258);
+  --keel-accent-solid: oklch(0.54 0.17 38);
+  --keel-accent-solid-foreground: oklch(0.985 0.005 250);
   --radius: 0.3rem;
   --spacing: 0.22rem;
 }
@@ -60,6 +71,8 @@
   --accent: oklch(0.33 0.03 258);
   --accent-foreground: oklch(0.96 0.005 250);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-solid: oklch(0.54 0.21 25);
+  --destructive-solid-foreground: #ffffff;
   --success: oklch(0.7 0.14 160);
   --warning: oklch(0.78 0.14 75);
   --border: oklch(1 0 0 / 12%);
@@ -78,6 +91,15 @@
   --sidebar-accent-foreground: oklch(0.96 0.005 250);
   --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.72 0.11 250);
+  --rail: oklch(0.14 0.02 258);
+  --rail-foreground: oklch(0.76 0.02 254);
+  --rail-active: oklch(0.28 0.035 258);
+  --rail-active-foreground: oklch(0.985 0.005 250);
+  --rail-border: oklch(1 0 0 / 10%);
+  --keel-accent: oklch(0.72 0.18 42);
+  --keel-accent-foreground: oklch(0.14 0.02 258);
+  --keel-accent-solid: oklch(0.54 0.17 38);
+  --keel-accent-solid-foreground: oklch(0.985 0.005 250);
   --radius: 0.3rem;
   --spacing: 0.22rem;
 }

@@ -1,7 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Forbidden } from '@/components/exception';
 import { PreviewExit } from '@/components/preview-menu';
+import { ColorModeToggle, LocaleMenu } from '@/components/shell-controls';
+import { Button } from '@/components/ui/button';
 import { getPreview } from '@/lib/preview';
+import { logout } from '@/lib/session';
 
 /**
  * 403 is its own page rather than rendered in place inside the shell: once the authenticated shell's beforeLoad decides
@@ -13,21 +18,45 @@ export const Route = createFileRoute('/403')({
 });
 
 /**
- * This page is outside the shell, so the header's preview badge is not here: root previewing a role that cannot open
- * the page would land here with no sign of the preview and no way out but going home first. Show the same badge and
- * exit beside "Back to home".
+ * This page is outside the shell, so the header controls are mounted here: root previewing a role that cannot open the
+ * page sees an exit-preview action, while regular users can switch accounts directly instead of being stranded.
  */
 function ForbiddenPage() {
+  const { t } = useTranslation();
   const preview = getPreview();
+  const [signingOut, setSigningOut] = useState(false);
+
   return (
-    <Forbidden>
+    <Forbidden
+      topRight={
+        <>
+          <ColorModeToggle />
+          <LocaleMenu />
+        </>
+      }
+    >
       {preview ? (
         // Reloading /403 would show "forbidden" to root with all its permissions back: go home instead.
         <PreviewExit
           roles={preview.names}
           after={() => window.location.assign('/')}
         />
-      ) : null}
+      ) : (
+        <Button
+          variant="outline"
+          disabled={signingOut}
+          onClick={async () => {
+            setSigningOut(true);
+            try {
+              await logout();
+            } catch {
+              setSigningOut(false);
+            }
+          }}
+        >
+          {t('error.switchAccount')}
+        </Button>
+      )}
     </Forbidden>
   );
 }

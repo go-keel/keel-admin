@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, type DataTableColumn } from '@/components/data-table';
 import { DateTimeText, StatusBadge } from '@/components/fields';
 import { FilterBar } from '@/components/filter-bar';
-import { PageHeader } from '@/components/page-header';
 import { RowActions } from '@/components/row-actions';
 import { Button } from '@/components/ui/button';
 import { useList } from '@/hooks/use-list';
@@ -43,14 +42,12 @@ function RolesPage() {
     onDelete: setDeleting,
   });
 
+  const createAction = (
+    <Button onClick={() => setEditing('new')}>{t('roles.create')}</Button>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        actions={
-          <Button onClick={() => setEditing('new')}>{t('roles.create')}</Button>
-        }
-      />
-
       <DataTable<RoleListItem>
         tableKey="sys.roles"
         toolbar={
@@ -79,6 +76,8 @@ function RolesPage() {
             {...list.filterBar}
           />
         }
+        actions={createAction}
+        emptyAction={createAction}
         columns={columns}
         pinning={{ start: ['id'], end: ['actions'] }}
         {...list.table}
@@ -93,6 +92,7 @@ function RolesPage() {
         open={viewing !== undefined}
         id={viewing}
         onClose={() => setViewing(undefined)}
+        onEdit={setEditing}
       />
       <RoleDeleteDialog
         role={deleting}

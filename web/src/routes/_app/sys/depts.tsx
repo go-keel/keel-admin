@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable, type DataTableColumn } from '@/components/data-table';
 import { StatusBadge } from '@/components/fields';
-import { PageHeader } from '@/components/page-header';
 import { RowActions } from '@/components/row-actions';
 import { Button } from '@/components/ui/button';
 import { usePerm, useProfile } from '@/hooks/use-profile';
@@ -32,6 +31,8 @@ const toTree = (d: { items?: DeptListItem[] | null }): DeptRow[] =>
 function DeptsPage() {
   const { t } = useTranslation();
   const can = usePerm();
+  const hasRowActions =
+    can('sys:dept:create') || can('sys:dept:update') || can('sys:dept:delete');
   // Only root may create a top-level department (the server answers NOT_ROOT otherwise), so non-root sees no entry
   // bound to be refused.
   const isRoot = useProfile().isRoot;
@@ -51,31 +52,30 @@ function DeptsPage() {
     onDelete: setDeleting,
   });
 
+  const createAction =
+    can('sys:dept:create') && isRoot ? (
+      <Button
+        onClick={() => {
+          setParent(undefined);
+          setEditing('new');
+        }}
+      >
+        {t('depts.createRoot')}
+      </Button>
+    ) : null;
+
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        actions={
-          can('sys:dept:create') && isRoot ? (
-            <Button
-              onClick={() => {
-                setParent(undefined);
-                setEditing('new');
-              }}
-            >
-              {t('depts.createRoot')}
-            </Button>
-          ) : null
-        }
-      />
-
       <DataTable<DeptRow>
         tableKey="sys.depts"
+        actions={createAction}
+        emptyAction={createAction}
         columns={columns}
         query={query}
         // Tree tables **do not pin the hierarchy column**: the name must be read with its indentation, and pinning it
         // keeps the widest column in the viewport, leaving even less horizontal space (see the table ADR). Only the
         // actions column is pinned.
-        pinning={{ start: [], end: ['actions'] }}
+        pinning={{ start: [], end: hasRowActions ? ['actions'] : [] }}
         getSubRows={(row) => row.children}
         getRowId={(row) => row.id ?? ''}
       />
@@ -105,6 +105,8 @@ function useDeptColumns({
 }): DataTableColumn<DeptRow>[] {
   const { t } = useTranslation();
   const can = usePerm();
+  const hasRowActions =
+    can('sys:dept:create') || can('sys:dept:update') || can('sys:dept:delete');
 
   return useMemo(
     () => [
@@ -125,15 +127,32 @@ function useDeptColumns({
               paddingInlineStart: `calc(var(--spacing) * ${4 * row.depth})`,
             }}
           >
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('depts.toggle')}
-              className={row.getCanExpand() ? undefined : 'invisible'}
-              onClick={row.getToggleExpandedHandler()}
-            >
-              {row.getIsExpanded() ? <ChevronDownIcon /> : <ChevronRightIcon />}
-            </Button>
+            {row.getCanExpand() ? (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-expanded={row.getIsExpanded()}
+                aria-label={t('depts.toggleNamed', {
+                  name: row.original.name ?? '',
+                })}
+                onClick={row.getToggleExpandedHandler()}
+              >
+                {row.getIsExpanded() ? (
+                  <ChevronDownIcon />
+                ) : (
+                  <ChevronRightIcon />
+                )}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-hidden="true"
+                tabIndex={-1}
+                className="invisible pointer-events-none"
+              />
+            )}
             {row.original.name}
           </div>
         ),
@@ -161,48 +180,52 @@ function useDeptColumns({
             <StatusBadge tone="danger">{t('users.disabled')}</StatusBadge>
           ),
       },
-      {
-        id: 'actions',
-        header: t('table.actions'),
-        cell: ({ row }) => (
-          <RowActions
-            actions={[
-              ...(can('sys:dept:create')
-                ? [
-                    {
-                      kind: 'button' as const,
-                      key: 'add',
-                      label: t('depts.createChild'),
-                      onSelect: () => onAddChild(row.original),
-                    },
-                  ]
-                : []),
-              ...(can('sys:dept:update')
-                ? [
-                    {
-                      kind: 'button' as const,
-                      key: 'edit',
-                      label: t('action.edit'),
-                      onSelect: () => onEdit(row.original.id ?? ''),
-                    },
-                  ]
-                : []),
-              ...(can('sys:dept:delete')
-                ? [
-                    {
-                      kind: 'button' as const,
-                      key: 'delete',
-                      label: t('action.delete'),
-                      tone: 'destructive' as const,
-                      onSelect: () => onDelete(row.original),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        ),
-      },
+      ...(hasRowActions
+        ? [
+            {
+              id: 'actions',
+              header: t('table.actions'),
+              cell: ({ row }: { row: { original: DeptRow } }) => (
+                <RowActions
+                  actions={[
+                    ...(can('sys:dept:create')
+                      ? [
+                          {
+                            kind: 'button' as const,
+                            key: 'add',
+                            label: t('depts.createChild'),
+                            onSelect: () => onAddChild(row.original),
+                          },
+                        ]
+                      : []),
+                    ...(can('sys:dept:update')
+                      ? [
+                          {
+                            kind: 'button' as const,
+                            key: 'edit',
+                            label: t('action.edit'),
+                            onSelect: () => onEdit(row.original.id ?? ''),
+                          },
+                        ]
+                      : []),
+                    ...(can('sys:dept:delete')
+                      ? [
+                          {
+                            kind: 'button' as const,
+                            key: 'delete',
+                            label: t('action.delete'),
+                            tone: 'destructive' as const,
+                            onSelect: () => onDelete(row.original),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              ),
+            } satisfies DataTableColumn<DeptRow>,
+          ]
+        : []),
     ],
-    [t, can, onEdit, onAddChild, onDelete],
+    [t, can, hasRowActions, onEdit, onAddChild, onDelete],
   );
 }

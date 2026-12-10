@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -100,15 +101,14 @@ export function DeptForm({
         render={({ field, fieldState }) => (
           <Field orientation="responsive" data-invalid={fieldState.invalid}>
             <FieldLabel htmlFor="dept-sort">{t('depts.sort')}</FieldLabel>
-            <Input
+            <SortNumberInput
               id="dept-sort"
-              type="number"
               name={field.name}
-              ref={field.ref}
+              inputRef={field.ref}
+              value={field.value}
+              invalid={fieldState.invalid}
+              onChange={field.onChange}
               onBlur={field.onBlur}
-              value={String(field.value)}
-              onChange={(e) => field.onChange(Number(e.target.value) || 0)}
-              aria-invalid={fieldState.invalid}
             />
             {fieldState.invalid ? (
               <FieldError errors={[fieldState.error]} />
@@ -123,17 +123,89 @@ export function DeptForm({
           control={form.control}
           render={({ field }) => (
             <Field orientation="horizontal">
+              <FieldLabel htmlFor="dept-status">{t('roles.status')}</FieldLabel>
               <Switch
                 id="dept-status"
                 checked={field.value === 1}
                 onCheckedChange={(c) => field.onChange(c ? 1 : 0)}
               />
-              <FieldLabel htmlFor="dept-status">{t('roles.status')}</FieldLabel>
             </Field>
           )}
         />
       ) : null}
     </FormDialog>
+  );
+}
+
+function SortNumberInput({
+  id,
+  name,
+  inputRef,
+  value,
+  invalid,
+  onChange,
+  onBlur,
+}: {
+  id: string;
+  name: string;
+  inputRef: React.Ref<HTMLInputElement>;
+  value: number;
+  invalid?: boolean;
+  onChange: (value: number) => void;
+  onBlur: () => void;
+}) {
+  const [text, setText] = useState(() => String(value));
+  const [prevValue, setPrevValue] = useState(value);
+  const lastEmitted = useRef(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if (
+      value !== lastEmitted.current ||
+      (text !== '' && text !== '-' && Number(text) !== value)
+    ) {
+      lastEmitted.current = value;
+      setText(String(value));
+    }
+  }
+
+  const emitChange = (next: number) => {
+    lastEmitted.current = next;
+    onChange(next);
+  };
+
+  return (
+    <Input
+      id={id}
+      type="number"
+      name={name}
+      ref={inputRef}
+      value={text}
+      aria-invalid={invalid}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setText(raw);
+        if (raw === '') {
+          emitChange(0);
+          return;
+        }
+        if (raw !== '-') {
+          const parsed = Number.parseInt(raw, 10);
+          if (!Number.isNaN(parsed)) {
+            emitChange(parsed);
+          }
+        }
+      }}
+      onBlur={() => {
+        if (text === '' || text === '-') {
+          setText('0');
+          emitChange(0);
+        } else {
+          lastEmitted.current = value;
+          setText(String(value));
+        }
+        onBlur();
+      }}
+    />
   );
 }
 
@@ -157,6 +229,7 @@ export function DeptDeleteDialog({
       onOpenChange={(next) => next || onClose()}
       title={t('depts.delete')}
       description={t('depts.deleteHint', { name: dept?.name ?? '' })}
+      confirmLabel={t('action.delete')}
       needOtp
       destructive
       onConfirm={async (otp) => {

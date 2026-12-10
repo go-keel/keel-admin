@@ -18,7 +18,8 @@ page's own structure (title, sidebar menu, controls) is in `docs/admin/pages.md`
   `http(s)://` external link) share it: the embedded and disk states serve the content with a `Content-Type` matching
   the real file, the external state redirects with 302. The in-page logo and the favicon reference the same address,
   so the frontend need not know the logo's format or location, and changing the brand in the disk state needs no
-  rebuild.
+  rebuild. `BrandLogo` (`web/src/components/brand-logo.tsx`) renders it with a single automatic fallback to the bundled
+  `/logo.svg` if the request fails (such as offline or during startup).
 - **The embedded default logo is a build-time assembly seam**: `logo.png` or `logo.svg` under `web/public/`;
   **replace the file, not the code**. `web/logo.go` embeds it into the binary unconditionally, regardless of the
   `embed_ui` build tag, so development and embedded deployments behave the same; with no `logo.*` at all under
@@ -34,10 +35,10 @@ server converts business days to instants with it and, after login, sends it to 
 deploying for another region changes only this one value, with no frontend rebuild. The three meanings of time are in
 `GLOSSARY.md` and `docs/adr/admin-0003-three-meanings-of-time-and-how-to-pass-them.md`.
 
-## Shell switches: four tri-state axes (build time, `web/src/shell.ts`)
+## Shell switches: five tri-state axes (build time, `web/src/shell.ts`)
 
-The header's four axes, time zone `timeZone`, language `locale`, color mode `colorMode` and appearance preset
-`themePreset`, share one tri-state:
+The header's five axes, time zone `timeZone`, language `locale`, color mode `colorMode`, appearance preset
+`themePreset` and sidebar navigation mode `navMode`, share one tri-state:
 
 | State | Control | Value | Changeable |
 |---|---|---|---|
@@ -50,32 +51,39 @@ The header's four axes, time zone `timeZone`, language `locale`, color mode `col
   Chinese but can switch".
 - `fixed` is a hard pin: the corresponding setter has no effect, and not even a derived repo's own component can change
   it; with the language fixed, the `Accept-Language` request header is fixed with it. An invalid `default` or `fixed`
-  value (an unregistered preset or default time zone; a fixed time zone only has to be accepted by `Intl`) always
-  falls back with a `console.warn`.
+  value (an unregistered preset, navigation mode or default time zone; a fixed time zone only has to be accepted by
+  `Intl`) always falls back with a `console.warn`.
 - An object rather than a flat `'auto' | 'hidden' | T`: a time zone id is a `string` alias, so the flat union collapses
   to `string`, and a misspelled `'auto'` silently becomes "fixed to a time zone that does not exist".
-- In the header, time zone and language share one dropdown, and the button is not rendered when neither part is. The
-  appearance preset is a dropdown and the color mode a button that flips to the other side on each click; each listens
-  to its own axis's switch. The color mode has only light and dark; before anyone chooses, it follows the system.
-- The same file holds a few layout constants (the sidebar's form and how it collapses, whether the header sticks,
-  whether the content area is full width). **The layout itself cannot be switched**: left sidebar + top bar + content
-  area.
-- The header's **permission preview and user menu are not among the four axes and deliberately have no switch**: the
+- In the header, time zone and language share one dropdown (`RegionMenu`), while color mode (`system` default / `light` /
+  `dark`), appearance preset (with each preset's optional `swatch` preview), and desktop navigation mode (`'single'`
+  default vs `'dual'`, hidden below `md` where mobile uses a unified vertical drawer) share one Appearance dropdown
+  (`AppearanceMenu`) with icons; either button is omitted when none of its sections render. All header radio dropdowns (`RegionMenu`, `AppearanceMenu`, `LocaleMenu`) stay open
+  while toggling options so users can compare settings continuously. On `/login` and `/403`, `ColorModeToggle` renders
+  as a standalone button that flips between light and dark on each click (before anyone chooses, it follows the system).
+- The same file holds the layout switches (`stickyHeader` and `contentFullWidth`). **The page frame architecture is
+  fixed as Left sidebar + Right column (Top header bar + Bottom content area)**: never place a full-width top header
+  above the sidebar, move navigation into the header, or add a multi-tab shell. Within the left sidebar, `navMode`
+  switches between dual-rail (`68px` primary rail + collapsible `224px` secondary sub-nav) and classic single-column
+  (`232px` 3-level tree sidebar collapsing to a `56px` icon rail).
+- The header's **permission preview and user menu are not among the five axes and deliberately have no switch**: the
   former always judges as root and is the kernel's debugging entry; the latter is the session exit, and hiding it would
   leave people unable to log out.
 
-The four axes' runtime choices are **preferences**: stored in localStorage, bound to the device, and effective on the
-login page too (they must render correctly before the profile arrives, so they are not in the account-bound user
-settings). **Read and write them only through `web/src/lib/preference.ts`**: in private browsing localStorage may throw
-on the first read, and that safeguard is written only there.
+The five axes' runtime choices are **preferences**: stored in localStorage, bound to the device, and effective on the
+login page where applicable (they must render correctly before the profile arrives, so they are not in the account-bound
+user settings). **Read and write them only through `web/src/lib/preference.ts`**: in private browsing localStorage may
+throw on the first read, and that safeguard is written only there.
 
 ## The two custom header slots (build time, `web/src/header.tsx`)
 
-After the collapse button come the kernel's page name and favorite star; the whole stretch from there to the kernel
-buttons belongs to the derived repo: `HeaderStart` (left slot, right after the page name) and `HeaderEnd` (right slot,
-before the kernel buttons); both are empty in the baseline. A search box goes in the left slot, notifications and
-shortcuts in the right slot; controls use shadcn's default sizes (icon buttons `size="icon"`) so they match the
-kernel's row in height without effort.
+After the mobile drawer trigger (shown only below `md`; on desktop the collapse/expand toggle sits permanently in the
+sidebar's bottom footer across both dual-rail and single-column modes) come the kernel's favorite star and the page name;
+the whole stretch from there to the kernel buttons belongs to the derived repo: `HeaderStart` (left slot, right after
+the page name) and `HeaderEnd` (right slot, before `RegionMenu`, `AppearanceMenu`, `PreviewMenu`, the vertical divider,
+and `UserMenu`); both are empty in the baseline. A search box goes in the left slot, notifications and shortcuts in the
+right slot; controls use shadcn's default sizes (icon buttons `size="icon"`) so they match the kernel's row in height
+without effort.
 
 ## Time zone registry (build time, `web/src/timezones.ts`)
 
@@ -88,17 +96,18 @@ RFC3339, and the frontend always displays it with `DateTimeText` (`docs/admin/pa
 ## Login page layout (build time, `web/src/login-layout.tsx`)
 
 The login form and flow (captcha, one-time code, forced authenticator binding) live in the kernel's `LoginForm`; the
-layout file decides everything around the form: background, columns, the large image, the brand, where the language
-switch sits, and the title and description above the form (their copy is `login.*` in the business copy). To change
-only the large image, replace `web/public/login-cover.svg`, not the code; narrow screens do not render the image
-column.
+layout file provides the `<header>` and `<main>` landmarks and decides everything around the form: background, columns,
+the large image, the brand, where `ColorModeToggle` and `LocaleMenu` sit (both follow `shell.ts` tri-states), and the
+title and description above the form (their copy is `login.*` in the business copy). To change only the large image,
+replace `web/public/login-cover.svg`, not the code; narrow screens do not render the image column.
 
 ## Appearance presets (build time, `web/src/styles/`)
 
-Each preset is one CSS file in `web/src/styles/presets/`, `@import`ed in `web/src/styles/index.css` and registered with
-one line in `themePresets` in `shell.ts`. All three places are assembly seams, and **a derived repo may replace them
-entirely**: delete the template's files, `@import`s and registration lines and register only its own; the kernel
-recognises no specific preset id.
+Each preset is one CSS file in `web/src/styles/presets/` (`admiralty` on bare `:root` as default, plus `compact-slate`
+in the baseline), `@import`ed in `web/src/styles/index.css` and registered with one line in `themePresets` in `shell.ts`
+(each entry may include an optional `swatch` `[rail/primary, accent, surface]` tuple for the Appearance menu preview).
+All three places are assembly seams, and **a derived repo may replace them entirely**: delete the template's files,
+`@import`s and registration lines and register only its own; the kernel recognises no specific preset id.
 
 - **The first registered preset is the default, the only one on the bare `:root`**, and so the target of every
   fallback.
@@ -107,9 +116,9 @@ recognises no specific preset id.
 - Changing `--radius` and `--spacing` scales the whole site's corner radius and density; the font is the single
   variable `--app-font-sans`. Switch fonts with a font package bundled into the frontend, not a font loaded over the
   network (in an intranet deployment it silently falls back).
-- **Changing the brand color touches only the three primary groups** (`primary` / `ring` / `sidebar-primary`, each in
-  light and dark): the nearly colorless variables for background, cards, borders and text decide what material the
-  admin is made of and need no change.
+- **Changing the brand color touches the primary and dual-rail token groups** (`primary` / `ring` / `sidebar-primary` /
+  `rail*` / `keel-accent*`, each in light and dark): the nearly colorless variables for background, cards, borders and
+  text decide what material the admin is made of and keep WCAG 2.1 AA contrast intact.
 - Each preset also provides the two status colors `--success` and `--warning` (used by `StatusBadge`). They are
   **semantic colors, not brand colors**: green = holds, yellow = to do, red = something went wrong; in a preset whose
   primary color is orange or yellow, `--warning` must move its hue away.
@@ -133,10 +142,13 @@ Do these steps in order (they are assembly seam additions and need no question):
    code change needed.
 5. **Widths**: `actions` columns (fit-content by default) and columns marked `meta: { fitContent: true }` adjust to the
    new language automatically; give other data columns per-language widths through
-   `widthFor({ default, '<code>': N }, locale)` (`docs/admin/tables.md`) only when needed, and override CSS style widths
-   (such as the sidebar's) via `:root:lang(<language>)` in `web/src/styles/`. Kernel pages keep the English widths for
-   this language. Measure any manual column or style widths on real pages instead of scaling by ratio
-   (`docs/admin/tables.md`, "Pinned columns and column widths").
+   `widthFor({ default, '<code>': N }, locale)` (`docs/admin/tables.md`) only when needed, and override `--keel-rail-width`
+   (default `68px`, `76px` under `:root:lang(en)`), `--keel-subnav-width` (default `224px`, `256px` under `:root:lang(en)`),
+   `--keel-sidebar-width` (default `232px`, `280px` under `:root:lang(en)` for single-column mode), or
+   `--keel-sidebar-collapsed-width` (default `56px`) via `:root:lang(<language>)` in
+   `web/src/styles/index.css` if a derived language needs wider labels. Kernel pages keep the English widths for this
+   language. Measure any manual column or style widths on real pages instead of scaling by ratio (`docs/admin/tables.md`,
+   "Pinned columns and column widths").
 
 The kernel overwrites only the Chinese and English copy (`sys.en`, `sys.zh-CN`); other languages a derived repo adds
 are neither checked nor overwritten by the kernel. The reasoning for ownership and fallback is in

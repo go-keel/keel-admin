@@ -9,7 +9,7 @@ import {
   type SupportedLocale,
   setCurrentLocale,
 } from './locale';
-import { queryClient } from './query';
+import { invalidateTranslatableQueries } from './query';
 
 /**
  * Two namespaces: sys is the kernel (shell, exception pages, System; overwritten file by file on upgrade), app is the
@@ -42,14 +42,15 @@ document.documentElement.lang = i18n.language;
 /**
  * Switches the language. No reload: after i18next swaps resources React re-renders, and in-page state is kept. Cached
  * data is refetched too: the server translates some of it by the request's language (audit action names, login log
- * reasons, permission names), and those would otherwise stay in the old language until the next fetch.
+ * reasons, permission names), and those would otherwise stay in the old language until the next fetch. Non-translatable
+ * bootstrap queries are excluded inside `invalidateTranslatableQueries`.
  */
 export const changeLocale = async (locale: SupportedLocale): Promise<void> => {
   if (shell.locale.state === 'fixed') return;
   setCurrentLocale(locale);
   await i18n.changeLanguage(locale);
   document.documentElement.lang = locale;
-  void queryClient.invalidateQueries();
+  void invalidateTranslatableQueries();
 };
 
 /**

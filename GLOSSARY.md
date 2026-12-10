@@ -282,7 +282,7 @@ _Avoid_: tree list (it is not a shape of paged list but another kind of thing)
 Everything a paged list agrees on about its data: which filters it has, what each filter looks like in the URL and
 in the request, and which endpoint the data comes from. What filter controls, columns and row actions look like is
 not part of it; trees and option sets have no list definition.
-_Avoid_: query definition (clashes with the "Query" button of the filter bar), list config
+_Avoid_: query definition, list config
 
 **Result set**:
 The batch of data the current filters of a paged list select. Changing page, page size or display time zone does not
@@ -347,7 +347,7 @@ _Avoid_: using "style" for an appearance preset or color mode
 
 **Tri-state**:
 The `auto | hidden | fixed` of shell controls: rendered and switchable / not rendered but the value mechanism works
-as usual / locked and not rendered. Color mode, preset, time zone and language share this one scheme.
+as usual / locked and not rendered. Color mode, preset, sidebar layout mode (`navMode`), time zone and language share this one scheme.
 _Avoid_: switch (a tri-state is not a boolean)
 
 ## The two kinds of choices a person makes
@@ -357,8 +357,8 @@ gives the wrong answer to "is it still there on another computer". What belongs 
 `docs/admin/auth.md`, "User settings".
 
 **Preference**:
-A choice that follows the device, kept in the browser: color mode, appearance preset, time zone, language, sidebar
-collapse, table column widths. The login page needs them before anyone is identified.
+A choice that follows the device, kept in the browser: color mode, appearance preset, sidebar layout mode (`navMode`),
+time zone, language, sidebar collapse, table column widths. The login page needs them before anyone is identified.
 _Avoid_: calling it a "user setting"
 
 **User setting**:
@@ -410,8 +410,8 @@ _Avoid_: writing just "tab" or "new tab" for it
 
 ## Containers
 
-The three containers below hold forms, confirmations and details; all are inside a page and have no URL of their
-own. What goes into which: `docs/admin/forms.md`, "Container roles".
+The containers below hold forms, confirmations and details; all are inside a page and have no URL of their own.
+What goes into which: `docs/admin/forms.md`, "Container roles".
 
 **Dialog**:
 A window popping up in the middle of the screen, covering the whole page.
@@ -427,7 +427,8 @@ One entry of the navigation on the left of a large dialog, and the content shown
 _Avoid_: tab (a tab is a sub-view of a page), panel, pane
 
 **Popover**:
-A small box popping up next to the button that triggered it, without covering the page.
+A small box popping up next to the button that triggered it, without covering the page (used for non-destructive
+shell controls, permission preview, and collapsed sidebar flyouts; confirmations use `ActionDialog` instead).
 _Avoid_: confirmation bubble, popconfirm
 
 **Drawer** (Sheet):

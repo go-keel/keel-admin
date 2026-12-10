@@ -241,11 +241,85 @@ export const scrollEdges = (
   return { start: offset > 1, end: offset < max - 1 };
 };
 
+export { inlineCount } from './row-actions';
+
+export const ACTIONS_COLUMN_ID = 'actions';
+
+export type TableColumnShape = {
+  id?: string;
+  accessorKey?: unknown;
+  size?: number;
+  minSize?: number;
+  meta?: { fitContent?: boolean };
+};
+
+export const columnIdOf = (c: TableColumnShape): string =>
+  c.id ?? String(c.accessorKey);
+
 /**
- * How many cells the actions column shows inline. `maxInline` is the **maximum** number of cells in the column, and
- * the trailing "⋯" counts as one: if everything fits it is all inline, otherwise the last cell goes to "⋯". The column
- * width is therefore exactly that many cells; with "inline the first N, then add a "⋯" for the rest", the widest case
- * would be N cells plus a "⋯", and the column would waste that much width.
+ * Reports whether a column sizes itself from its rendered content rather than using a fixed/draggable width.
+ * Enabled automatically for `id: 'actions'` when `size` is omitted (unless `meta.fitContent === false`).
  */
-export const inlineCount = (total: number, maxInline?: number): number =>
-  maxInline === undefined || total <= maxInline ? total : maxInline - 1;
+export const isFitContentColumn = (c: TableColumnShape): boolean => {
+  if (c.meta?.fitContent !== undefined) return c.meta.fitContent;
+  return columnIdOf(c) === ACTIONS_COLUMN_ID && c.size === undefined;
+};
+
+/** Column metadata needed by width memory; fit-content columns are excluded so they are never restored or saved. */
+export const columnWidthDefsOf = (
+  columns: readonly TableColumnShape[],
+): ColumnWidthDef[] =>
+  columns
+    .filter((c) => !isFitContentColumn(c))
+    .map((c) => ({
+      id: columnIdOf(c),
+      size: c.size ?? FALLBACK_COLUMN_WIDTH,
+      minSize: c.minSize ?? 60,
+    }));
+
+/** Overlays real-time measured fit-content widths on top of user-resized column sizing state. */
+export function mergeEffectiveSizing(
+  sizing: Readonly<Record<string, number>>,
+  measuredWidths: Readonly<Record<string, number>>,
+  fitColumnIds: readonly string[],
+): Record<string, number> {
+  if (fitColumnIds.length === 0) return { ...sizing };
+  const merged: Record<string, number> = { ...sizing };
+  for (const id of fitColumnIds) {
+    const w = measuredWidths[id];
+    if (w !== undefined) merged[id] = w;
+  }
+  return merged;
+}
+
+/**
+ * Resolves effective column pinning: prepends the selection column to `start` when selectable, and releases all sticky
+ * pinning on mobile viewports so narrow screens retain horizontal scrolling space.
+ */
+export function resolveColumnPinning(
+  pinning: { start?: string[]; end?: string[] },
+  opts: { selectable: boolean; selectColumnId: string; isMobile: boolean },
+): { start: string[]; end: string[] } {
+  if (opts.isMobile) return { start: [], end: [] };
+  return {
+    start: opts.selectable
+      ? [opts.selectColumnId, ...(pinning.start ?? [])]
+      : [...(pinning.start ?? [])],
+    end: [...(pinning.end ?? [])],
+  };
+}
+
+/** Picks the innermost pinned start/end column IDs that should render scroll-edge borders/shadows. */
+export function pinnedEdgeColumns(
+  columns: readonly { id: string; pinned: false | 'start' | 'end' }[],
+  scrollEdge: { start: boolean; end: boolean },
+): { startEdgeId: string | undefined; endEdgeId: string | undefined } {
+  return {
+    startEdgeId: scrollEdge.start
+      ? columns.findLast((c) => c.pinned === 'start')?.id
+      : undefined,
+    endEdgeId: scrollEdge.end
+      ? columns.find((c) => c.pinned === 'end')?.id
+      : undefined,
+  };
+}

@@ -31,6 +31,29 @@ export const depsClosure = (
   defs: readonly PermDef[],
 ): string[] => [...closureIn(depsOf(defs), code)];
 
+/** Precomputes the prerequisite closure for every permission definition in one pass. */
+export function closuresMap(defs: readonly PermDef[]): Map<string, string[]> {
+  const map = depsOf(defs);
+  const out = new Map<string, string[]>();
+  for (const d of defs) {
+    const code = d.code ?? '';
+    out.set(code, [...closureIn(map, code)]);
+  }
+  return out;
+}
+
+/** Builds a code → display name lookup table for rendering dependency and lock notices. */
+export function permNameMap(
+  defs: readonly { code?: string; name?: string }[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of defs) {
+    const code = d.code ?? '';
+    out.set(code, d.name || code);
+  }
+  return out;
+}
+
 /** Tick a code: its deps closure is ticked along with it. */
 export function selectWithDeps(
   selected: readonly string[],
@@ -194,3 +217,103 @@ export const matchesQuery = (
     (def.name ?? '').toLowerCase().includes(q)
   );
 };
+
+export type FilteredPermCatalog<T> = {
+  domain: string;
+  name: string;
+  codes: string[];
+  modules: {
+    module: string;
+    name: string;
+    codes: string[];
+    hits: T[];
+  }[];
+}[];
+
+/**
+ * Filters a grouped permission catalog by search query and `selectedOnly` mode. When filtering is active, group
+ * `codes` narrow strictly to visible `hits`, so toggling a domain or module select-all box only toggles the matching
+ * permissions shown on screen.
+ */
+export function filterPermCatalog<T extends PermDef & { name?: string }>(
+  catalog: PermCatalog<T>,
+  selected: readonly string[],
+  query: string,
+  selectedOnly: boolean,
+): FilteredPermCatalog<T> {
+  const filtering = query.trim() !== '' || selectedOnly;
+  const selectedSet = selectedOnly ? new Set(selected) : undefined;
+  return catalog
+    .map((dom) => {
+      const modules = dom.modules
+        .map((m) => {
+          const allCodes = m.defs.map((d) => d.code ?? '');
+          const hits = m.defs.filter(
+            (d) =>
+              (!selectedSet || selectedSet.has(d.code ?? '')) &&
+              matchesQuery(d, query),
+          );
+          return {
+            module: m.module,
+            name: m.name,
+            codes: filtering ? hits.map((d) => d.code ?? '') : allCodes,
+            hits,
+          };
+        })
+        .filter((m) => m.hits.length > 0);
+      return {
+        domain: dom.domain,
+        name: dom.name,
+        codes: modules.flatMap((m) => m.codes),
+        modules,
+      };
+    })
+    .filter((dom) => dom.modules.length > 0);
+}
+
+/**
+ * Partitions a role's granted codes into catalog entries (grouped by domain → module) and codes no longer in the
+ * registry, so detail views never silently hide legacy grants.
+ */
+export function partitionGrantedPerms<T extends PermDef>(
+  granted: readonly string[],
+  catalog: PermCatalog<T>,
+  defs: readonly T[],
+): {
+  groups: {
+    domain: string;
+    domainName: string;
+    module: string;
+    moduleName: string;
+    defs: T[];
+  }[];
+  unknown: string[];
+} {
+  const grantedSet = new Set(granted);
+  const known = new Set(defs.map((d) => d.code ?? ''));
+  const groups: {
+    domain: string;
+    domainName: string;
+    module: string;
+    moduleName: string;
+    defs: T[];
+  }[] = [];
+  for (const dom of catalog) {
+    for (const m of dom.modules) {
+      const hit = m.defs.filter((d) => grantedSet.has(d.code ?? ''));
+      if (hit.length > 0) {
+        groups.push({
+          domain: dom.domain,
+          domainName: dom.name,
+          module: m.module,
+          moduleName: m.name,
+          defs: hit,
+        });
+      }
+    }
+  }
+  return {
+    groups,
+    unknown: [...grantedSet].filter((c) => !known.has(c)),
+  };
+}

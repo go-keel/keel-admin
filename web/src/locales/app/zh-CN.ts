@@ -11,8 +11,11 @@ const zhCN: Translations<typeof appEnUS> = {
     beijing: '北京时间',
   },
   nav: {
-    // Example: delete after forking (ops and notices)
+    overview: '概览',
+    overviewRail: '概览',
+    // Example: delete after forking (ops, opsRail and notices)
     ops: '运营管理',
+    opsRail: '运营',
     notices: '社区公告',
   },
   // Example: delete after forking (the whole notices object)
@@ -35,6 +38,7 @@ const zhCN: Translations<typeof appEnUS> = {
     deleteCategory: '删除栏目',
     deleteCategoryHint: '确定删除「{{name}}」？还被公告占用的栏目删不掉。',
     export: '导出',
+    exporting: '导出中…',
     viewNotices: '查看公告',
     batchDelete: '批量删除',
     batchDeleteN: '批量删除 ({{count}})',
@@ -44,6 +48,14 @@ const zhCN: Translations<typeof appEnUS> = {
   workbench: {
     title: '工作台',
     shortcuts: '常用功能',
+    account: '当前账号',
+    access: '权限级别',
+    businessTimeZone: '业务时区',
+    authenticator: '认证器',
+    permCount: '{{count}} 项权限',
+    emptyShortcutsTitle: '暂无可用快捷入口',
+    emptyShortcutsDesc:
+      '当前账号尚未分配任何工作台快捷入口权限，如需访问请联系管理员。',
   },
 };
 

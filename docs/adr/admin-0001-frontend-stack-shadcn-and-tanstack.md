@@ -24,10 +24,11 @@ decided by a named bundle of CSS variables (an **appearance preset**).
 Two hard constraints come with it; without either, the re-skinnability headless brings is undermined by the
 template's own pages:
 
-1. **The default preset is the component library's official neutral preset**; the template does not choose a brand
-   color for derived repos;
-2. **the template's own pages use only semantic tokens** (`bg-background`, `text-muted-foreground` and the like), never
-   custom colors.
+1. **The default preset lives entirely in its preset CSS file** (`web/src/styles/presets/admiralty.css`); the template
+   keeps all brand and surface palette choices inside preset CSS variables so changing the look never leaks into
+   page files;
+2. **the template's own pages and shell components use only semantic tokens** (`bg-background`, `text-muted-foreground`,
+   `ring-rail-foreground/20`, and the like), never hardcoded colors.
 
 ## Why both constraints are needed
 
@@ -36,10 +37,10 @@ itself. Once the template's own pages carry their own colors and decorations, a 
 to edit page by page, which is more work than adjusting theme variables in an all-in-one library. The criticism
 "overbearing, too much styling" then holds on the spot, and choosing headless costs more than it gains.
 
-The problem is not headless itself but **the template overstepping into decisions about the look**. The two
-constraints target exactly that: with a neutral default preset and pages using only semantic tokens, changing the
-brand shrinks to "swap one preset file"; headless in turn hands layout and component shape to the derived repo. Only
-when both hold does the template have the shape it should.
+The problem is not headless itself but **the template scattering look decisions outside preset CSS**. The two
+constraints target exactly that: with all palette and density tokens isolated in a preset CSS file and pages using
+only semantic tokens, changing the brand shrinks to "swap one preset file"; headless in turn hands layout and component
+shape to the derived repo. Only when both hold does the template have the shape it should.
 
 ## Rejected alternatives
 

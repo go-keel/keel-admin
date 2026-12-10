@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -25,8 +25,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { api, unwrap } from '@/lib/api';
 import { loadState, retryFailed } from '@/lib/load-state';
-import { clearPreview } from '@/lib/preview';
 import { loginMetaQueryOptions } from '@/lib/query';
+import { prepareNewSession } from '@/lib/session';
 
 const formSchema = z.object({
   username: z.string().min(1),
@@ -53,7 +53,6 @@ export function LoginForm({ heading }: { heading?: ReactNode }) {
   const { t } = useTranslation();
   const { redirect } = useSearch({ from: '/login' });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const metaQuery = useQuery(loginMetaQueryOptions);
   const meta = metaQuery.data;
   // Without the startup info we do not know whether a CAPTCHA is needed: that cell shows "failed to load" and retry,
@@ -80,8 +79,7 @@ export function LoginForm({ heading }: { heading?: ReactNode }) {
     // A sign-in starts a new identity: drop everything cached for the previous session (its profile, lists, options,
     // and any root role preview), or a session that expired without an explicit logout would gate pages and show data
     // with the old identity.
-    clearPreview();
-    queryClient.clear();
+    prepareNewSession();
     // Accept only relative same-origin paths (starting with "/" and not "//") and pass via href so query strings and
     // hashes (e.g. filtered list URLs) are parsed instead of matched as a literal pathname.
     const target =
@@ -136,13 +134,18 @@ export function LoginForm({ heading }: { heading?: ReactNode }) {
           bearer={bindToken}
           remember={form.getValues('remember')}
           onConfirmed={enter}
+          onCancel={() => {
+            setBindToken('');
+            form.resetField('password');
+            form.resetField('otpCode');
+          }}
         />
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
       <FieldGroup>
         {heading}
 
@@ -151,6 +154,8 @@ export function LoginForm({ heading }: { heading?: ReactNode }) {
           <Input
             id="username"
             autoComplete="username"
+            aria-required
+            aria-invalid={form.formState.errors.username !== undefined}
             {...form.register('username')}
           />
           {form.formState.errors.username ? (
@@ -163,6 +168,7 @@ export function LoginForm({ heading }: { heading?: ReactNode }) {
           <PasswordInput
             id="password"
             autoComplete="current-password"
+            aria-required
             aria-invalid={form.formState.errors.password !== undefined}
             {...form.register('password')}
           />
@@ -246,7 +252,7 @@ export function LoginHeading({
 }) {
   return (
     <div className="flex flex-col items-center gap-1 text-center">
-      <h1 className="font-medium text-3xl">{title}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {desc ? (
         <p className="text-balance text-muted-foreground text-sm">{desc}</p>
       ) : null}

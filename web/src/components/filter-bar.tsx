@@ -1,4 +1,11 @@
-import { type ReactNode, useState } from 'react';
+import { ChevronDownIcon, ChevronUpIcon, XIcon } from 'lucide-react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadFailed } from '@/components/data-region';
 import { DateRangePicker, DateTimeRangePicker } from '@/components/date-picker';
@@ -7,8 +14,14 @@ import {
   type SearchSelectOption,
   type SearchSelectSource,
 } from '@/components/search-select';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group';
 import {
   Select,
   SelectContent,
@@ -18,6 +31,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useTimeZone } from '@/hooks/use-timezone';
+import {
+  type FilterOption as BaseFilterOption,
+  type FilterOptions as BaseFilterOptions,
+  buildResetFilterValues,
+  computeNextFilterDraft,
+  deriveFilterChips,
+  resolveFilterOptions,
+} from '@/lib/filter-bar';
 import { loadState, type QueryLike, retryFailed } from '@/lib/load-state';
 import {
   formatRange,
@@ -26,23 +47,18 @@ import {
   wallRangeOfInstant,
 } from '@/lib/time-range';
 
+const TEXT_DEBOUNCE_MS = 350;
+
 /**
- * The filter bar of a list page. Declarative: given a list of fields, it renders the controls, keeps a draft, and on
- * "Search" hands the whole draft over at once.
+ * The filter bar of a list page. Declarative: given a list of fields, it renders instant controls (selects and date
+ * ranges apply immediately; text/number inputs debounce and also submit immediately on Enter or clear) plus removable
+ * active filter chips underneath.
  *
  * It has no shell of its own: pass it as `DataTable`'s `toolbar`, and the header section of the table card wraps it.
- *
- * **Explicitly triggered**, not searching as you type: a list request should not run on every keystroke, and the URL
- * would fill with intermediate states that the browser's Back button cannot get out of.
- *
- * Values are always strings: they end up in the URL search, so they take their final form here, saving a round of
- * conversion (a numeric filter constrains input with an input of type `number`; parsing is in the route's zod schema).
  */
-export type FilterOption = SearchSelectOption;
+export type FilterOption = BaseFilterOption & SearchSelectOption;
 
-export type FilterOptions<K extends string = string> =
-  | FilterOption[]
-  | ((draft: FilterValues<K>) => FilterOption[]);
+export type FilterOptions<K extends string = string> = BaseFilterOptions<K>;
 
 /**
  * One field of the filter bar. `K` is the range of keys: used through `useList` it takes the list definition's keys,
@@ -50,8 +66,7 @@ export type FilterOptions<K extends string = string> =
  * selected value would be dropped by the list definition on submit and the filter would silently not apply. Used on
  * its own (without `useList`) it is any string.
  */
-export type FilterField<K extends string = string> =
-  // Without a placeholder, the label is used: inputs have no label, so the label serves as the placeholder.
+type FilterFieldBase<K extends string = string> =
   | { key: K; label: string; type: 'input'; placeholder?: string }
   | { key: K; label: string; type: 'number'; placeholder?: string }
   | {
@@ -106,6 +121,8 @@ export type FilterField<K extends string = string> =
       key: K;
       label: string;
       type: 'custom';
+      /** Optional formatter for the active filter chip display when the raw URL string is an ID or composite value. */
+      formatValue?: (value: string) => string;
       render: (props: {
         value: string;
         onChange: (value: string) => void;
@@ -113,30 +130,18 @@ export type FilterField<K extends string = string> =
       }) => ReactNode;
     };
 
+export type FilterField<K extends string = string> = FilterFieldBase<K> & {
+  /** Secondary fields collapse behind the "More filters" toggle until expanded or prefilled from URL. */
+  secondary?: boolean;
+};
+
 export type FilterValues<K extends string = string> = Record<K, string>;
-
-/*
- * Laid out in one row, without a separate label row (as in the reference shadcn admin): selects and date ranges write
- * the label inside the control ("Status: All"), inputs have no label and use it as the placeholder; an input's value is
- * what the user typed, so it needs no explanation like "All", and "Keyword" in the box says what to enter. This saves a
- * label row's height, and "Search" is still explicitly triggered.
- *
- * Filter controls always use the component's default size and set no height: inputs, selects and buttons of the
- * default size are already the same height; mixing in an sm one or a hand-written height misaligns them, and every
- * component size change would need following.
- */
-
-const resolveOptions = <K extends string>(
-  options: FilterOptions<K>,
-  draft: FilterValues<K>,
-): FilterOption[] => (typeof options === 'function' ? options(draft) : options);
 
 export function FilterBar<K extends string = string>({
   fields,
   values,
   onSubmit,
   onReset,
-  actions,
   revision = 0,
 }: {
   fields: FilterField<K>[];
@@ -149,92 +154,188 @@ export function FilterBar<K extends string = string>({
   revision?: number;
   onSubmit: (values: FilterValues<K>) => void;
   onReset: () => void;
-  /**
-   * Buttons next to "Search" and "Reset". **Export goes here**: it acts on the current set of filters, so it is part
-   * of the filter module, not a filter-independent feature in the page header (like Create).
-   */
-  actions?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<FilterValues<K>>(values);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  const [searchLabels, setSearchLabels] = useState<Record<string, string>>({});
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelDebounce = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const primaryFields = fields.filter((f) => !f.secondary);
+  const secondaryFields = fields.filter((f) => f.secondary);
+  const [showMore, setShowMore] = useState(() =>
+    secondaryFields.some((f) => Boolean(values[f.key])),
+  );
 
   // When the URL changes (Back, arriving with filter values from outside), backfill the draft again, but compare by
-  // value, not by object reference. The page computes a new values object on every render; with a useEffect depending
-  // on it, any re-render (even one triggered by a background refetch on window focus) would rerun the backfill and wipe
-  // the draft the user just typed and has not submitted. This uses the "adjusting state during render" pattern from the
-  // React docs (compare in the render body, setState when needed) rather than useEffect plus a serialised dependency:
-  // when the value has not changed nothing happens, and there is no fight with the exhaustive-deps check.
+  // value, not by object reference. Uses the "adjusting state during render" pattern from the React docs.
   const valuesKey = JSON.stringify([revision, values]);
   const [prevValuesKey, setPrevValuesKey] = useState(valuesKey);
   if (valuesKey !== prevValuesKey) {
     setPrevValuesKey(valuesKey);
     setDraft(values);
+    draftRef.current = values;
+    if (secondaryFields.some((f) => Boolean(values[f.key]))) {
+      setShowMore(true);
+    }
   }
 
-  const set = (key: K, value: string) =>
-    setDraft((prev) => {
-      const next: FilterValues<K> = { ...prev, [key]: value };
-      // Clear any dependent select whose current draft value is no longer valid under the new draft (for example,
-      // changing targetType clears an action from the previous targetType). Skip fields whose options have not arrived
-      // yet so editing another filter does not wipe a URL-restored selection before options load.
-      for (const field of fields) {
-        if (
-          field.key === key ||
-          (field.type !== 'select' && field.type !== 'treeSelect') ||
-          typeof field.options !== 'function'
-        ) {
-          continue;
+  useEffect(() => {
+    void valuesKey;
+    return () => cancelDebounce();
+  }, [valuesKey, cancelDebounce]);
+
+  const updateField = (
+    key: K,
+    value: string,
+    mode: 'immediate' | 'debounced',
+  ) => {
+    const next = computeNextFilterDraft(fields, draftRef.current, key, value);
+    draftRef.current = next;
+    setDraft(next);
+    cancelDebounce();
+    if (mode === 'immediate') {
+      onSubmit(next);
+    } else {
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        onSubmit(draftRef.current);
+      }, TEXT_DEBOUNCE_MS);
+    }
+  };
+
+  const handleReset = () => {
+    cancelDebounce();
+    const { resetAll, nextValues } = buildResetFilterValues(fields, values);
+    draftRef.current = nextValues;
+    setDraft(nextValues);
+    if (resetAll) onReset();
+    else onSubmit(nextValues);
+  };
+
+  const {
+    chips: activeChips,
+    hasRemovable,
+    activeSecondaryCount,
+  } = deriveFilterChips(fields, values, searchLabels);
+
+  const renderField = (field: FilterField<K>) => {
+    const resolvedOptions =
+      field.type === 'select' || field.type === 'treeSelect'
+        ? resolveFilterOptions(field.options, draft)
+        : undefined;
+    const isText = field.type === 'input' || field.type === 'number';
+    return (
+      <FilterControl
+        key={field.key}
+        field={field}
+        value={draft[field.key] ?? ''}
+        resolvedOptions={resolvedOptions}
+        onChange={(v, immediate) =>
+          updateField(
+            field.key,
+            v,
+            !isText || immediate ? 'immediate' : 'debounced',
+          )
         }
-        if (field.load && loadState([field.load]) !== 'ready') continue;
-        const current = next[field.key];
-        if (!current) continue;
-        const valid = field.options(next);
-        if (!valid.some((option) => option.value === current)) {
-          next[field.key] = field.hideAllOption ? (valid[0]?.value ?? '') : '';
+        onSearchLabelChange={(label) =>
+          setSearchLabels((prev) =>
+            prev[field.key] === label ? prev : { ...prev, [field.key]: label },
+          )
         }
-      }
-      return next;
-    });
+      />
+    );
+  };
 
   return (
-    <form
-      // No border or padding: it lives in the header section of the DataTable card, and the table provides the shell.
-      className="flex flex-wrap items-center gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit(draft);
-      }}
-    >
-      {fields.map((field) => {
-        const resolvedOptions =
-          field.type === 'select' || field.type === 'treeSelect'
-            ? resolveOptions(field.options, draft)
-            : undefined;
-        return (
-          <FilterControl
-            key={field.key}
-            field={field}
-            value={draft[field.key] ?? ''}
-            resolvedOptions={resolvedOptions}
-            onChange={(v) => set(field.key, v)}
-          />
-        );
-      })}
-      <div className="flex items-center gap-2">
-        <Button type="submit">{t('filter.search')}</Button>
+    <div className="flex flex-col gap-2.5">
+      <form
+        className="flex flex-wrap items-center gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          cancelDebounce();
+          onSubmit(draftRef.current);
+        }}
+      >
         <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setDraft({} as FilterValues<K>);
-            onReset();
-          }}
-        >
-          {t('filter.reset')}
-        </Button>
-        {actions}
-      </div>
-    </form>
+          type="submit"
+          hidden
+          className="hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+        />
+        {primaryFields.map(renderField)}
+        {showMore ? secondaryFields.map(renderField) : null}
+        {secondaryFields.length > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setShowMore((v) => !v)}
+          >
+            {showMore ? <ChevronUpIcon /> : <ChevronDownIcon />}
+            <span>{t(showMore ? 'filter.less' : 'filter.more')}</span>
+            {!showMore && activeSecondaryCount > 0 ? (
+              <Badge
+                variant="secondary"
+                className="h-4 min-w-4 px-1 font-mono text-[11px] tabular-nums"
+              >
+                {activeSecondaryCount}
+              </Badge>
+            ) : null}
+          </Button>
+        ) : null}
+      </form>
+
+      {activeChips.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {activeChips.map((chip) => (
+            <Badge
+              key={chip.key}
+              variant="secondary"
+              className="h-6 max-w-64 gap-1 rounded-md pr-1 pl-2 font-normal"
+            >
+              <span className="shrink-0 text-muted-foreground">
+                {t('format.labeled', { label: chip.label })}
+              </span>
+              <span className="truncate font-medium text-foreground">
+                {chip.display}
+              </span>
+              {chip.removable ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('filter.remove', { label: chip.label })}
+                  onClick={() => updateField(chip.key, '', 'immediate')}
+                  className="size-4.5 shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  <XIcon className="size-3" />
+                </Button>
+              ) : null}
+            </Badge>
+          ))}
+          {hasRemovable ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="text-muted-foreground"
+              onClick={handleReset}
+            >
+              {t('filter.reset')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -243,11 +344,13 @@ function FilterControl<K extends string>({
   value,
   resolvedOptions,
   onChange,
+  onSearchLabelChange,
 }: {
   field: FilterField<K>;
   value: string;
   resolvedOptions?: FilterOption[];
-  onChange: (value: string) => void;
+  onChange: (value: string, immediate?: boolean) => void;
+  onSearchLabelChange?: (label: string) => void;
 }) {
   const { t } = useTranslation();
   const displayZone = useTimeZone();
@@ -258,36 +361,23 @@ function FilterControl<K extends string>({
     </span>
   );
   if (field.type === 'select' || field.type === 'treeSelect') {
-    // "All" = no value, added automatically as the first item (value ''): so no filter select writes it by hand, and
-    // the
-    // value is uniformly '': "no value" is the same value everywhere. The field's hideAllOption turns it off, for
-    // selects that cannot have "All".
     const baseOptions = resolvedOptions ?? [];
     const options = field.hideAllOption
       ? baseOptions
       : [{ value: '', label: t('filter.all') }, ...baseOptions];
-    // An empty value falls back to the first option: without this key in the URL the select should not be blank (its
-    // width follows the content, and with no text only an arrow is left). With "All" the first item is already that, so
-    // this only covers hideAllOption with a current value that is not among the options.
     const current = options.some((o) => o.value === value)
       ? value
       : (options[0]?.value ?? '');
     return (
       <Select
         value={current}
-        onValueChange={(v) => onChange(v ?? '')}
-        // Let Select map value to text: without items the trigger shows only the raw value ("0").
+        onValueChange={(v) => onChange(v ?? '', true)}
         items={Object.fromEntries(options.map((o) => [o.value, o.label]))}
       >
-        {/* The label is text inside the trigger, so the name a screen reader reads is "Status: All"; no aria-label
-            needed. */}
         <SelectTrigger>
           {label}
           <SelectValue />
         </SelectTrigger>
-        {/* Opens from the trigger's bottom-left corner. The default "selected item over the trigger text" aligns
-            the list with the value text, and since a label precedes the value, the whole list shifts right and
-            covers the trigger. */}
         <SelectContent align="start" alignItemWithTrigger={false}>
           <SelectGroup>
             {options.map((o) => (
@@ -296,7 +386,6 @@ function FilterControl<K extends string>({
               </SelectItem>
             ))}
           </SelectGroup>
-          {/* Options failed to load: not treated as "nothing to choose"; say so below the list and offer a retry. */}
           {field.load && loadState([field.load]) === 'failed' ? (
             <LoadFailed
               className="py-3"
@@ -307,9 +396,6 @@ function FilterControl<K extends string>({
       </Select>
     );
   }
-  // A time filter's value stays in the URL as a human-readable `start~end`; the control's value is what the endpoint
-  // takes, converted here. A time range is stored in the URL as display-time-zone wall time, and after the display time
-  // zone changes it is read in the new zone (consistent with the conversion when fetching).
   if (field.type === 'dateRange') {
     return (
       <DateRangePicker
@@ -318,7 +404,7 @@ function FilterControl<K extends string>({
         zone={field.zone ?? 'display'}
         presets
         value={parseRange(value, 'date')}
-        onChange={(r) => onChange(formatRange(r))}
+        onChange={(r) => onChange(formatRange(r), true)}
       />
     );
   }
@@ -331,7 +417,7 @@ function FilterControl<K extends string>({
         presets
         value={range && instantRangeOfWall(range, displayZone)}
         onChange={(r) =>
-          onChange(formatRange(wallRangeOfInstant(r, displayZone)))
+          onChange(formatRange(wallRangeOfInstant(r, displayZone)), true)
         }
       />
     );
@@ -342,26 +428,55 @@ function FilterControl<K extends string>({
         label={label}
         source={field}
         value={value}
-        onChange={onChange}
+        onChange={(v) => onChange(v, true)}
+        onLabelChange={onSearchLabelChange}
         emptyOption={t('filter.all')}
         className="w-auto"
       />
     );
   }
   if (field.type === 'custom') {
-    return field.render({ value, onChange, label });
+    return field.render({
+      value,
+      onChange: (v) => onChange(v, true),
+      label,
+    });
   }
   return (
-    <Input
-      // A placeholder disappears once you type, so the name must be given to the screen reader separately. Input fills
-      // its parent by default (w-full); in a row it must shrink to its content.
-      aria-label={field.label}
-      className="w-auto"
-      type={field.type === 'number' ? 'number' : 'text'}
-      inputMode={field.type === 'number' ? 'numeric' : undefined}
-      placeholder={field.placeholder ?? field.label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
+    <InputGroup className="w-full max-w-full bg-transparent sm:w-auto">
+      <InputGroupAddon
+        align="inline-start"
+        className="shrink-0 whitespace-nowrap font-normal text-muted-foreground"
+      >
+        {t('format.labeled', { label: field.label })}
+      </InputGroupAddon>
+      <InputGroupInput
+        aria-label={field.label}
+        className={
+          field.placeholder
+            ? 'w-64 min-w-20 flex-auto'
+            : 'w-32 min-w-20 flex-auto'
+        }
+        type={field.type === 'number' ? 'number' : 'text'}
+        inputMode={field.type === 'number' ? 'numeric' : undefined}
+        placeholder={field.placeholder ?? t('filter.searchPlaceholder')}
+        value={value}
+        onChange={(e) => onChange(e.target.value, false)}
+      />
+      <InputGroupAddon align="inline-end" className="shrink-0">
+        <InputGroupButton
+          size="icon-xs"
+          aria-label={value ? t('filter.clear') : undefined}
+          aria-hidden={!value || undefined}
+          tabIndex={value ? undefined : -1}
+          className={value ? undefined : 'invisible pointer-events-none'}
+          onClick={() => {
+            if (value) onChange('', true);
+          }}
+        >
+          <XIcon className="size-3.5" />
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }

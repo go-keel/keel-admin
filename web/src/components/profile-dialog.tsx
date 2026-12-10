@@ -15,6 +15,8 @@ import { DataRegion } from '@/components/data-region';
 import {
   AvatarField,
   DateTimeText,
+  DetailList,
+  DetailRow,
   IpTags,
   LoginAttempts,
   StatusBadge,
@@ -32,13 +34,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { useProfile } from '@/hooks/use-profile';
-import { performErrorAction } from '@/lib/api';
 import {
   optionalEmail,
   optionalPhone,
@@ -54,6 +50,7 @@ import {
   unbindOtp,
   updateMyProfile,
 } from '@/lib/me';
+import { endSession } from '@/lib/session';
 
 /**
  * The profile: a section dialog opened from the avatar menu in the header, the single entry to one's own account
@@ -122,14 +119,15 @@ function BaseSection() {
           <Separator />
           <BaseForm />
           <Separator />
-          <dl className="grid gap-4 sm:grid-cols-2">
-            <InfoItem label={t('users.dept')} value={a.deptName} />
-            <InfoItem
+          <DetailList columns={2}>
+            <DetailRow label={t('users.dept')} value={a.deptName} />
+            <DetailRow
               label={t('table.createdAt')}
               value={<DateTimeText value={a.createdAt} />}
             />
-            <InfoItem
+            <DetailRow
               label={t('users.roles')}
+              span="full"
               value={
                 // Root holds no roles and needs none: say so instead of an empty "-", which reads as "no rights".
                 me.isRoot || (a.roles ?? []).length > 0 ? (
@@ -144,20 +142,10 @@ function BaseSection() {
                 ) : null
               }
             />
-          </dl>
+          </DetailList>
         </div>
       )}
     </WithAccount>
-  );
-}
-
-/** One read-only item: small label above, value below; shows "—" when there is no value. */
-function InfoItem({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className="break-words text-sm">{value || '-'}</dd>
-    </div>
   );
 }
 
@@ -334,14 +322,14 @@ function SecuritySection() {
             ) : (
               <div className="flex flex-wrap gap-1">
                 {(a.perms ?? []).map((p) => (
-                  <Tooltip key={p.code}>
-                    <TooltipTrigger render={<Badge variant="secondary" />}>
-                      {p.name || p.code}
-                    </TooltipTrigger>
-                    <TooltipContent className="font-mono">
-                      {p.code}
-                    </TooltipContent>
-                  </Tooltip>
+                  <Badge key={p.code} variant="secondary">
+                    {p.name || p.code}
+                    {p.name && p.code ? (
+                      <span className="ml-1 font-mono text-[11px] opacity-70">
+                        {p.code}
+                      </span>
+                    ) : null}
+                  </Badge>
                 ))}
               </div>
             )}
@@ -417,9 +405,8 @@ function PasswordForm({
       onSubmit={async (v, otp) => {
         await changeMyPassword(v.oldPassword, v.newPassword, otp);
         // Changing the password ends this session. Go to login through the same exit as an ended session, but
-        // without its text: a further request would come back SESSION_EXPIRED and repeat the success message as an
-        // error.
-        performErrorAction({ kind: 'login' });
+        // silently: a further request would come back SESSION_EXPIRED and repeat the success message as an error.
+        endSession({ silent: true });
       }}
     >
       <Controller
@@ -492,8 +479,8 @@ function PasswordForm({
 /**
  * Bind an authenticator: a flow started from a page button goes into a dialog (container split in docs/admin/forms.md).
  * The three-step flow itself is `OtpBindPanel`, shared with the forced binding on the login page; on success it
- * refreshes the profile and closes the dialog. Clicking outside does not close it, the same rule as form dialogs: a
- * stray click mid-scan would mean starting over.
+ * refreshes the profile and closes the dialog. Clicking outside stays disabled even though clean form dialogs
+ * allow it: binding starts a multi-step secret setup immediately, and a stray click mid-scan would mean starting over.
  */
 function BindDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
@@ -544,6 +531,7 @@ function UnbindDialog({
       }}
       title={t('profile.unbind')}
       description={t('profile.unbindHint')}
+      confirmLabel={t('profile.unbind')}
       destructive
       confirmDisabled={password === ''}
       onConfirm={() => unbindOtp(password)}

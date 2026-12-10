@@ -55,16 +55,18 @@ behaviour, so treat it as a breaking change.
 
 ## The frontend has two rules
 
-In `web/src/lib/api.ts`: the three session-invalid reasons (`UNAUTHORIZED` / `UNAUTHENTICATED` /
-`SESSION_EXPIRED`, all from the framework and the kernel middleware; a business reason never joins this list) clear
-the login state and go to the login page, and `SESSION_EXPIRED` also toasts its message on the way: the session was
-ended on purpose (password changed or reset, authenticator reset, account disabled, kicked out), and the user should
-know it was not their mistake; the other two also mean "never signed in", where that sentence would confuse; **every
-other non-2xx shows a toast**. There is deliberately no third
-kind such as "left to the caller, no global message": once someone forgets to handle it, the error is swallowed
-silently. Nothing dispatches on the status, and no reason gets a second copy of its message in the frontend: the
-server's localized `message` is the one copy. A page's extra handling (opening the code dialog, clearing a one-time
-credential, navigating) is **added on top of** the toast, never instead of it.
+In `web/src/lib/api.ts` (with session teardown and login navigation orchestrated in `web/src/lib/session.ts`): the three
+session-invalid reasons (`UNAUTHORIZED` / `UNAUTHENTICATED` / `SESSION_EXPIRED`, all from the framework and the kernel
+middleware; a business reason never joins this list) clear the login state and go to the login page, and
+`SESSION_EXPIRED` also toasts its message on the way: the session was ended on purpose (password changed or reset,
+authenticator reset, account disabled, kicked out), and the user should know it was not their mistake; the other two
+also mean "never signed in", where that sentence would confuse; **every other non-2xx shows a toast**. There is
+deliberately no third kind such as "left to the caller, no global message": once someone forgets to handle it, the
+error is swallowed silently. Nothing dispatches on the status, and no reason gets a second copy of its message in
+the frontend: the server's localized `message` is the one copy. A page's extra handling (opening the code dialog,
+clearing a one-time credential, navigating) is **added on top of** the toast, never instead of it. Global toasts
+render at `bottom-right` so they do not obscure header controls or the offline banner, and `/403` renders a
+"Sign out and switch account" exit when not in permission preview mode.
 
 ## A failed fetch affects only its block
 

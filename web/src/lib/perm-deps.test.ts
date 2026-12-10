@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   catalogOf,
+  closuresMap,
   dependentsOf,
   depsClosure,
   deselect,
+  filterPermCatalog,
   lockedMap,
   matchesQuery,
+  partitionGrantedPerms,
+  permNameMap,
   selectWithDeps,
   toggleMany,
 } from './perm-deps';
@@ -218,5 +222,87 @@ describe('matchesQuery', () => {
     expect(matchesQuery(def, 'browse')).toBe(true);
     expect(matchesQuery(def, 'ACCOUNT')).toBe(true);
     expect(matchesQuery(def, 'notice')).toBe(false);
+  });
+});
+
+describe('closuresMap and permNameMap', () => {
+  it('precomputes closures and display names for all definitions', () => {
+    const defs = [
+      { code: 'sys:account:view', name: 'View accounts', deps: [] },
+      { code: 'sys:account:update', deps: ['sys:account:view'] },
+      {
+        code: 'sys:account:delete',
+        name: 'Delete accounts',
+        deps: ['sys:account:update'],
+      },
+    ];
+    const closures = closuresMap(defs);
+    expect(closures.get('sys:account:view')).toEqual([]);
+    expect(closures.get('sys:account:delete')?.sort()).toEqual([
+      'sys:account:update',
+      'sys:account:view',
+    ]);
+    const names = permNameMap(defs);
+    expect(names.get('sys:account:view')).toBe('View accounts');
+    expect(names.get('sys:account:update')).toBe('sys:account:update');
+  });
+});
+
+describe('filterPermCatalog', () => {
+  const defs = [
+    {
+      code: 'sys:account:view',
+      name: 'View accounts',
+      domain: 'sys',
+      module: 'account',
+      deps: [],
+    },
+    {
+      code: 'sys:account:delete',
+      name: 'Delete accounts',
+      domain: 'sys',
+      module: 'account',
+      deps: ['sys:account:view'],
+    },
+  ];
+  const cat = catalogOf(defs, [{ domain: 'sys', module: 'account' }]);
+
+  it('scopes group codes strictly to visible hits while filtering', () => {
+    const unfiltered = filterPermCatalog(cat, ['sys:account:view'], '', false);
+    expect(unfiltered[0]?.codes).toEqual([
+      'sys:account:view',
+      'sys:account:delete',
+    ]);
+
+    const searched = filterPermCatalog(cat, [], 'delete', false);
+    expect(searched[0]?.codes).toEqual(['sys:account:delete']);
+    expect(searched[0]?.modules[0]?.hits.map((d) => d.code)).toEqual([
+      'sys:account:delete',
+    ]);
+
+    const selectedOnly = filterPermCatalog(cat, ['sys:account:view'], '', true);
+    expect(selectedOnly[0]?.codes).toEqual(['sys:account:view']);
+  });
+});
+
+describe('partitionGrantedPerms', () => {
+  it('separates cataloged grants from legacy codes missing from the registry', () => {
+    const defs = [
+      { code: 'sys:account:view', domain: 'sys', module: 'account', deps: [] },
+    ];
+    const cat = catalogOf(defs, [
+      { domain: 'sys', name: 'System' },
+      { domain: 'sys', module: 'account', name: 'Accounts' },
+    ]);
+    const res = partitionGrantedPerms(
+      ['sys:account:view', 'legacy:old:read'],
+      cat,
+      defs,
+    );
+    expect(res.groups).toHaveLength(1);
+    expect(res.groups[0]?.defs.map((d) => d.code)).toEqual([
+      'sys:account:view',
+    ]);
+    expect(res.unknown).toEqual(['legacy:old:read']);
   });
 });

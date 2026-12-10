@@ -11,7 +11,7 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-4 flex items-start justify-between gap-4">
+    <div className="flex items-start justify-between gap-4">
       {description ? (
         <p className="text-muted-foreground text-sm">{description}</p>
       ) : null}

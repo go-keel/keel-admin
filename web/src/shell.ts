@@ -2,6 +2,7 @@
 // runtime import cycle.
 
 import type { SupportedLocale } from '@/lib/locale';
+import type { NavMode } from '@/lib/sidebar';
 import type { ColorMode } from '@/lib/theme';
 import type { TimeZoneId } from '@/lib/timezone';
 
@@ -35,6 +36,8 @@ export type ThemePresetDef = {
   id: ThemePresetId;
   /** Name shown in the dropdown. Preset names are proper names, not i18n resources */
   label: string;
+  /** Optional `[rail/primary, accent, surface]` preview colors for the Appearance menu; derived repos may omit it. */
+  swatch?: readonly [string, string, string];
 };
 
 /**
@@ -56,7 +59,7 @@ type ShellConfig = {
    */
   timeZone: ShellControl<TimeZoneId>;
 
-  /** Language dropdown in the header bar and login page. fixed locks i18next's initial language and Accept-Language. */
+  /** Language dropdown in the header bar, login page, and /403. fixed locks i18next's initial language and Accept-Language. */
   locale: ShellControl<SupportedLocale>;
 
   /** Color mode. When fixed, setColorMode stops working and <html class="dark"> follows the fixed value. */
@@ -66,14 +69,18 @@ type ShellConfig = {
   themePreset: ShellControl<ThemePresetId>;
 
   /**
-   * Layout constants. The structure (left sidebar + top bar + content area) cannot be switched; only shadcn Sidebar's
-   * two shape options and two content area switches are here.
+   * Sidebar navigation mode:
+   * - 'single': classic 232px single-column grouped tree sidebar (default; best for small/medium admins)
+   * - 'dual': 68px labeled primary rail + collapsible 224px secondary panel (best for large multi-domain admins)
+   * Follows the same auto / hidden / fixed tri-state as the other shell axes.
+   */
+  navMode: ShellControl<NavMode>;
+
+  /**
+   * Layout constants. The fixed frame architecture is Left sidebar + Right column (Top header bar + Bottom content
+   * area); sidebar layout mode is controlled by navMode, and layout governs header stickiness and content max width.
    */
   layout: {
-    /** shadcn Sidebar's variant */
-    sidebarVariant: 'sidebar' | 'floating' | 'inset';
-    /** shadcn Sidebar's collapsible */
-    sidebarCollapsible: 'icon' | 'offcanvas' | 'none';
     /** Whether the header bar sticks to the top */
     stickyHeader: boolean;
     /** Whether the content area is full width; false centres it at a limited width */
@@ -82,22 +89,25 @@ type ShellConfig = {
 };
 
 export const themePresets: readonly ThemePresetDef[] = [
-  { id: 'neutral', label: 'Neutral' },
-  { id: 'compact-slate', label: 'Compact Slate' },
-  // The three below come from the tweakcn community; the source is noted at the top of each CSS file.
-  { id: 'light-green', label: 'Light Green' },
-  { id: 'portfolio-theme', label: 'Portfolio Theme' },
-  { id: 'sage-green', label: 'Sage Green' },
+  {
+    id: 'admiralty',
+    label: 'Admiralty',
+    swatch: ['#102a43', '#e8743b', '#f8fafc'],
+  },
+  {
+    id: 'compact-slate',
+    label: 'Compact Slate',
+    swatch: ['#1e3a5f', '#3b6cb7', '#f1f5f9'],
+  },
 ];
 
 export const shell: ShellConfig = {
   timeZone: { state: 'auto' },
   locale: { state: 'auto' },
-  colorMode: { state: 'auto' },
+  colorMode: { state: 'auto', default: 'system' },
   themePreset: { state: 'auto' },
+  navMode: { state: 'auto', default: 'single' },
   layout: {
-    sidebarVariant: 'sidebar',
-    sidebarCollapsible: 'icon',
     stickyHeader: true,
     contentFullWidth: true,
   },

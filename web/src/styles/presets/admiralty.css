@@ -1,0 +1,107 @@
+/* admiralty: the default preset ("Admiralty Classification Register").
+ *
+ * Light mode pairs deep maritime navy primary/rail (#102A43) with clean slate-white surfaces (#FFFFFF / #F8FAFC) and
+ * crisp 1px hairline borders (#E2E8F0). Dark mode shifts to restrained obsidian/graphite charcoal surfaces (#0C0D0F /
+ * #111214 / #141619 / #1A1C20) with crisp off-white primary controls (#EDF0F3) so extended sessions carry zero blue
+ * cast, unified across both modes by keel-orange signal accents (#E8743B / #F08A55 for dots/lines, #C84E17 for solid
+ * white-text buttons with >= 4.8:1 WCAG AA contrast).
+ *
+ * Attached to bare :root and :root.dark so the first frame before JS sets data-theme-preset, as well as any fallback
+ * when an unknown preset ID is stored in localStorage, renders with the full default token set. */
+:root {
+  --background: #ffffff;
+  --foreground: #102a43;
+  --card: #ffffff;
+  --card-foreground: #102a43;
+  --popover: #ffffff;
+  --popover-foreground: #102a43;
+  --primary: #102a43;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f7fa;
+  --secondary-foreground: #102a43;
+  --muted: #f8fafc;
+  --muted-foreground: #486581;
+  --accent: #eef2f6;
+  --accent-foreground: #102a43;
+  --destructive: oklch(0.54 0.22 27);
+  --destructive-solid: oklch(0.54 0.21 25);
+  --destructive-solid-foreground: #ffffff;
+  --success: oklch(0.51 0.14 155);
+  --warning: oklch(0.49 0.15 68);
+  --border: #e2e8f0;
+  --input: #94a3b8;
+  --ring: #334e68;
+  --chart-1: #102a43;
+  --chart-2: #2563eb;
+  --chart-3: #e8743b;
+  --chart-4: #486581;
+  --chart-5: #0f766e;
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #102a43;
+  --sidebar-primary: #102a43;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6eef7;
+  --sidebar-accent-foreground: #102a43;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #334e68;
+  --rail: #102a43;
+  --rail-foreground: #cbd5e1;
+  --rail-active: #1d4166;
+  --rail-active-foreground: #ffffff;
+  --rail-border: #1e3a5f;
+  --keel-accent: #e8743b;
+  --keel-accent-foreground: #102a43;
+  --keel-accent-solid: #c84e17;
+  --keel-accent-solid-foreground: #ffffff;
+  --radius: 0.375rem;
+  --spacing: 0.25rem;
+}
+
+:root.dark {
+  --background: #141619;
+  --foreground: #f1f3f5;
+  --card: #1a1c20;
+  --card-foreground: #f1f3f5;
+  --popover: #1f2227;
+  --popover-foreground: #f1f3f5;
+  --primary: #edf0f3;
+  --primary-foreground: #111214;
+  --secondary: #22252a;
+  --secondary-foreground: #e5e7eb;
+  --muted: #1d2025;
+  --muted-foreground: #9ca3af;
+  --accent: #25282e;
+  --accent-foreground: #f8fafc;
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-solid: oklch(0.54 0.21 25);
+  --destructive-solid-foreground: #ffffff;
+  --success: oklch(0.72 0.15 155);
+  --warning: oklch(0.79 0.15 78);
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #9ca3af;
+  --chart-1: #e5e7eb;
+  --chart-2: #f08a55;
+  --chart-3: #2dd4bf;
+  --chart-4: #9ca3af;
+  --chart-5: #fbbf24;
+  --sidebar: #111214;
+  --sidebar-foreground: #e5e7eb;
+  --sidebar-primary: #edf0f3;
+  --sidebar-primary-foreground: #111214;
+  --sidebar-accent: #1e2025;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: rgb(255 255 255 / 9%);
+  --sidebar-ring: #9ca3af;
+  --rail: #0c0d0f;
+  --rail-foreground: #9ca3af;
+  --rail-active: #1c1e23;
+  --rail-active-foreground: #f8fafc;
+  --rail-border: rgb(255 255 255 / 8%);
+  --keel-accent: #f08a55;
+  --keel-accent-foreground: #111214;
+  --keel-accent-solid: #c84e17;
+  --keel-accent-solid-foreground: #ffffff;
+  --radius: 0.375rem;
+  --spacing: 0.25rem;
+}

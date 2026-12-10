@@ -1,4 +1,4 @@
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { AlertTriangleIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,6 +15,7 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { useProfile } from '@/hooks/use-profile';
+import { OTP_LENGTH } from '@/lib/step-up';
 
 /**
  * Password input: the login page, change password, reset password and unbinding an authenticator all use it, and a
@@ -32,10 +33,10 @@ export function PasswordInput(
     <InputGroup>
       <InputGroupInput {...props} type={visible ? 'text' : 'password'} />
       <InputGroupAddon align="inline-end">
-        {/* Not in the Tab order: Tab after the password goes straight to the next field; the toggle is mouse-only. */}
+        {/* Keyboard-reachable visibility toggle with explicit pressed state for screen readers. */}
         <InputGroupButton
           size="icon-xs"
-          tabIndex={-1}
+          aria-pressed={visible}
           aria-label={t(visible ? 'form.hidePassword' : 'form.showPassword')}
           onClick={() => setVisible((v) => !v)}
         >
@@ -47,7 +48,7 @@ export function PasswordInput(
 }
 
 /** Number of digits in a one-time code: the server's TOTP is fixed at 6. */
-export const OTP_LENGTH = 6;
+export { OTP_LENGTH };
 
 /**
  * One-time code input. The login page, binding an authenticator and OtpField below all use it, and a derived repo uses
@@ -119,10 +120,19 @@ export function OtpField({
     return (
       <Field>
         <FieldLabel>{t('action.otp')}</FieldLabel>
-        <FieldDescription>
-          {/* Text, not a link: this field sits inside a dialog, and the profile is a dialog of its own. */}
-          {t('action.otpBindFirst')} {t('action.otpBindLink')}
-        </FieldDescription>
+        <div
+          role="note"
+          className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+        >
+          <AlertTriangleIcon
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0 text-warning"
+          />
+          <FieldDescription className="text-foreground">
+            {/* Text, not a link: this field sits inside a dialog, and the profile is a dialog of its own. */}
+            {t('action.otpBindFirst')} {t('action.otpBindLink')}
+          </FieldDescription>
+        </div>
       </Field>
     );
   }

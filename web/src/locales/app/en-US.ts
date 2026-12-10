@@ -10,8 +10,11 @@ export default {
     beijing: 'Beijing Time',
   },
   nav: {
-    // Example: delete after forking (ops and notices)
+    overview: 'Overview',
+    overviewRail: 'Overview',
+    // Example: delete after forking (ops, opsRail and notices)
     ops: 'Operations',
+    opsRail: 'Ops',
     notices: 'Community announcements',
   },
   // Example: delete after forking (the whole notices object)
@@ -36,6 +39,7 @@ export default {
     deleteCategoryHint:
       'Delete “{{name}}”? Categories still in use cannot be deleted.',
     export: 'Export',
+    exporting: 'Exporting…',
     viewNotices: 'View announcements',
     batchDelete: 'Delete selected',
     batchDeleteN: 'Delete selected ({{count}})',
@@ -45,5 +49,13 @@ export default {
   workbench: {
     title: 'Workbench',
     shortcuts: 'Shortcuts',
+    account: 'Account',
+    access: 'Access',
+    businessTimeZone: 'Business time zone',
+    authenticator: 'Authenticator',
+    permCount: '{{count}} permission(s)',
+    emptyShortcutsTitle: 'No shortcuts available',
+    emptyShortcutsDesc:
+      'Your current account has no quick-entry permissions assigned yet. Contact an administrator if you need access.',
   },
 } as const;

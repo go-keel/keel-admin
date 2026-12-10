@@ -208,3 +208,12 @@ export async function userAction(
   }
   await invalidateUsers();
 }
+
+/**
+ * Non-root operators cannot manage their own account from user management (self-changes go through Profile with their
+ * own credentials); root is exempt here, with the anti-lockout disable check handled separately.
+ */
+export const isSelfBlocked = (
+  me: { isRoot?: boolean; userId?: string },
+  targetUserId: string,
+): boolean => !me.isRoot && targetUserId === me.userId;

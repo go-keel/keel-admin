@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { submittableRoleIds } from './users';
+import { isSelfBlocked, submittableRoleIds } from './users';
 
 describe('submittableRoleIds', () => {
   const assignable = [{ id: '30' }, { id: '31' }];
@@ -20,5 +20,13 @@ describe('submittableRoleIds', () => {
 
   it('options not yet loaded do not mean "nothing assignable": better to submit nothing than an overreaching id', () => {
     expect(submittableRoleIds(['30'], [])).toEqual([]);
+  });
+});
+
+describe('isSelfBlocked', () => {
+  it('blocks non-root operators on their own account and exempts root', () => {
+    expect(isSelfBlocked({ isRoot: false, userId: '10' }, '10')).toBe(true);
+    expect(isSelfBlocked({ isRoot: false, userId: '10' }, '11')).toBe(false);
+    expect(isSelfBlocked({ isRoot: true, userId: '10' }, '10')).toBe(false);
   });
 });

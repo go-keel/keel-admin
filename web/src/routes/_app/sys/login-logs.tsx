@@ -33,11 +33,16 @@ function LoginLogsPage() {
             fields={[
               {
                 key: 'userId',
-                label: t('audit.user'),
+                label: t('audit.exactUser'),
                 type: 'searchSelect',
                 ...userOptionsSource,
               },
-              { key: 'username', label: t('users.username'), type: 'input' },
+              {
+                key: 'username',
+                label: t('audit.triedUsername'),
+                placeholder: t('audit.triedUsernamePlaceholder'),
+                type: 'input',
+              },
               {
                 key: 'status',
                 label: t('audit.result'),
@@ -48,7 +53,7 @@ function LoginLogsPage() {
                   { value: '2', label: t('audit.failure') },
                 ],
               },
-              { key: 'ip', label: 'IP', type: 'input' },
+              { key: 'ip', label: 'IP', type: 'input', secondary: true },
               { key: 'created', label: t('audit.range'), type: 'timeRange' },
             ]}
             {...list.filterBar}
@@ -91,7 +96,11 @@ function useLoginColumns(): DataTableColumn<LoginLogListItem>[] {
         id: 'msg',
         header: t('audit.reason'),
         size: 280,
-        cell: ({ row }) => row.original.msgName || '-',
+        cell: ({ row }) => (
+          <span className="block whitespace-normal break-words">
+            {row.original.msgName || '-'}
+          </span>
+        ),
       },
       {
         id: 'ip',

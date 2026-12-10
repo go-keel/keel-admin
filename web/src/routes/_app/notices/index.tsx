@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { DownloadIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -12,7 +12,6 @@ import { ActionDialog, FormDialog } from '@/components/containers';
 import { DataTable, type DataTableColumn } from '@/components/data-table';
 import { DateTimeText } from '@/components/fields';
 import { FilterBar } from '@/components/filter-bar';
-import { PageHeader } from '@/components/page-header';
 import { RowActions } from '@/components/row-actions';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -44,8 +43,8 @@ import { categoryName, excerpt } from './-logic';
 /**
  * Notice management page: the live example of a business area. What to copy: business permission codes in
  * `staticData.perm`, copy in the `app` namespace, API wrappers and page-private logic kept in place (`-` prefix), URL
- * parameters carry only filters, the create form uses FormDialog + useZodForm, a delete exposed on the row uses a
- * popover confirmation (RowAction's confirm). The page name is in the header bar, not written here.
+ * parameters carry only filters, the create form uses FormDialog + useZodForm, and a row delete uses `RowAction`'s
+ * `confirm` (`ActionDialog`). The page name is in the header bar, not written here.
  */
 export const Route = createFileRoute('/_app/notices/')({
   staticData: { titleKey: 'app:notices.title', perm: 'ops:notice:view' },
@@ -61,26 +60,23 @@ function NoticesPage() {
   const list = useList(noticeList, Route);
   // Creating is an action inside the page, not in the URL (container rules).
   const [creating, setCreating] = useState(false);
-  // The ids of the batch awaiting delete confirmation. A single delete uses the row popover, so the page keeps no state
-  // for it.
+  // The ids of the batch awaiting delete confirmation. A single delete uses `RowAction`'s `confirm` (`ActionDialog`),
+  // so the page keeps no state for it.
   const [batchDeleting, setBatchDeleting] = useState<string[]>();
   const [exporting, setExporting] = useState(false);
+  const clearSelectionRef = useRef<() => void>(() => {});
+  const canDelete = can('ops:notice:delete');
   const categoriesQuery = useQuery(categoryOptionsQueryOptions);
   const categories = categoriesQuery.data?.items ?? [];
 
   const columns = useNoticeColumns(categories);
 
+  const createAction = can('ops:notice:create') ? (
+    <Button onClick={() => setCreating(true)}>{t('notices.create')}</Button>
+  ) : null;
+
   return (
-    <>
-      {can('ops:notice:create') ? (
-        <PageHeader
-          actions={
-            <Button onClick={() => setCreating(true)}>
-              {t('notices.create')}
-            </Button>
-          }
-        />
-      ) : null}
+    <div className="flex flex-col gap-4">
       <DataTable<NoticeListItem>
         tableKey="notices.list"
         toolbar={
@@ -106,69 +102,58 @@ function NoticesPage() {
               },
             ]}
             {...list.filterBar}
-            // Export follows the filters, so it lives in the filter bar; "New", unrelated to filtering, is in the page
-            // header.
-            actions={
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={exporting}
-                onClick={async () => {
-                  setExporting(true);
-                  try {
-                    await exportNotices(
-                      list.search,
-                      exportColumns(t, tSys, categories),
-                    );
-                  } finally {
-                    setExporting(false);
-                  }
-                }}
-              >
-                <DownloadIcon />
-                {t('notices.export')}
-              </Button>
-            }
           />
         }
-        // Bulk action bar: **a business-area demo**. None of the five kernel sys pages has one: their actions (disable,
-        // sign out, reset) each need confirmation and a code; they are not things done in batches.
+        actions={
+          <>
+            <Button
+              variant="outline"
+              disabled={exporting}
+              aria-busy={exporting || undefined}
+              onClick={async () => {
+                setExporting(true);
+                try {
+                  await exportNotices(
+                    list.search,
+                    exportColumns(t, tSys, categories),
+                  );
+                } finally {
+                  setExporting(false);
+                }
+              }}
+            >
+              <DownloadIcon />
+              {exporting ? t('notices.exporting') : t('notices.export')}
+            </Button>
+            {createAction}
+          </>
+        }
+        emptyAction={createAction}
+        // Contextual bulk action bar: rendered by DataTable only while rows are selected, together with the count
+        // badge and clear-selection action. None of the five kernel sys pages has bulk actions: their row actions
+        // each target one account and require confirmation plus a step-up code.
         bulkActions={
-          can('ops:notice:delete')
-            ? (ids, clear) => (
-                <>
+          canDelete
+            ? (ids, clear) => {
+                clearSelectionRef.current = clear;
+                return (
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     size="sm"
-                    // Always shown, greyed out when nothing is selected: adding and removing it with the selection
-                    // would make the table jump, and ticking boxes is a continuous action.
-                    disabled={ids.length === 0}
                     onClick={() => setBatchDeleting(ids)}
                   >
-                    {ids.length > 0
-                      ? t('notices.batchDeleteN', { count: ids.length })
-                      : t('notices.batchDelete')}
+                    {t('notices.batchDeleteN', { count: ids.length })}
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={ids.length === 0}
-                    onClick={clear}
-                  >
-                    {tSys('table.clearSelection')}
-                  </Button>
-                </>
-              )
+                );
+              }
             : undefined
         }
         columns={columns}
-        pinning={{ start: ['id'], end: ['actions'] }}
+        pinning={{ start: ['id'], end: canDelete ? ['actions'] : [] }}
         {...list.table}
       />
 
-      {/* Batch delete confirms with a dialog: it must state how many will be deleted, and deleting a batch costs more
-          than one. A single delete is a button exposed on the row and confirms with a popover; they are different
-          actions, not a mix (container rules). */}
+      {/* Both single-row and batch delete confirm with ActionDialog; batch delete states the selected count. */}
       <ActionDialog
         open={batchDeleting !== undefined}
         onOpenChange={(next) => next || setBatchDeleting(undefined)}
@@ -176,14 +161,16 @@ function NoticesPage() {
         description={t('notices.batchDeleteHint', {
           count: batchDeleting?.length ?? 0,
         })}
+        confirmLabel={tSys('action.delete')}
         destructive
         onConfirm={async () => {
           if (!batchDeleting) return;
           await batchDeleteNotices(batchDeleting);
+          clearSelectionRef.current();
         }}
       />
       <NoticeForm open={creating} onClose={() => setCreating(false)} />
-    </>
+    </div>
   );
 }
 
@@ -380,21 +367,20 @@ function useNoticeColumns(
         meta: { fitContent: true },
         cell: ({ row }) => <DateTimeText value={row.original.createdAt} />,
       },
-      {
-        id: 'actions',
-        header: tSys('table.actions'),
-        cell: ({ row }) => (
-          <RowActions
-            actions={
-              can('ops:notice:delete')
-                ? [
+      ...(can('ops:notice:delete')
+        ? [
+            {
+              id: 'actions',
+              header: tSys('table.actions'),
+              cell: ({ row }: { row: { original: NoticeListItem } }) => (
+                <RowActions
+                  actions={[
                     {
                       kind: 'button',
                       key: 'delete',
                       label: tSys('action.delete'),
                       tone: 'destructive',
-                      // A button exposed on the row confirms with a popover attached to it (container rules); if it is
-                      // ever moved into the "⋯" menu, RowActions falls back to dialog confirmation automatically.
+                      // Destructive row action: RowActions opens the centered ActionDialog for confirmation.
                       confirm: {
                         title: t('notices.delete'),
                         description: t('notices.deleteHint', {
@@ -403,12 +389,12 @@ function useNoticeColumns(
                         onConfirm: () => deleteNotice(row.original.id ?? ''),
                       },
                     },
-                  ]
-                : []
-            }
-          />
-        ),
-      },
+                  ]}
+                />
+              ),
+            } satisfies DataTableColumn<NoticeListItem>,
+          ]
+        : []),
     ],
     [t, tSys, can, categories],
   );

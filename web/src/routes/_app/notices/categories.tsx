@@ -8,7 +8,6 @@ import { z } from 'zod';
 import { FormDialog } from '@/components/containers';
 import { DataTable, type DataTableColumn } from '@/components/data-table';
 import { DateTimeText } from '@/components/fields';
-import { PageHeader } from '@/components/page-header';
 import { RowActions } from '@/components/row-actions';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -45,25 +44,26 @@ function CategoriesPage() {
 
   const columns = useCategoryColumns();
 
+  const createAction = (
+    <Button onClick={() => setCreating(true)}>
+      {t('notices.createCategory')}
+    </Button>
+  );
+
   return (
-    <>
-      <PageHeader
-        actions={
-          <Button onClick={() => setCreating(true)}>
-            {t('notices.createCategory')}
-          </Button>
-        }
-      />
+    <div className="flex flex-col gap-4">
       {/* No filters, so no FilterBar: a list definition with empty fields still provides the result set and loader
           prefetch. */}
       <DataTable<NoticeCategoryListItem>
         tableKey="notices.categories"
+        actions={createAction}
+        emptyAction={createAction}
         columns={columns}
         pinning={{ start: ['id'], end: ['actions'] }}
         {...list.table}
       />
       <CategoryForm open={creating} onClose={() => setCreating(false)} />
-    </>
+    </div>
   );
 }
 
@@ -110,8 +110,7 @@ function useCategoryColumns(): DataTableColumn<NoticeCategoryListItem>[] {
                 key: 'delete',
                 label: tSys('action.delete'),
                 tone: 'destructive',
-                // A button exposed on the row confirms with a popover next to it (container rules), as in notice
-                // management.
+                // Destructive row action: RowActions opens the centered ActionDialog for confirmation.
                 confirm: {
                   title: t('notices.deleteCategory'),
                   description: t('notices.deleteCategoryHint', {

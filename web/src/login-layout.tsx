@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import { BrandLogo } from '@/components/brand-logo';
 import { LoginForm, LoginHeading } from '@/components/login-form';
-import { LocaleMenu } from '@/components/shell-controls';
-import { BRAND_LOGO, brandTitle } from '@/lib/brand';
+import { ColorModeToggle, LocaleMenu } from '@/components/shell-controls';
+import { brandTitle } from '@/lib/brand';
 
 /**
  * Login page layout (assembly seam). The login form and flow are in the kernel's `LoginForm`; this file decides
@@ -16,19 +17,19 @@ import { BRAND_LOGO, brandTitle } from '@/lib/brand';
 export function LoginLayout() {
   const { t } = useTranslation('app');
   return (
-    <div className="grid min-h-svh lg:grid-cols-2">
+    <div className="grid min-h-dvh bg-background lg:grid-cols-2">
       <div className="flex flex-col gap-4 p-6 md:p-10">
-        {/* Brand top left, only the language top right: before login the only thing to switch is whether you can read
-            it; color mode follows the system or the last choice. */}
-        <div className="flex items-center gap-2 font-medium">
-          <img src={BRAND_LOGO} alt="" className="size-6 object-contain" />
-          {brandTitle()}
-          <div className="ml-auto">
+        {/* Brand top left; color mode and language follow the assembly switches in shell.ts. */}
+        <header className="flex items-center gap-2 font-medium">
+          <BrandLogo className="size-6 object-contain" />
+          <span>{brandTitle()}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <ColorModeToggle />
             <LocaleMenu />
           </div>
-        </div>
-        <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-xs">
+        </header>
+        <main className="flex flex-1 items-center justify-center">
+          <div className="w-full max-w-sm">
             <LoginForm
               heading={
                 <LoginHeading
@@ -38,13 +39,13 @@ export function LoginLayout() {
               }
             />
           </div>
-        </div>
+        </main>
       </div>
       {/* Large image: replace the single file web/public/login-cover.svg, no code change. On narrow screens the column
           is not rendered, so the image is not downloaded either. Absolutely positioned to fill the right column: in
           normal flow the image stretches the row by its aspect ratio, the page grows taller than the viewport and the
-          form is no longer centred. Dimmed and desaturated in dark mode (as in shadcn login-02). */}
-      <div className="relative hidden bg-muted lg:block">
+          form is no longer centred. Dimmed and desaturated in dark mode. */}
+      <div className="relative hidden border-l border-border bg-secondary lg:block">
         <img
           src="/login-cover.svg"
           alt=""

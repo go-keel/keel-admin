@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDownIcon, ChevronRightIcon, LockIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  LockIcon,
+  SearchIcon,
+  XIcon,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -8,11 +14,25 @@ import {
   ActionDialog,
   FormDialog,
   ResourceSheet,
+  SheetActionFooter,
 } from '@/components/containers';
 import { DataRegion } from '@/components/data-region';
-import { TitledGroup } from '@/components/fields';
+import {
+  DetailList,
+  DetailRow,
+  INDETERMINATE_CHECKBOX,
+  StatusBadge,
+  TitledGroup,
+} from '@/components/fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Collapsible,
@@ -21,6 +41,7 @@ import {
 } from '@/components/ui/collapsible';
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
@@ -28,7 +49,14 @@ import {
   FieldSet,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import {
   Tooltip,
@@ -36,17 +64,28 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { deptOptionsQueryOptions } from '@/lib/depts';
-import { asSet, useDetailForm } from '@/lib/form';
+import { asSet, tr, useDetailForm } from '@/lib/form';
 import { tDynamic } from '@/lib/i18n';
 import {
   catalogOf,
-  depsClosure,
+  closuresMap,
   deselect,
+  filterPermCatalog,
   lockedMap,
-  matchesQuery,
+  partitionGrantedPerms,
+  permNameMap,
   selectWithDeps,
   toggleMany,
 } from '@/lib/perm-deps';
+import {
+  applyScopePatch,
+  byResource,
+  canonicalizeManageDepts,
+  hasValidResourceGrants,
+  SCOPE_TYPES,
+  scopeAllowed,
+  toggleManageDept,
+} from '@/lib/role-editor';
 import {
   assignableCandidatesQueryOptions,
   type DataScopeItem,
@@ -54,14 +93,14 @@ import {
   type PermGroup,
   type PermissionDef,
   permissionsQueryOptions,
-  type ResourceDef,
   type RoleFormValues,
   type RoleListItem,
   resourcesQueryOptions,
   roleDetailQueryOptions,
   saveRole,
 } from '@/lib/roles';
-import { flattenTree, indentLabel } from '@/lib/tree';
+import { buildTree, type TreeNode } from '@/lib/tree';
+import { cn } from '@/lib/utils';
 
 const EMPTY: RoleFormValues = {
   code: '',
@@ -75,13 +114,6 @@ const EMPTY: RoleFormValues = {
   scopes: [],
 };
 
-/** Data scope entries are one per resource: their set key for `asSet`. */
-const byResource = (s: DataScopeItem) => s.resourceType ?? '';
-
-/**
- * Matches the constraints of the server's CreateRoleRequest / UpdateRoleRequest; the server is still the last gate. The
- * code can be set only on create; on edit the original value from the details goes through validation.
- */
 const roleSchema = z.object({
   code: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(64),
@@ -91,31 +123,14 @@ const roleSchema = z.object({
   perms: z.array(z.string()),
   assignableRoleIds: z.array(z.string()),
   manageDeptIds: z.array(z.string()),
-  scopes: z.array(z.custom<DataScopeItem>()),
+  scopes: z
+    .array(z.custom<DataScopeItem>())
+    .refine(hasValidResourceGrants, { error: tr('roles.scopeGrantRequired') }),
 });
 
-/** All scope_types. Which are valid for a resource is decided by the resource's anchor (see the ResourceDef
- * comment). */
-const SCOPE_TYPES = [
-  'ALL',
-  'DEPT',
-  'ALL_SUB',
-  'SELF',
-  'RESOURCE_GRANT',
-] as const;
-
-const scopeAllowed = (res: ResourceDef, type: string): boolean => {
-  if (type === 'ALL') return true;
-  if (type === 'SELF') return Boolean(res.anchorSelf);
-  if (type === 'DEPT' || type === 'ALL_SUB') return Boolean(res.anchorDept);
-  if (type === 'RESOURCE_GRANT') return Boolean(res.grantable);
-  return false;
-};
-
 /**
- * Role configuration dialog: wide size, stacked sections without tabs. Everything one submission changes must be
- * visible at once; with tabs comes the invisible state "something unfilled on another tab". One code for the whole
- * form.
+ * Role configuration dialog: sectioned FormDialog keeping one form, one Save, and one step-up point across basic
+ * info, permissions, assignable roles, manageable departments, and data scopes.
  */
 export function RoleForm({
   open,
@@ -159,7 +174,10 @@ export function RoleForm({
             assignableRoleIds: asSet(
               (r.assignableRoles ?? []).map((x) => x.id ?? ''),
             ),
-            manageDeptIds: asSet((r.manageDepts ?? []).map((x) => x.id ?? '')),
+            manageDeptIds: canonicalizeManageDepts(
+              (r.manageDepts ?? []).map((x) => x.id ?? ''),
+              depts,
+            ),
             scopes: asSet(
               (r.scopes ?? []).map((s) =>
                 s.resourceIds ? { ...s, resourceIds: asSet(s.resourceIds) } : s,
@@ -181,19 +199,19 @@ export function RoleForm({
     'scopes',
   ]);
   const dirty = { shouldDirty: true } as const;
+  // Draft cache preserves picked grant IDs when temporarily toggling a resource away from RESOURCE_GRANT and back.
+  const grantCache = useRef<Record<string, string[]>>({});
+  useEffect(() => {
+    if (!open) grantCache.current = {};
+  }, [open]);
 
   const setScope = (res: string, patch: Partial<DataScopeItem>) => {
-    const rest = scopes.filter((s) => s.resourceType !== res);
-    const cur = scopes.find((s) => s.resourceType === res) ?? {
-      resourceType: res,
-    };
-    const next = { ...cur, ...patch };
-    // No scope type selected = this resource has no scope, so remove the entry entirely rather than keeping an empty
-    // one.
+    const next = applyScopePatch(scopes, grantCache.current, res, patch);
+    grantCache.current = next.grantCache;
     form.setValue(
       'scopes',
-      asSet(next.scopeType ? [...rest, next] : rest, byResource),
-      dirty,
+      next.scopes,
+      form.formState.isSubmitted ? { ...dirty, shouldValidate: true } : dirty,
     );
   };
 
@@ -309,6 +327,7 @@ export function RoleForm({
         {
           id: 'perms',
           title: t('roles.perms'),
+          badge: selectedPerms.length,
           content: (
             <>
               <PermTree
@@ -323,144 +342,192 @@ export function RoleForm({
         {
           id: 'assignable',
           title: t('roles.assignable'),
-          content: (
-            <>
-              <div className="grid grid-cols-2 gap-1">
-                {allRoles
-                  // Exclude itself: a role being able to hand out itself is meaningless.
-                  .filter((x) => x.id !== id)
-                  .map((x) => (
-                    <CheckRow
-                      key={x.id}
-                      id={`assign-${x.id}`}
-                      label={x.name ?? ''}
-                      checked={assignable.includes(x.id ?? '')}
-                      onChange={(c) =>
-                        form.setValue(
-                          'assignableRoleIds',
-                          asSet(
-                            c
-                              ? [...assignable, x.id ?? '']
-                              : assignable.filter((y) => y !== x.id),
-                          ),
-                          dirty,
-                        )
-                      }
-                    />
-                  ))}
-              </div>
-            </>
-          ),
+          badge: assignable.length,
+          content: (() => {
+            // Exclude itself: a role being able to hand out itself is meaningless.
+            const candidates = allRoles.filter((x) => x.id !== id);
+            return (
+              <Card size="sm">
+                <CardContent>
+                  {candidates.length === 0 ? (
+                    <p className="py-4 text-center text-muted-foreground text-sm">
+                      {t('table.empty')}
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      {candidates.map((x) => (
+                        <CheckRow
+                          key={x.id}
+                          id={`assign-${x.id}`}
+                          label={x.name ?? ''}
+                          checked={assignable.includes(x.id ?? '')}
+                          onChange={(c) =>
+                            form.setValue(
+                              'assignableRoleIds',
+                              asSet(
+                                c
+                                  ? [...assignable, x.id ?? '']
+                                  : assignable.filter((y) => y !== x.id),
+                              ),
+                              dirty,
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })(),
         },
         {
           id: 'manageDepts',
           title: t('roles.manageDepts'),
+          badge: manageDepts.length,
           content: (
-            <>
+            <div className="flex flex-col gap-2">
               <FieldDescription>{t('roles.manageDeptsHint')}</FieldDescription>
-              {/* One column in tree order: two columns would read a tree row by row across them. */}
-              <div className="grid gap-1">
-                {flattenTree(depts).map(({ node: d, depth }) => (
-                  <CheckRow
-                    key={d.id}
-                    id={`dept-${d.id}`}
-                    label={indentLabel(d.name ?? '', depth)}
-                    checked={manageDepts.includes(d.id ?? '')}
-                    onChange={(c) =>
-                      form.setValue(
-                        'manageDeptIds',
-                        asSet(
-                          c
-                            ? [...manageDepts, d.id ?? '']
-                            : manageDepts.filter((y) => y !== d.id),
-                        ),
-                        dirty,
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            </>
+              <DeptCheckTree
+                depts={depts}
+                selected={manageDepts}
+                onToggle={(deptId, checked) =>
+                  form.setValue(
+                    'manageDeptIds',
+                    toggleManageDept(manageDepts, deptId, checked, depts),
+                    dirty,
+                  )
+                }
+              />
+            </div>
           ),
         },
         {
           id: 'scopes',
           title: t('roles.scopes'),
+          badge: scopes.length,
           content: (
             <>
+              <FieldDescription>{t('roles.scopesHint')}</FieldDescription>
               {resources.map((res) => {
                 const cur = scopes.find((s) => s.resourceType === res.res);
+                const activeScope = cur?.scopeType || 'none';
+                const configured = Boolean(cur?.scopeType);
+                const missingGrant =
+                  cur?.scopeType === 'RESOURCE_GRANT' &&
+                  (cur.resourceIds?.length ?? 0) === 0;
+                const grantInvalid = Boolean(
+                  form.formState.errors.scopes && missingGrant,
+                );
                 return (
-                  <FieldSet
-                    key={res.res}
-                    className="gap-2 rounded-md border p-2"
-                  >
-                    <FieldLegend variant="label">
-                      {res.name || res.res}
-                    </FieldLegend>
-                    <RadioGroup
-                      // "Not configured" uses none as a placeholder: the radio group needs a value meaning it is selected.
-                      value={cur?.scopeType || 'none'}
-                      onValueChange={(v) =>
-                        setScope(
-                          res.res ?? '',
-                          v === 'none'
-                            ? { scopeType: '' }
-                            : { scopeType: String(v), resourceIds: [] },
-                        )
-                      }
-                      className="flex flex-wrap gap-3"
-                    >
-                      {[
-                        ...SCOPE_TYPES.filter((tp) => scopeAllowed(res, tp)),
-                        'none' as const,
-                      ].map((tp) => (
-                        <Field
-                          key={tp}
-                          orientation="horizontal"
-                          className="w-auto"
+                  <Card key={res.res} size="sm" className="gap-0 py-0">
+                    <CardHeader className="items-center border-b bg-muted/40 py-2.5 [.border-b]:pb-2.5">
+                      <CardTitle>{res.name || res.res}</CardTitle>
+                      <CardAction className="self-center">
+                        <Badge
+                          variant={configured ? 'secondary' : 'outline'}
+                          className={cn(!configured && 'text-muted-foreground')}
                         >
-                          <RadioGroupItem
-                            value={tp}
-                            id={`scope-${res.res}-${tp}`}
-                          />
-                          <FieldLabel
-                            htmlFor={`scope-${res.res}-${tp}`}
-                            className="font-normal text-xs"
-                          >
-                            {t(`roles.scope.${tp}`)}
-                          </FieldLabel>
-                        </Field>
-                      ))}
-                    </RadioGroup>
-                    {/* Explicit assignment is selectable only when the resource registered an option source; otherwise there
-                        is nothing to pick. */}
-                    {cur?.scopeType === 'RESOURCE_GRANT' ? (
-                      <div className="grid grid-cols-2 gap-1 pt-1">
-                        {(res.grantOptions ?? []).map((o) => (
-                          <CheckRow
-                            key={o.id}
-                            id={`grant-${res.res}-${o.id}`}
-                            label={o.label ?? ''}
-                            checked={(cur.resourceIds ?? []).includes(
-                              o.id ?? '',
+                          {tDynamic(`roles.scope.${activeScope}`, activeScope)}
+                        </Badge>
+                      </CardAction>
+                    </CardHeader>
+                    <CardContent className="p-3.5">
+                      <FieldSet
+                        className="gap-3"
+                        data-invalid={grantInvalid || undefined}
+                        aria-invalid={grantInvalid || undefined}
+                      >
+                        <FieldLegend className="sr-only">
+                          {res.name || res.res}
+                        </FieldLegend>
+                        <RadioGroup
+                          // "Not configured" uses none as a placeholder: the radio group needs a value meaning it is
+                          // selected.
+                          value={activeScope}
+                          onValueChange={(v) =>
+                            setScope(
+                              res.res ?? '',
+                              v === 'none'
+                                ? { scopeType: '' }
+                                : { scopeType: String(v), resourceIds: [] },
+                            )
+                          }
+                          className="flex flex-wrap gap-x-5 gap-y-2.5"
+                        >
+                          {[
+                            ...SCOPE_TYPES.filter((tp) =>
+                              scopeAllowed(res, tp),
+                            ),
+                            'none' as const,
+                          ].map((tp) => (
+                            <Field
+                              key={tp}
+                              orientation="horizontal"
+                              className="w-auto"
+                            >
+                              <RadioGroupItem
+                                value={tp}
+                                id={`scope-${res.res}-${tp}`}
+                              />
+                              <FieldLabel
+                                htmlFor={`scope-${res.res}-${tp}`}
+                                className="cursor-pointer font-normal text-xs select-none"
+                              >
+                                {t(`roles.scope.${tp}`)}
+                              </FieldLabel>
+                            </Field>
+                          ))}
+                        </RadioGroup>
+                        {/* Explicit assignment lists options returned by the resource registry, showing an explicit
+                            empty notice if none are registered. */}
+                        {cur?.scopeType === 'RESOURCE_GRANT' ? (
+                          <>
+                            <Separator />
+                            {(res.grantOptions ?? []).length === 0 ? (
+                              <p className="text-muted-foreground text-xs">
+                                {t('table.empty')}
+                              </p>
+                            ) : (
+                              <div className="grid grid-cols-2 gap-2">
+                                {(res.grantOptions ?? []).map((o) => (
+                                  <CheckRow
+                                    key={o.id}
+                                    id={`grant-${res.res}-${o.id}`}
+                                    label={o.label ?? ''}
+                                    invalid={grantInvalid}
+                                    checked={(cur.resourceIds ?? []).includes(
+                                      o.id ?? '',
+                                    )}
+                                    onChange={(c) =>
+                                      setScope(res.res ?? '', {
+                                        resourceIds: asSet(
+                                          c
+                                            ? [
+                                                ...(cur.resourceIds ?? []),
+                                                o.id ?? '',
+                                              ]
+                                            : (cur.resourceIds ?? []).filter(
+                                                (x) => x !== o.id,
+                                              ),
+                                        ),
+                                      })
+                                    }
+                                  />
+                                ))}
+                              </div>
                             )}
-                            onChange={(c) =>
-                              setScope(res.res ?? '', {
-                                resourceIds: asSet(
-                                  c
-                                    ? [...(cur.resourceIds ?? []), o.id ?? '']
-                                    : (cur.resourceIds ?? []).filter(
-                                        (x) => x !== o.id,
-                                      ),
-                                ),
-                              })
-                            }
-                          />
-                        ))}
-                      </div>
-                    ) : null}
-                  </FieldSet>
+                            {grantInvalid ? (
+                              <FieldError>
+                                {form.formState.errors.scopes?.message ||
+                                  t('roles.scopeGrantRequired')}
+                              </FieldError>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </FieldSet>
+                    </CardContent>
+                  </Card>
                 );
               })}
             </>
@@ -485,14 +552,12 @@ function SwitchRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <Field orientation="horizontal">
+    <Field orientation="horizontal" className="items-center">
+      <FieldContent>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        {hint ? <FieldDescription>{hint}</FieldDescription> : null}
+      </FieldContent>
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
-      <Tooltip disabled={!hint}>
-        <TooltipTrigger render={<FieldLabel htmlFor={id} />}>
-          {label}
-        </TooltipTrigger>
-        <TooltipContent>{hint}</TooltipContent>
-      </Tooltip>
     </Field>
   );
 }
@@ -501,11 +566,13 @@ function CheckRow({
   id,
   label,
   checked,
+  invalid,
   onChange,
 }: {
   id: string;
   label: string;
   checked: boolean;
+  invalid?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -513,29 +580,154 @@ function CheckRow({
       <Checkbox
         id={id}
         checked={checked}
+        aria-invalid={invalid || undefined}
         onCheckedChange={(c) => onChange(Boolean(c))}
       />
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id} className="cursor-pointer font-normal">
+        {label}
+      </FieldLabel>
     </div>
   );
 }
 
-/**
- * Indeterminate state of group checkboxes. shadcn's Checkbox draws only the tick and has no indeterminate look (the
- * latest official version neither); Base UI sets `data-indeterminate` on the root when indeterminate, used here to draw
- * a solid dash.
- */
-const HALF_CHECKED =
-  'data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:[&_svg]:hidden data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:rounded-full data-indeterminate:before:bg-current';
+type DeptOption = { id?: string; parentId?: string; name?: string };
 
 /**
- * Function permission tree: business domain → function module → function action. All three levels collapse, expanded by
- * default and forced open while searching. Business domains and modules are only groups, not permissions: their
- * checkboxes select the whole group (partial selection shows indeterminate), next to selected / total.
- *
- * Prerequisites (deps) are a different structure (one code may have several, which cannot be drawn as a tree),
- * expressed by the "Requires N" badge, auto-selection and locking.
+ * Recursive department checkbox tree with real structural indentation and vertical guide lines so parent/child
+ * relationships read at a glance without collapsing spaces.
  */
+function DeptCheckTree({
+  depts,
+  selected,
+  onToggle,
+}: {
+  depts: readonly DeptOption[];
+  selected: string[];
+  onToggle: (id: string, checked: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const tree = useMemo(() => buildTree(depts), [depts]);
+
+  const setOpen = (deptId: string, open: boolean) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (open) next.delete(deptId);
+      else next.add(deptId);
+      return next;
+    });
+
+  const renderNode = (
+    node: TreeNode<DeptOption>,
+    siblingsHaveChildren: boolean,
+    inherited: boolean,
+  ) => {
+    const deptId = node.id ?? '';
+    const hasChildren = node.children.length > 0;
+    const isOpen = !collapsed.has(deptId);
+    const directChecked = selected.includes(deptId);
+    const checked = inherited || directChecked;
+    const row = (
+      <div className="flex items-center gap-2 rounded-md px-1.5 py-1.5 transition-colors hover:bg-muted/50">
+        {hasChildren ? (
+          <CollapsibleTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground"
+                aria-label={t('roles.toggleGroupNamed', {
+                  name: node.name ?? '',
+                })}
+              />
+            }
+          >
+            {isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
+          </CollapsibleTrigger>
+        ) : siblingsHaveChildren ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="invisible pointer-events-none"
+          />
+        ) : null}
+        <Checkbox
+          id={`dept-${deptId}`}
+          checked={checked}
+          disabled={inherited}
+          onCheckedChange={(c) => onToggle(deptId, Boolean(c))}
+        />
+        <FieldLabel
+          htmlFor={`dept-${deptId}`}
+          className={cn(
+            'font-normal text-sm select-none',
+            inherited
+              ? 'cursor-default text-muted-foreground'
+              : 'cursor-pointer',
+          )}
+        >
+          {node.name ?? ''}
+        </FieldLabel>
+        {inherited ? (
+          <Badge
+            variant="outline"
+            className="ml-auto font-normal text-muted-foreground"
+          >
+            {t('roles.inheritedFromParent')}
+          </Badge>
+        ) : null}
+      </div>
+    );
+
+    if (!hasChildren) {
+      return <div key={deptId}>{row}</div>;
+    }
+
+    return (
+      <Collapsible
+        key={deptId}
+        open={isOpen}
+        onOpenChange={(open) => setOpen(deptId, open)}
+      >
+        {row}
+        <CollapsibleContent className="ml-4 border-l border-border pl-8">
+          <div className="flex flex-col gap-0.5 pt-0.5">
+            {renderLevel(node.children, checked)}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  };
+
+  const renderLevel = (
+    nodes: readonly TreeNode<DeptOption>[],
+    inherited = false,
+  ) => {
+    const siblingsHaveChildren = nodes.some((n) => n.children.length > 0);
+    return nodes.map((node) =>
+      renderNode(node, siblingsHaveChildren, inherited),
+    );
+  };
+
+  return (
+    <Card size="sm" className="py-2">
+      <CardContent className="px-2">
+        {tree.length === 0 ? (
+          <p className="py-4 text-center text-muted-foreground text-sm">
+            {t('table.empty')}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-0.5">{renderLevel(tree)}</div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function PermTree({
   defs,
   groups,
@@ -551,16 +743,29 @@ function PermTree({
   // Search term and collapse state are not form data: closing the dialog unmounts the tree, and the next open starts
   // fresh.
   const [query, setQuery] = useState('');
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const catalog = useMemo(() => catalogOf(defs, groups), [defs, groups]);
   const locked = useMemo(() => lockedMap(selected, defs), [selected, defs]);
+  const closures = useMemo(() => closuresMap(defs), [defs]);
+  const nameByCode = useMemo(() => permNameMap(defs), [defs]);
+  const allKeys = useMemo(
+    () =>
+      catalog.flatMap((dom) => [
+        dom.domain,
+        ...dom.modules.map((m) => `${dom.domain}:${m.module}`),
+      ]),
+    [catalog],
+  );
+  const anyCollapsed = allKeys.some((k) => collapsed.has(k));
+  const filtering = query.trim() !== '' || selectedOnly;
 
   const names = (codes: string[]) =>
     new Intl.ListFormat(i18n.language).format(
-      codes.map((c) => defs.find((d) => d.code === c)?.name || c),
+      codes.map((c) => nameByCode.get(c) ?? c),
     );
-  // Expand everything while searching: matches should not hide inside collapsed groups.
-  const isOpen = (key: string) => query.trim() !== '' || !collapsed.has(key);
+  // Expand everything while filtering so matching permissions are immediately visible.
+  const isOpen = (key: string) => filtering || !collapsed.has(key);
   const setOpen = (key: string, open: boolean) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -569,181 +774,318 @@ function PermTree({
       return next;
     });
 
-  // Group ticks and counts cover the whole group, not the search matches: the checkbox stands for the group.
-  const shown = catalog
-    .map((dom) => ({
-      ...dom,
-      codes: dom.modules.flatMap((m) => m.defs.map((d) => d.code ?? '')),
-      modules: dom.modules
-        .map((m) => ({
-          ...m,
-          codes: m.defs.map((d) => d.code ?? ''),
-          hits: m.defs.filter((d) => matchesQuery(d, query)),
-        }))
-        .filter((m) => m.hits.length > 0),
-    }))
-    .filter((dom) => dom.modules.length > 0);
-
-  const header = (
-    key: string,
-    name: string,
-    codes: string[],
-    kernel = false,
-  ) => {
-    const picked = codes.filter((c) => selected.includes(c)).length;
-    // Two cells: the collapse button takes the first grid column, everything else the second (see the grid below).
-    return (
-      <>
-        <CollapsibleTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('roles.toggleGroup')}
-            />
-          }
-        >
-          {isOpen(key) ? <ChevronDownIcon /> : <ChevronRightIcon />}
-        </CollapsibleTrigger>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={`perm-group-${key}`}
-            checked={picked > 0 && picked === codes.length}
-            indeterminate={picked > 0 && picked < codes.length}
-            className={HALF_CHECKED}
-            onCheckedChange={(c) =>
-              onChange(toggleMany(selected, codes, Boolean(c), defs))
-            }
-          />
-          <FieldLabel htmlFor={`perm-group-${key}`}>{name}</FieldLabel>
-          {kernel ? (
-            <Badge variant="secondary">{t('roles.kernel')}</Badge>
-          ) : null}
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {picked}/{codes.length}
-          </span>
-        </div>
-      </>
-    );
-  };
+  // Group ticks and counts scope strictly to visible hits while searching or filtering to selected, so toggling a group
+  // header only changes the permissions currently shown.
+  const shown = useMemo(
+    () => filterPermCatalog(catalog, selected, query, selectedOnly),
+    [catalog, selected, query, selectedOnly],
+  );
 
   const leaf = (d: PermissionDef) => {
     const code = d.code ?? '';
+    const isChecked = selected.includes(code);
     const lockedBy = locked.get(code);
-    const needs = depsClosure(code, defs);
+    const needs = closures.get(code) ?? [];
     return (
-      <div key={code} className="flex items-center gap-2">
-        <Checkbox
-          id={`perm-${code}`}
-          checked={selected.includes(code)}
-          // Locked while another ticked code depends on it: the server expands it on grant anyway, so being able to
-          // untick it in the UI would disagree with what actually takes effect.
-          disabled={lockedBy !== undefined}
-          onCheckedChange={(c) =>
-            onChange(
-              c
-                ? selectWithDeps(selected, code, defs)
-                : deselect(selected, code, defs),
-            )
-          }
-        />
-        <FieldLabel
-          htmlFor={`perm-${code}`}
-          className="flex-wrap gap-1.5 font-normal"
-        >
-          {/* Tooltips attach to each part, not the whole label: the name shows the full permission code, the badge and
-              lock each say their own thing; inside the label's tooltip, hovering the badge would pop both at once. */}
-          <Tooltip>
-            <TooltipTrigger
-              render={<span className="inline-flex flex-wrap gap-[inherit]" />}
+      <div
+        key={code}
+        className={cn(
+          'flex flex-col gap-1 py-2 pr-3.5 pl-11 transition-colors hover:bg-muted/30',
+          isChecked && 'bg-primary/[0.025]',
+        )}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Checkbox
+              id={`perm-${code}`}
+              checked={isChecked}
+              // Locked while another ticked code depends on it: the server expands it on grant anyway, so being able to
+              // untick it in the UI would disagree with what actually takes effect.
+              disabled={lockedBy !== undefined}
+              onCheckedChange={(c) =>
+                onChange(
+                  c
+                    ? selectWithDeps(selected, code, defs)
+                    : deselect(selected, code, defs),
+                )
+              }
+            />
+            <FieldLabel
+              htmlFor={`perm-${code}`}
+              className="min-w-0 cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5 font-normal"
             >
-              {d.name || code}
-              <span className="font-mono text-muted-foreground text-xs">
-                {d.action || code}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>{code}</TooltipContent>
-          </Tooltip>
-          {d.requireOtp ? (
-            <Tooltip>
-              <TooltipTrigger render={<Badge variant="outline" />}>
-                {t('roles.permOtp')}
-              </TooltipTrigger>
-              <TooltipContent>{t('roles.permOtpHint')}</TooltipContent>
-            </Tooltip>
+              <span className="text-foreground">{d.name || code}</span>
+              {d.name ? (
+                <code className="font-mono text-muted-foreground text-xs">
+                  {code}
+                </code>
+              ) : null}
+            </FieldLabel>
+          </div>
+          {d.requireOtp || needs.length > 0 ? (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {d.requireOtp ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={t('roles.permOtpHint')}
+                        className="h-auto p-0 hover:bg-transparent"
+                      />
+                    }
+                  >
+                    <StatusBadge tone="warn">{t('roles.permOtp')}</StatusBadge>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('roles.permOtpHint')}</TooltipContent>
+                </Tooltip>
+              ) : null}
+              {needs.length > 0 ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={t('roles.permNeedsHint', {
+                          names: names(needs),
+                        })}
+                        className="h-auto p-0 hover:bg-transparent"
+                      />
+                    }
+                  >
+                    <Badge
+                      variant="secondary"
+                      className="font-normal text-muted-foreground"
+                    >
+                      {t('roles.permNeeds', { n: needs.length })}
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('roles.permNeedsHint', { names: names(needs) })}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+            </div>
           ) : null}
-          {needs.length > 0 ? (
-            <Tooltip>
-              <TooltipTrigger render={<Badge variant="outline" />}>
-                {t('roles.permNeeds', { n: needs.length })}
-              </TooltipTrigger>
-              <TooltipContent>
-                {t('roles.permNeedsHint', { names: names(needs) })}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
-          {lockedBy ? (
-            <Tooltip>
-              <TooltipTrigger render={<span className="inline-flex" />}>
-                <LockIcon
-                  aria-hidden
-                  className="size-3 text-muted-foreground"
-                />
-              </TooltipTrigger>
-              <TooltipContent>
-                {t('roles.lockedBy', { names: names(lockedBy) })}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
-        </FieldLabel>
+        </div>
+        {lockedBy ? (
+          <p className="flex items-center gap-1 pl-6 text-muted-foreground text-xs">
+            <LockIcon aria-hidden className="size-3 shrink-0" />
+            <span>{t('roles.lockedBy', { names: names(lockedBy) })}</span>
+          </p>
+        ) : null}
       </div>
     );
   };
 
   return (
     <div className="flex flex-col gap-3">
-      <Input
-        value={query}
-        placeholder={t('roles.permSearch')}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      {shown.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t('table.empty')}</p>
-      ) : null}
-      {/* Every level is a two-column grid: the first column's width comes from the collapse button, the next level goes
-          into the second column, so the next level's collapse button aligns with this level's checkbox, and action
-          checkboxes align with the module's. No indentation numbers, so it follows the button if its size changes. */}
-      {shown.map((dom) => (
-        <Collapsible
-          key={dom.domain}
-          open={isOpen(dom.domain)}
-          onOpenChange={(o) => setOpen(dom.domain, o)}
-          className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2"
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-1 flex items-center gap-2 border-b bg-popover px-4 pt-4 pb-3">
+        <InputGroup className="flex-1 bg-transparent">
+          <InputGroupAddon
+            align="inline-start"
+            className="text-muted-foreground"
+          >
+            <SearchIcon className="size-3.5" />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label={t('roles.permSearch')}
+            value={query}
+            placeholder={t('roles.permSearch')}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query ? (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label={t('filter.clear')}
+                onClick={() => setQuery('')}
+              >
+                <XIcon className="size-3.5" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        <Button
+          type="button"
+          variant={selectedOnly ? 'secondary' : 'outline'}
+          size="sm"
+          className="shrink-0"
+          aria-pressed={selectedOnly}
+          onClick={() => setSelectedOnly((v) => !v)}
         >
-          {/* sys is the business domain reserved by the kernel, a different kind of thing from business codes; marked
-              at the domain level. */}
-          {header(dom.domain, dom.name, dom.codes, dom.domain === 'sys')}
-          <CollapsibleContent className="col-start-2 flex flex-col gap-2">
-            {dom.modules.map((m) => {
-              const key = `${dom.domain}:${m.module}`;
-              return (
-                <Collapsible
-                  key={key}
-                  open={isOpen(key)}
-                  onOpenChange={(o) => setOpen(key, o)}
-                  className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1"
+          {t('roles.selectedOnly')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          disabled={filtering}
+          onClick={() =>
+            setCollapsed(anyCollapsed ? new Set() : new Set(allKeys))
+          }
+        >
+          {t(anyCollapsed ? 'roles.expandAll' : 'roles.collapseAll')}
+        </Button>
+      </div>
+
+      {shown.length === 0 ? (
+        <p className="py-6 text-center text-muted-foreground text-sm">
+          {t('table.empty')}
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-3">
+        {shown.map((dom) => {
+          const domPicked = dom.codes.filter((c) =>
+            selected.includes(c),
+          ).length;
+          const domOpen = isOpen(dom.domain);
+          return (
+            <Card key={dom.domain} size="sm" className="gap-0 py-0">
+              <Collapsible
+                open={domOpen}
+                onOpenChange={(o) => setOpen(dom.domain, o)}
+              >
+                <CardHeader
+                  className={cn(
+                    'items-center bg-muted/40 py-2.5 [.border-b]:pb-2.5',
+                    domOpen && 'border-b',
+                  )}
                 >
-                  {header(key, m.name, m.codes)}
-                  <CollapsibleContent className="col-start-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                    {m.hits.map(leaf)}
-                  </CollapsibleContent>
-                </Collapsible>
-              );
-            })}
-          </CollapsibleContent>
-        </Collapsible>
-      ))}
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Checkbox
+                      id={`perm-group-${dom.domain}`}
+                      checked={domPicked > 0 && domPicked === dom.codes.length}
+                      indeterminate={
+                        domPicked > 0 && domPicked < dom.codes.length
+                      }
+                      className={INDETERMINATE_CHECKBOX}
+                      onCheckedChange={(c) =>
+                        onChange(
+                          toggleMany(selected, dom.codes, Boolean(c), defs),
+                        )
+                      }
+                    />
+                    <FieldLabel
+                      htmlFor={`perm-group-${dom.domain}`}
+                      className="cursor-pointer font-medium text-sm select-none"
+                    >
+                      {dom.name}
+                    </FieldLabel>
+                    {/* sys is the business domain reserved by the kernel, a different kind of thing from business codes;
+                        marked at the domain level. */}
+                    {dom.domain === 'sys' ? (
+                      <Badge variant="secondary">{t('roles.kernel')}</Badge>
+                    ) : null}
+                  </div>
+                  <CardAction className="flex items-center gap-1.5 self-center">
+                    <span className="text-muted-foreground text-xs tabular-nums">
+                      {domPicked}/{dom.codes.length}
+                    </span>
+                    <CollapsibleTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={t('roles.toggleGroupNamed', {
+                            name: dom.name,
+                          })}
+                        />
+                      }
+                    >
+                      {domOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                    </CollapsibleTrigger>
+                  </CardAction>
+                </CardHeader>
+                <CollapsibleContent className="divide-y divide-border/60">
+                  {dom.modules.map((m) => {
+                    const key = `${dom.domain}:${m.module}`;
+                    const modPicked = m.codes.filter((c) =>
+                      selected.includes(c),
+                    ).length;
+                    const modOpen = isOpen(key);
+                    return (
+                      <Collapsible
+                        key={key}
+                        open={modOpen}
+                        onOpenChange={(o) => setOpen(key, o)}
+                      >
+                        <div
+                          className={cn(
+                            'flex items-center justify-between gap-2 bg-muted/15 px-3.5 py-2',
+                            modOpen && 'border-b border-border/40',
+                          )}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <CollapsibleTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  className="text-muted-foreground"
+                                  aria-label={t('roles.toggleGroupNamed', {
+                                    name: m.name,
+                                  })}
+                                />
+                              }
+                            >
+                              {modOpen ? (
+                                <ChevronDownIcon />
+                              ) : (
+                                <ChevronRightIcon />
+                              )}
+                            </CollapsibleTrigger>
+                            <Checkbox
+                              id={`perm-group-${key}`}
+                              checked={
+                                modPicked > 0 && modPicked === m.codes.length
+                              }
+                              indeterminate={
+                                modPicked > 0 && modPicked < m.codes.length
+                              }
+                              className={INDETERMINATE_CHECKBOX}
+                              onCheckedChange={(c) =>
+                                onChange(
+                                  toggleMany(
+                                    selected,
+                                    m.codes,
+                                    Boolean(c),
+                                    defs,
+                                  ),
+                                )
+                              }
+                            />
+                            <FieldLabel
+                              htmlFor={`perm-group-${key}`}
+                              className="cursor-pointer font-medium text-muted-foreground text-xs select-none"
+                            >
+                              {m.name}
+                            </FieldLabel>
+                          </div>
+                          <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+                            {modPicked}/{m.codes.length}
+                          </span>
+                        </div>
+                        <CollapsibleContent className="divide-y divide-border/40">
+                          {m.hits.map(leaf)}
+                        </CollapsibleContent>
+                      </Collapsible>
+                    );
+                  })}
+                </CollapsibleContent>
+              </Collapsible>
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -754,10 +1096,12 @@ export function RoleDetail({
   open,
   id,
   onClose,
+  onEdit,
 }: {
   open: boolean;
   id?: string;
   onClose: () => void;
+  onEdit?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const detail = useQuery(roleDetailQueryOptions(id ?? ''));
@@ -770,65 +1114,150 @@ export function RoleDetail({
   const resources = resourcesQuery.data?.items ?? [];
   const none = <span className="text-muted-foreground">{t('roles.none')}</span>;
 
-  const granted = new Set(data?.perms ?? []);
+  const grantedCount = new Set(data?.perms ?? []).size;
   const catalog = catalogOf(perms?.items ?? [], perms?.groups ?? []);
-  // Codes no longer in the registry (the derived repo removed a permission, the database still has it) are listed
-  // anyway: details must not hide what has actually been granted.
-  const known = new Set((perms?.items ?? []).map((d) => d.code));
-  const unknown = [...granted].filter((c) => !known.has(c));
+  const { groups: grantedGroups, unknown } = partitionGrantedPerms(
+    data?.perms ?? [],
+    catalog,
+    perms?.items ?? [],
+  );
 
   return (
     <ResourceSheet
       open={open}
       onClose={onClose}
       size="wide"
-      title={t('action.detail')}
+      title={data?.name || t('action.detail')}
+      description={
+        data?.code ? (
+          <span className="font-mono text-xs">{data.code}</span>
+        ) : undefined
+      }
+      badges={
+        data ? (
+          <>
+            {data.forceOtp === 1 ? (
+              <StatusBadge tone="warn">{t('roles.forceOtp')}</StatusBadge>
+            ) : null}
+            {data.sensitive === 1 ? (
+              <StatusBadge tone="warn">{t('roles.sensitive')}</StatusBadge>
+            ) : null}
+            <StatusBadge tone={data.status === 1 ? 'ok' : 'danger'}>
+              {data.status === 1 ? t('users.enabled') : t('users.disabled')}
+            </StatusBadge>
+          </>
+        ) : undefined
+      }
+      footer={
+        data && id && onEdit ? (
+          <SheetActionFooter onClose={onClose} onAction={() => onEdit(id)} />
+        ) : undefined
+      }
     >
       <DataRegion query={detail} requires={[permsQuery, resourcesQuery]}>
         {(data) => (
-          <div className="flex flex-col gap-4 text-sm">
-            <TitledGroup title={t('roles.basic')}>
-              <p>
-                {t('format.withDetail', {
-                  main: data.name ?? '',
-                  detail: data.code ?? '',
-                })}
-              </p>
-            </TitledGroup>
-            <TitledGroup title={t('roles.perms')}>
-              {granted.size === 0 ? (
+          <div className="flex flex-col gap-5 text-sm">
+            <DetailList columns={2}>
+              <DetailRow
+                label={t('roles.assignable')}
+                value={
+                  (data.assignableRoles ?? []).length === 0
+                    ? none
+                    : (data.assignableRoles ?? [])
+                        .map((r) => r.name)
+                        .join(t('format.listSeparator'))
+                }
+              />
+              <DetailRow
+                label={t('roles.manageDepts')}
+                value={
+                  (data.manageDepts ?? []).length === 0
+                    ? none
+                    : (data.manageDepts ?? [])
+                        .map((d) => d.name)
+                        .join(t('format.listSeparator'))
+                }
+              />
+              <DetailRow
+                span="full"
+                label={t('roles.scopes')}
+                value={
+                  (data.scopes ?? []).length === 0 ? (
+                    none
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {(data.scopes ?? []).map((s) => {
+                        const res = resources.find(
+                          (r) => r.res === s.resourceType,
+                        );
+                        // Explicitly assigned instances look up their names in the resource's options; when not
+                        // found (instance deleted) fall back to #id.
+                        const label = (rid: string) =>
+                          res?.grantOptions?.find((o) => o.id === rid)?.label ||
+                          `#${rid}`;
+                        return (
+                          <p key={s.resourceType}>
+                            {t('format.labeled', {
+                              label: res?.name || s.resourceType || '',
+                            })}
+                            {s.resourceIds?.length
+                              ? t('format.withDetail', {
+                                  main: tDynamic(
+                                    `roles.scope.${s.scopeType}`,
+                                    s.scopeType ?? '',
+                                  ),
+                                  detail: s.resourceIds
+                                    .map(label)
+                                    .join(t('format.listSeparator')),
+                                })
+                              : tDynamic(
+                                  `roles.scope.${s.scopeType}`,
+                                  s.scopeType ?? '',
+                                )}
+                          </p>
+                        );
+                      })}
+                    </div>
+                  )
+                }
+              />
+            </DetailList>
+            <Separator />
+            <TitledGroup
+              title={t('roles.perms')}
+              extra={
+                <span className="font-normal text-muted-foreground text-xs tabular-nums">
+                  {grantedCount}
+                </span>
+              }
+              className="py-0"
+            >
+              {grantedCount === 0 ? (
                 none
               ) : (
                 <div className="flex flex-col gap-3">
-                  {catalog.flatMap((dom) =>
-                    dom.modules.map((m) => {
-                      const hit = m.defs.filter((d) =>
-                        granted.has(d.code ?? ''),
-                      );
-                      return hit.length === 0 ? null : (
-                        <div
-                          key={`${dom.domain}:${m.module}`}
-                          className="flex flex-col gap-1.5"
-                        >
-                          <p className="text-muted-foreground text-xs">
-                            {dom.name} · {m.name}
-                          </p>
-                          <div className="flex flex-wrap gap-1">
-                            {hit.map((d) => (
-                              <Tooltip key={d.code}>
-                                <TooltipTrigger
-                                  render={<Badge variant="secondary" />}
-                                >
-                                  {d.name || d.code}
-                                </TooltipTrigger>
-                                <TooltipContent>{d.code}</TooltipContent>
-                              </Tooltip>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    }),
-                  )}
+                  {grantedGroups.map((g) => (
+                    <div
+                      key={`${g.domain}:${g.module}`}
+                      className="flex flex-col gap-1.5"
+                    >
+                      <p className="text-muted-foreground text-xs">
+                        {g.domainName} · {g.moduleName}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {g.defs.map((d) => (
+                          <Badge key={d.code} variant="secondary">
+                            {d.name || d.code}
+                            {d.name && d.code ? (
+                              <span className="ml-1 font-mono text-[11px] opacity-70">
+                                {d.code}
+                              </span>
+                            ) : null}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                   {unknown.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {unknown.map((c) => (
@@ -840,53 +1269,6 @@ export function RoleDetail({
                   ) : null}
                 </div>
               )}
-            </TitledGroup>
-            <TitledGroup title={t('roles.assignable')}>
-              {(data.assignableRoles ?? []).length === 0
-                ? none
-                : (data.assignableRoles ?? [])
-                    .map((r) => r.name)
-                    .join(t('format.listSeparator'))}
-            </TitledGroup>
-            <TitledGroup title={t('roles.manageDepts')}>
-              {(data.manageDepts ?? []).length === 0
-                ? none
-                : (data.manageDepts ?? [])
-                    .map((d) => d.name)
-                    .join(t('format.listSeparator'))}
-            </TitledGroup>
-            <TitledGroup title={t('roles.scopes')}>
-              {(data.scopes ?? []).length === 0
-                ? none
-                : (data.scopes ?? []).map((s) => {
-                    const res = resources.find((r) => r.res === s.resourceType);
-                    // Explicitly assigned instances look up their names in the resource's options; when not found
-                    // (instance deleted) fall back to #id.
-                    const label = (rid: string) =>
-                      res?.grantOptions?.find((o) => o.id === rid)?.label ||
-                      `#${rid}`;
-                    return (
-                      <p key={s.resourceType}>
-                        {t('format.labeled', {
-                          label: res?.name || s.resourceType || '',
-                        })}
-                        {s.resourceIds?.length
-                          ? t('format.withDetail', {
-                              main: tDynamic(
-                                `roles.scope.${s.scopeType}`,
-                                s.scopeType ?? '',
-                              ),
-                              detail: s.resourceIds
-                                .map(label)
-                                .join(t('format.listSeparator')),
-                            })
-                          : tDynamic(
-                              `roles.scope.${s.scopeType}`,
-                              s.scopeType ?? '',
-                            )}
-                      </p>
-                    );
-                  })}
             </TitledGroup>
           </div>
         )}
@@ -912,6 +1294,7 @@ export function RoleDeleteDialog({
       onOpenChange={(next) => next || onClose()}
       title={t('roles.delete')}
       description={t('roles.deleteHint', { name: role?.name ?? '' })}
+      confirmLabel={t('action.delete')}
       needOtp
       destructive
       onConfirm={async (otp) => {

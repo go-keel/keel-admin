@@ -484,7 +484,7 @@ replay", which sends a request that is bound to fail:
   fields, then a small dialog asks for the code alone. The code confirms this save and is not part of any one section;
   shown under the sections, it would read as if each of them asked for one.
 - Confirming one action, with or without parameters (deleting a role, resetting someone's password) → confirm and
-  collect the code in one dialog (`ActionDialog` / `ConfirmPopover` with `needOtp`).
+  collect the code in one dialog (`ActionDialog` with `needOtp`).
 - No authenticator bound → render guidance in place (bind one in the profile, from the avatar menu) and disable Save,
   rather than letting the user fill everything in and then hit a wall.
 

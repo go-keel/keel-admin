@@ -55,17 +55,30 @@ export function PreviewExit({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const label = t('preview.active', {
+    roles: roles.join(t('format.listSeparator')),
+  });
   return (
     <>
       <Tooltip>
         <TooltipTrigger
-          render={<Button variant="ghost" onClick={() => setOpen(true)} />}
+          render={
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={label}
+              className="h-8 gap-1.5 rounded-md border-warning/45 bg-warning/15 px-2 text-foreground transition-colors hover:bg-warning/25 sm:px-2.5"
+              onClick={() => setOpen(true)}
+            />
+          }
         >
-          <EyeOffIcon />
-          <span className="max-w-32 truncate">
-            {t('preview.active', {
-              roles: roles.join(t('format.listSeparator')),
-            })}
+          <span
+            aria-hidden="true"
+            className="size-1.5 shrink-0 rounded-full bg-warning"
+          />
+          <EyeOffIcon className="size-3.5 shrink-0 text-warning" />
+          <span className="hidden max-w-36 truncate font-medium text-xs sm:inline">
+            {label}
           </span>
         </TooltipTrigger>
         <TooltipContent>{t('preview.exit')}</TooltipContent>
@@ -88,6 +101,7 @@ export function PreviewExit({
 function PreviewPicker() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
   // Role options are only needed when root opens the popover, so they are not in the shell prefetch.
   const query = useQuery({ ...roleOptionsQueryOptions, enabled: open });
   const roles = query.data?.items ?? [];
@@ -116,13 +130,25 @@ function PreviewPicker() {
         if (!next) setPicked([]);
       }}
     >
-      <PopoverTrigger
-        render={
-          <Button variant="ghost" size="icon" aria-label={t('preview.label')} />
-        }
-      >
-        <EyeIcon />
-      </PopoverTrigger>
+      <Tooltip open={!open && tipOpen} onOpenChange={setTipOpen}>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('preview.label')}
+                  className="size-8 rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground active:scale-95 aria-expanded:bg-accent aria-expanded:text-foreground"
+                />
+              }
+            />
+          }
+        >
+          <EyeIcon className="size-4" />
+        </TooltipTrigger>
+        <TooltipContent>{t('preview.label')}</TooltipContent>
+      </Tooltip>
       {/* Height limit and scrolling sit on the popover, not on the role list: Base UI's Checkbox has an internal
           element that overflows its own border by about 5px, so once the list has its own overflow-y-auto, two roles
           can scroll out a ghost scrollbar. The popover's p-2.5 absorbs exactly that overflow. */}
@@ -131,7 +157,16 @@ function PreviewPicker() {
         className="max-h-(--available-height) w-64 overflow-y-auto"
       >
         <div className="flex flex-col gap-3">
-          <PopoverTitle>{t('preview.enter')}</PopoverTitle>
+          <div className="flex items-center justify-between gap-2">
+            <PopoverTitle className="font-semibold text-sm">
+              {t('preview.enter')}
+            </PopoverTitle>
+            {picked.length > 0 ? (
+              <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono font-medium text-[11px] text-primary tabular-nums">
+                {picked.length}
+              </span>
+            ) : null}
+          </div>
           <DataRegion query={query}>
             {() =>
               roles.length === 0 ? (
@@ -139,13 +174,13 @@ function PreviewPicker() {
                   {t('preview.empty')}
                 </p>
               ) : (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-0.5">
                   {roles.map((role) => {
                     const id = role.id ?? '';
                     return (
                       <Label
                         key={id}
-                        className="flex items-center gap-2 font-normal text-sm"
+                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-normal text-sm transition-colors hover:bg-accent/70"
                       >
                         <Checkbox
                           checked={picked.includes(id)}

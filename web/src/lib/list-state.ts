@@ -9,8 +9,8 @@ import { DEFAULT_PAGE_SIZE } from './table';
  * The rules are items 4 and 7 of docs/adr/admin-0005-list-definitions.md, and this is their only home:
  * - A new result set goes back to page 1; the page size is kept across result sets, and changing it also goes back
  *   to page 1.
- * - Only "Search" and "Reset" change the applied conditions; with unchanged conditions it stays on the current page
- *   (the caller refetches).
+ * - Only filter submissions (control change, Enter, or reset) change the applied conditions; submitting unchanged
+ *   conditions stays on the current page (the caller refetches).
  * - A URL not written by this page (back/forward, editing the address bar), or a link to this page opening the same
  *   URL again, is handled like a first open: restore the conditions from the URL and go back to page 1.
  *
@@ -37,7 +37,7 @@ export type ListEvent =
   | { type: 'urlChanged'; search: ListSearch }
   /** A navigation to this page that did not change the URL (clicking this page's link in the sidebar). */
   | { type: 'reopened' }
-  /** "Search" / "Reset"; `search` is already validated by the list definition. */
+  /** Filter submission (change, Enter, or reset); `search` is already validated by the list definition. */
   | { type: 'submitted'; search: ListSearch }
   | { type: 'pageChanged'; page: number }
   | { type: 'pageSizeChanged'; pageSize: number };

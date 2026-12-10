@@ -123,50 +123,23 @@ export const stepUp = (otpCode: string) => ({
   headers: { 'X-OTP-Code': otpCode },
 });
 
-const LOGIN_PATH = '/login';
+export type SessionInvalidatedHandler = (text?: string) => void;
 
-// Where to go when the session is killed. Defaults to a full-page redirect (works before the entry has started);
-// once main.tsx is up it is replaced by a router navigation, saving a blank-screen reload.
-let sessionKilled = (redirect: string): void => {
-  window.location.replace(
-    `${LOGIN_PATH}?redirect=${encodeURIComponent(redirect)}`,
-  );
+// Default fallback before lib/session.ts wires in the full teardown + router navigation.
+let onSessionInvalidated: SessionInvalidatedHandler = () => {
+  const redirect = window.location.pathname + window.location.search;
+  window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
 };
 
-export const setSessionKilledHandler = (
-  handler: (redirect: string) => void,
+export const setSessionInvalidatedHandler = (
+  handler: SessionInvalidatedHandler,
 ): void => {
-  sessionKilled = handler;
+  onSessionInvalidated = handler;
 };
-
-let logoutInFlight = false;
 
 export function performErrorAction(action: ErrorAction): void {
   if (action.kind === 'login') {
-    const { pathname, search } = window.location;
-    if (pathname === LOGIN_PATH) {
-      if (action.text) toast.error(action.text, { id: action.text });
-      return;
-    }
-    // The cookie is httpOnly and the frontend cannot delete it: ask the server to clear it, otherwise the browser keeps
-    // sending a dead ticket and every request ends in a wasted 401. Not through the client below: it would hit the
-    // middleware again. An empty body is rejected with 400 (the RPC request is required), so send {} explicitly.
-    // Deduplicate concurrent 401s so N failing requests do not fire N parallel logouts.
-    if (!logoutInFlight) {
-      logoutInFlight = true;
-      void fetch('/v1/sys/auth/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      })
-        .catch(() => {})
-        .finally(() => {
-          logoutInFlight = false;
-        });
-    }
-    // The text itself is the toast ID: every request in flight fails at once, and the sentence shows once.
-    if (action.text) toast.error(action.text, { id: action.text });
-    sessionKilled(pathname + search);
+    onSessionInvalidated(action.text);
     return;
   }
   // The text itself is the toast ID: the same message arriving twice (page prefetch and component fetch both

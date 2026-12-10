@@ -19,14 +19,15 @@ container from `Dialog` / `Sheet` rather than changing the kernel.
 
 ### Container roles
 
-**A form to submit goes in a dialog; confirming an action uses a dialog, and a button exposed on the page may use a
-popover instead; a drawer is for viewing; a related list that needs paging goes back to its own page.**
+**A form to submit goes in a dialog; confirming an action always uses a centered `ActionDialog`; a drawer is for
+viewing; a related list that needs paging goes back to its own page.**
 Not chosen: by noun and verb (viewing and editing in a drawer whose open state is in the URL), because a one-field
 form then slides out a whole panel, an outside click silently drops a half-filled form, and the URL state reopens on
 Back and loses its context on refresh; by form length (short in a dialog, long in a drawer), because every form would
-weigh its field count, while long forms use the dialog's section navigation. The cost: a refresh closes whatever
-popped up and returns to page 1, and the record being edited cannot be shared as a link; a detail that must be
-shareable gets its own page. Eight supporting rules:
+weigh its field count, while long forms use the dialog's section navigation; or mixing popover confirmation on inline
+buttons with dialog confirmation in overflow menus, because two confirmation models for the same kind of operation
+fragment muscle memory. The cost: a refresh closes whatever popped up and returns to page 1, and the record being
+edited cannot be shared as a link; a detail that must be shareable gets its own page. Seven supporting rules:
 
 1. **Form dialog** (`FormDialog`): create and edit share one form and one dialog, and whatever is one action on one
    object and is changed under the same threshold is merged into one submit. **An edit form does not sit on the page**:
@@ -38,10 +39,12 @@ shareable gets its own page. Eight supporting rules:
    one list (stages in order, say) across sections. No split: the default size, the groups following each other in one
    scroll, separated by `TitledGroup` headings. Split: pass `sections`, and the form becomes the large dialog with
    section navigation on the left (role configuration): still one form and one Save for every section; a failed submit
-   switches to the first section with an error, and every section with an error carries a red dot in the navigation
-   until it is fixed. The large dialog has a fixed size and height, so switching sections does not make it jump. No
-   width of your own, so forms of a kind look alike. Clicking outside does not close it; closing after changes first
-   asks whether to discard them.
+   switches to the first section with an error, and every section with an error carries a destructive warning icon
+   (`AlertCircleIcon`) in the navigation until it is fixed. The large dialog has a fixed size and height, so switching
+   sections does not make it jump, and each `DialogSection` may pass an optional `badge` (such as selected counts
+   rendered in `tabular-nums`) shown in `SectionNav`. No width of your own, so forms of a kind look alike. Clicking
+   outside closes it while unchanged, and is ignored once edited, submitting, holding a step-up code/dialog, or showing
+   a discard confirmation; closing after changes asks whether to discard them.
    An action that collects validated parameters (start a recalculation over a time range) is a `FormDialog` too, not an
    `ActionDialog` with hand-managed state: pass `submitLabel` with the action's name, so the button does not say Save
    when nothing is being saved.
@@ -59,28 +62,30 @@ shareable gets its own page. Eight supporting rules:
    affects signing in or needs a one-time code (password, authenticator) is a row whose button opens its own dialog**:
    such a change must close its input when it is done (a new password ends the session), which a section that stays
    open cannot do. Ordinary fields are edited in the section's form.
-3. **Action dialog** (`ActionDialog`) is the default container for confirming one action and collecting its
-   parameters on the way (disable, delete, reset, collecting the step-up code). **Greying out while submitting, refusing
-   to close during the request, staying put on failure and closing itself on success all belong to the container**
-   (as with `ConfirmPopover`); the page supplies only a confirm function. While parameters the action collects are not
-   filled in yet, grey out the confirm button with `confirmDisabled`.
-4. **Popover confirmation** (`ConfirmPopover`; on a table row, the `confirm` of a `RowAction`): a button exposed
-   directly on the page (on a row, in the page header, on the bulk bar) may use a popover next to the button instead;
-   the page decides by consistency across the page and by feel. An action tucked into the "⋯" menu gets a dialog
-   (`RowActions` routes it automatically). Within one page, one action keeps to one of the two.
-5. **Popovers** (Popover / Select) also serve instant choices that change no data (time zone, language, preset), and
-   reversible "tick a few, look, then decide" values (permission preview). Color mode has only two sides and is one
-   toggle button in the header; the login page has no color mode toggle.
-6. **Drawer** (`ResourceSheet`): viewing one row's information, plus related summaries that fit on one screen (when
+3. **Action dialog** (`ActionDialog`) is the single container for confirming any destructive or state-changing action
+   (whether triggered from a row button, a `⋯` menu item, a bulk action bar, or a form action) and collecting its
+   parameters on the way (disable, delete, reset, collecting the step-up code). Pass a specific verb in `confirmLabel`
+   matching the action title (such as `"Delete"` or `"Sign out"`, rather than a generic `"Confirm"`). **Greying out while
+   submitting, refusing to close during the request, staying put on failure and closing itself on success all belong to
+   the container**; the page supplies only a confirm function. While parameters the action collects are not filled in
+   yet, grey out the confirm button with `confirmDisabled`; `FormDialog`, `SectionForm`, and `ActionDialog` all support
+   `Cmd/Ctrl + Enter` to trigger the primary submit/confirm action when enabled.
+4. **Popovers** (Popover / Select) serve instant choices that change no resource data (time zone, language, color mode,
+   preset, layout), and reversible "tick a few, look, then decide" values (permission preview). In the header bar, color
+   mode sits inside `AppearanceMenu` (`light` / `dark` / `system`), while `/login` and `/403` render the standalone
+   `ColorModeToggle` button when enabled in `shell.ts`.
+5. **Drawer** (`ResourceSheet`): viewing one row's information, plus related summaries that fit on one screen (when
    there are more, show only the first few plus "View all ↗"); each related summary is shown or hidden by its own view
-   permission. Whether it holds buttons is up to the page. **The list hands the drawer only the ID, and the drawer
-   fetches the details by that ID**, and the same goes for dialogs, so what is shown is never a stale copy of a list
-   row. The exceptions are inline edits, and a name used only to recognise the object (in a confirmation prompt or a
-   title), which may travel with the ID while the action itself sends only the ID
+   permission. Pass the record name as `title`, its secondary identifier as `description`, status/flag pills as
+   `badges`, optional operational metadata as `meta`, and (when transitioning into an action such as Edit) right-aligned
+   `footer` buttons (`[Close]` + primary CTA). Follow "Detail drawers (`ResourceSheet`)" below. **The list hands the
+   drawer only the ID, and the drawer fetches the details by that ID**, and the same goes for dialogs, so what is shown
+   is never a stale copy of a list row. The exceptions are inline edits, and a name used only to recognise the object (in
+   a confirmation prompt or a title), which may travel with the ID while the action itself sends only the ID
    (`docs/adr/admin-0006-form-initial-values-fetch-detail.md` "Viewing also goes by ID"). A dialog may float over a
    drawer, but **a drawer does not open another drawer**: a second layer of the same kind hides where the user came
    from.
-7. **A related list that needs paging opens its own list page in a new browser tab, with the filter values carried
+6. **A related list that needs paging opens its own list page in a new browser tab, with the filter values carried
    along** (a real `<a href target=_blank rel=noopener>`, with ↗ in the text), instead of embedding a copy in the
    current page. A row-level entry goes in the `href` of a `RowAction`, **generated by the router from the target
    page** (`router.buildLocation({ to, search }).href`, never assembled by hand, so a misspelled key fails to
@@ -88,7 +93,7 @@ shareable gets its own page. Eight supporting rules:
    takes away middle click, Cmd+click and right-click "copy link". This is about **jumping from a row to the list it
    relates to** (for example "View articles in this category ↗" on each row of article category management), not a
    header button that jumps somewhere the sidebar menu already goes: that is a duplicate entry and is not built.
-8. **Flows with an order**: a flow that is the page itself (forced binding at login) unfolds in place; one started
+7. **Flows with an order**: a flow that is the page itself (forced binding at login) unfolds in place; one started
    from a button (binding an authenticator in the profile) goes into a plain dialog (`Dialog`) that does not close on
    an outside click, above the section dialog when that is where the button is.
 
@@ -161,11 +166,11 @@ has been changed. Sign in again with the new password.", what the user sees is "
 out".
 
 The container sends the message; the page supplies only the copy, through `success` on `ActionDialog` /
-`ConfirmPopover` / `FormDialog` (`confirm.success` on a `RowAction`). Without it, nothing is sent. **Do not call
-`toast.success` in a page**: what happens after success (closing the dialog, showing the message) belongs to the
-container, for the same reason as "grey out while submitting, stay put on failure". The copy states what happened and
-its consequence on the user's side (such as "All sign-in sessions have ended"), never "Operation succeeded" and never
-implementation details (the criteria for user-facing text: `docs/practices/user-text.md`). The two
+`FormDialog` (`confirm.success` on a `RowAction`). Without it, nothing is sent. **Do not call `toast.success` in a page**:
+what happens after success (closing the dialog, showing the message) belongs to the container, for the same reason as
+"grey out while submitting, stay put on failure". The copy states what happened and its consequence on the user's side
+(such as "All sign-in sessions have ended"), never "Operation succeeded" and never implementation details (the criteria
+for user-facing text: `docs/practices/user-text.md`). The two
 defaults point in opposite directions on purpose: failure speaks by default because a forgotten handler swallows an
 error silently; success stays silent by default because a missing confirmation costs one more look at the screen,
 while too many messages teach users to ignore all of them. What is judged is this result, not the action: the same
@@ -215,8 +220,9 @@ to write it: see "Confirming an action" below.
 
    `onSubmit` throwing = failure (the request layer has shown the toast), and the dialog stays put; returning `false`
    = the page blocked it itself (call `form.setError(...)` first to mark the field), and it also stays put; anything
-   else is success and the dialog closes. Not closing on an outside click, confirming discarded changes and greying
-   out while submitting are all handled by `FormDialog`; the page writes none of them. A form that is easier to
+   else is success and the dialog closes. Backdrop dismissal while unchanged, blocking outside clicks once edited or
+   submitting, confirming discarded changes and greying out while submitting are all handled by `FormDialog`; the page
+   writes none of them. A form that is easier to
    fill in when split passes `sections` instead of children (rule 1 under "Container roles" above), and switching to the
    section with an error is the container's too:
 
@@ -233,9 +239,10 @@ to write it: see "Confirming an action" below.
 
    Every section stays mounted while the dialog is open (only the current one is shown), so values and errors survive
    switching. A section with independent topics instead uses `SectionDialog` with the same `sections` shape, and a
-   section that is a form wraps its fields in `SectionForm` (`form`, `onSubmit`, `queries`, `needOtp`, `success`, as
-   above): it has its own Save, and success keeps the dialog open with the saved values as the new unchanged state.
-   Only the current section of a `SectionDialog` is mounted, so its forms start fresh on every visit.
+   section that is a form wraps its fields in `SectionForm` (`form`, `onSubmit`, `queries`, `loading`, `needOtp`,
+   `success`; its Save button uses the fixed save label): it has its own Save and `Cmd/Ctrl + Enter` shortcut, and
+   success keeps the dialog open with the saved values as the new unchanged state. Only the current section of a
+   `SectionDialog` is mounted, so its forms start fresh on every visit.
 
 4. **Fields** follow the shadcn docs, one `Controller` per field:
 
@@ -255,14 +262,15 @@ to write it: see "Confirming an action" below.
 
    - Required: the control carries `aria-required`, and the label gets a red asterisk automatically; when a group of
      checkboxes is required as a whole, put `data-required` on the `FieldSet`.
-   - Number inputs: `value={String(field.value)}`, converting back to a number in `onChange`.
+   - Number inputs: keep a local string draft (or convert carefully) so users can temporarily clear the field to `""` or
+     type `-` without snapping back to `0` mid-edit, normalizing empty/invalid input back to the numeric default on blur.
    - `Select` / `Switch` / `Checkbox`: connect `field.value` and `field.onChange` to their controlled props.
    - A choice whose options keep growing with the business (users, customers, any table that grows) uses
-     `SearchSelect` from `components/search-select.tsx` with the same data source a filter would use (`queryKey`,
-     `pageSize`, `load`; example: `userOptionsSource` in `lib/users.ts`), never a `Select` of a full option list nor a
-     copy of the control: `value` / `onChange` from `field`, plus `id`, `aria-invalid`, `aria-required` and a
-     `placeholder` for the empty state. An optional field that may be cleared passes `emptyOption` (for example
-     "None"), the item that clears it.
+     `SearchSelect` from `components/search-select.tsx`: pass the data source (`queryKey`, `pageSize`, `load`; example:
+     `userOptionsSource` in `lib/users.ts`) via the required `source` prop (`<SearchSelect source={...} ... />`), never
+     a `Select` of a full option list nor a copy of the control, alongside `value` / `onChange` from `field`, plus `id`,
+     `aria-invalid`, `aria-required` and a `placeholder` for the empty state. An optional field that may be cleared
+     passes `emptyOption` (for example "None"), the item that clears it.
 
 5. **Custom-drawn composite controls** (such as the permission tree): read with `form.watch(...)`, write with
    `form.setValue(name, value, { shouldDirty: true })`. Without `shouldDirty`, "discard unsaved changes" does not see
@@ -280,15 +288,21 @@ to write it: see "Confirming an action" below.
 
 ## Confirming an action
 
-- Use `ActionDialog` by default (`open` / `onOpenChange` / `onConfirm(otp)` / `needOtp` / `destructive`).
-  `onConfirm` throwing = failure, it stays put for a retry (the error has been shown as a toast); returning `false` =
-  the page blocked it itself, and it also stays put; anything else is success and the dialog closes itself. The three
-  containers (`onSubmit` of `FormDialog`, and `ConfirmPopover`) share the same convention. Greying out while
-  submitting and refusing to close during the request also belong to it; the page passes no busy state. While
-  parameters the action collects are not filled in yet, grey out the confirm button with `confirmDisabled`; when the
-  parameters need data from an endpoint (such as dropdown options), pass the query results to `queries`, and confirming
-  is blocked while they are pending or failed, as with `FormDialog`.
-- **Pass the success message as `success`** (same name on `FormDialog` and `ConfirmPopover`; on a `RowAction` it is
+- Every action confirmation uses `ActionDialog` (`open` / `onOpenChange` / `onConfirm(otp)` / `needOtp` /
+  `destructive` / `confirmLabel`); `ActionDialog` and `DiscardConfirm` style `destructive` confirm actions with solid
+  high-contrast `bg-destructive-solid text-destructive-solid-foreground` tokens (`--destructive-solid` and
+  `--destructive-solid-foreground` in both light and dark modes), and `ActionDialog` shows `{t('action.submitting')}`
+  with `aria-busy` while awaiting `onConfirm`. `onConfirm` throwing = failure, it stays put for a retry (with any
+  inline OTP input emptied via `nextOtpAfterError` because the server may have counted the code as used, and the error
+  shown as a toast); returning `false` = the page blocked it itself, and it also stays put; anything else is success and
+  the dialog closes itself. `ActionDialog`, `SectionForm`, and `FormDialog` share this convention and support
+  `Cmd/Ctrl + Enter` to submit/confirm when enabled, disabling Cancel and switching/closing while submitting. Greying
+  out while submitting and refusing to close during the
+  request also belong to the container; the page passes no busy state. While parameters the action collects are not
+  filled in yet, grey out the confirm button with `confirmDisabled`; when the parameters need data from an endpoint
+  (such as dropdown options), pass the query results to `queries`, and confirming is blocked while they are pending or
+  failed, as with `FormDialog`.
+- **Pass the success message as `success`** (same name on `FormDialog` and `ActionDialog`; on a `RowAction` it is
   `confirm.success`); without it, nothing is sent. Give it only to actions whose effect the screen does not show; the
   test and the counterexamples are under "Success messages" above. Do not call `toast.success` in a page.
 - For an action with more than one kind of result (actually executed / only submitted for approval), pass a function
@@ -296,11 +310,41 @@ to write it: see "Confirming an action" below.
   return value, and returning `undefined` sends nothing. When the confirm function is an inline arrow, annotate its
   parameter type (`(otp: string) => …`); otherwise `success`, which comes before it, cannot infer its argument type.
   `confirm.success` on a `RowAction` takes only fixed copy; for such actions, open an `ActionDialog` from `onSelect`.
-- On a table row: give the `RowAction` `confirm: { title, description, needOtp, onConfirm }`. While the button is
-  exposed on the row, a popover opens next to it; once it is tucked into the "⋯" menu, a dialog is used
-  automatically, and the page does not decide.
-- A button in the page header or on the bulk bar that should use a popover:
-  `<ConfirmPopover trigger={<Button>…</Button>} … />`.
+- On a table row: give the `RowAction` `confirm: { title, description, needOtp, success, onConfirm }` (`ActionDialog`'s
+  `confirmLabel` and `destructive` come from the `RowAction`'s `label` and `tone`; note `RowAction.confirm.onConfirm`
+  has type `(otpCode: string) => Promise<void>`, so an action that may return `false` to stay open uses `onSelect` +
+  `ActionDialog`). `RowActions` routes every `confirm` into a centered `ActionDialog` (whether exposed inline or inside
+  the `⋯` menu).
+
+## Detail drawers (`ResourceSheet`)
+
+- **Single Identity Header (never repeat header fields in the body)**: `title` displays the record's primary name when
+  loaded (falling back to `action.detail` while loading), `badges` renders status and flag `StatusBadge`/`Badge` pills
+  inline beside the title, and `description` displays the secondary identifier (code, `@username`, or action summary).
+  Keep header content out of `<dl>` or a redundant "Basic info" group so the drawer opens straight onto attributes,
+  permissions, or payloads.
+- **Operational `meta` strip**: reserve `meta` for log/event drawers (such as `PayloadSheet`) that surface operator, IP,
+  and timestamp context directly under the header.
+- **Desktop-first width tiers for high-density data**: pick `size` according to desktop information volume while
+  falling back cleanly to full viewport width (`w-full`) below `640px`, with `px-5 sm:px-6` horizontal padding:
+  - `default` (`512px` at `sm`, `576px` at `lg+`): flat attributes + a short related summary (`UserDetail`).
+  - `wide` (`672px` at `sm`, `768px` at `lg`, `896px` at `xl+`): permission matrices, multi-section specs, or code/JSON
+    payloads (`RoleDetail`, `PayloadSheet`).
+  - `xl` (`672px` at `sm`, `896px` at `lg`, `1024px` at `xl`, `1152px` at `2xl+`): complex inspector views with large
+    tables or multi-column attribute grids.
+- **Above-the-fold priority and multi-column grids**: place fixed-size `DetailList` (`columns={1 | 2 | 3}`) attribute or
+  boundary grids above variable-length lists (permissions, login logs, payloads) so key boundaries remain visible
+  without scrolling. Use `DetailRow` inside `DetailList`: single-column lists render horizontal `label | value` rows,
+  while `columns={2 | 3}` automatically stacks compact `label / value` cells (pass `span="full"` for long allowlists,
+  scopes, or multi-badge values). Compose section containers, headers, dividers, tags, and footers from shadcn
+  primitives (`Card`, `Badge`, `Button`, `Separator`, `SheetFooter`) rather than hand-rolled borders or raw HTML
+  buttons; use `TitledGroup` (with `extra` for counts or right-aligned `"View all ↗"` links), `StatusBadge` for state
+  values, and `CopyButton` on code/payload headers.
+- **Footer only when an action belongs here**: omit `footer` on pure inspection drawers (users close with `Esc`, outside
+  click, or the top-right `×`). When a drawer transitions into an edit or state action, pass `SheetActionFooter` (from
+  `@/components/containers`; accepts `{ onClose, onAction, actionLabel? }`, defaulting to `action.edit`) to render
+  right-aligned `[Close]` outline + primary CTA buttons styled to match `DialogFooter` — clicking the CTA closes the
+  drawer before invoking `onAction`.
 
 ## List page URL and pagination
 
@@ -324,7 +368,10 @@ to write it: see "Confirming an action" below.
   `pnpm dev` runs) to regenerate `routeTree.gen.ts`, then `pnpm lint`; otherwise tsc reports the new path as unknown,
   which looks like a typo in the path.
 - Dropdown filters do not include an "All" option; `FilterBar` adds it. A field that must not have "All" sets
-  `hideAllOption: true`.
+  `hideAllOption: true` (which also omits the active chip's `×` clear button because clearing returns to "All"). Custom
+  fields may supply `formatValue(value)` so active chips render human-readable values. `FilterBar` handles `Enter`
+  inside text/number filter inputs as a form submit (applying the filter immediately without triggering unrelated select
+  buttons).
 - A filter whose options keep growing with the business uses `type: 'searchSelect'`: export a data source from the
   domain's API file (`queryKey`, batch size `pageSize`, `load`; example: `userOptionsSource` in `lib/users.ts`) and
   spread it into the field. Keyword search, loading the next batch when scrolled to the bottom, showing the selected

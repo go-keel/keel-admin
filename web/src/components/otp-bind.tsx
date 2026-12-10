@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OTP_LENGTH, OtpInput } from '@/components/credential-inputs';
 import { LoadFailed } from '@/components/data-region';
+import { CopyButton } from '@/components/fields';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { api, unwrap } from '@/lib/api';
 
 /**
@@ -26,6 +28,7 @@ export function OtpBindPanel({
   bearer,
   remember,
   onConfirmed,
+  onCancel,
 }: {
   /**
    * The bootstrap flow's restricted token (the bindToken returned by login). It is not a session and cannot go into a
@@ -39,6 +42,8 @@ export function OtpBindPanel({
   /** What to do once the first code is verified: the login page goes where it should, the profile page refreshes the
    * profile. */
   onConfirmed: () => Promise<void> | void;
+  /** Optional exit action shown during forced login-step binding so the user can return to sign in. */
+  onCancel?: () => void;
 }) {
   const { t } = useTranslation();
   const [uri, setUri] = useState('');
@@ -83,6 +88,7 @@ export function OtpBindPanel({
   const secret = new URL(uri || 'otpauth://x').searchParams.get('secret') ?? '';
 
   const confirm = async () => {
+    if (busy || code.length < OTP_LENGTH) return;
     setBusy(true);
     try {
       unwrap(
@@ -110,7 +116,7 @@ export function OtpBindPanel({
         {uri ? (
           <QRCodeSVG value={uri} size={160} />
         ) : (
-          <div className="size-40" />
+          <Skeleton className="size-40 rounded-md" />
         )}
       </div>
       <Field>
@@ -122,24 +128,25 @@ export function OtpBindPanel({
             value={secret}
             className="font-mono text-xs tracking-tight"
           />
-          <Button
-            type="button"
+          <CopyButton
+            value={secret}
             variant="outline"
+            size="default"
             disabled={!secret}
-            onClick={() => {
-              void navigator.clipboard?.writeText(secret).catch(() => {});
-            }}
-          >
-            {t('otp.copy')}
-          </Button>
+            copyLabel={t('otp.copy')}
+            copiedLabel={t('otp.copied')}
+            failedLabel={t('otp.copyFailed')}
+          />
         </div>
       </Field>
-      {/* A form so Enter in the code input confirms; a disabled submit button blocks Enter as well. */}
+      {/* A form so Enter in the code input confirms; guard length/busy too because single-input forms can submit on
+          Enter even when the submit button is disabled. */}
       <form
         noValidate
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy || code.length < OTP_LENGTH) return;
           void confirm();
         }}
       >
@@ -155,6 +162,16 @@ export function OtpBindPanel({
         >
           {t('otp.confirm')}
         </Button>
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            onClick={onCancel}
+          >
+            {t('otp.backToLogin')}
+          </Button>
+        ) : null}
       </form>
     </div>
   );

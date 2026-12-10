@@ -37,11 +37,11 @@ export type FilterFieldsOf<L extends { fields: ListFields }> = FilterField<
  * "List page URL and pagination".
  *
  * **The query follows the page's own state; the URL is only kept in sync**: the applied filter conditions are local
- * state here, and the query, paging and result set derive from it. Only "Search" and "Reset" change it, and they write
- * it to the URL (adding a history entry). The URL decides the conditions in only two cases, both handled like a first
- * open (restore the conditions from the URL, go to page 1, fetch): the first open of the page, and a URL change not
- * made by a search (back/forward, clicking this page's link in the sidebar, editing the address bar). Going back
- * therefore returns to the previous search's conditions.
+ * state here, and the query, paging and result set derive from it. Filter changes apply immediately (replacing the
+ * current URL history entry so instant filtering does not pollute Back). The URL decides the conditions in only two
+ * cases, both handled like a first open (restore the conditions from the URL, go to page 1, fetch): the first open
+ * of the page, and a URL change not made by this page (back/forward, clicking this page's link in the sidebar, editing
+ * the address bar). Going back therefore returns to the previous view cleanly.
  *
  * `route` only needs the two methods `useSearch`/`useNavigate`: a loose structural constraint instead of importing the
  * concrete type generated for the route. When a call site passes the real `Route` (from TanStack file routing), its
@@ -55,6 +55,7 @@ export function useList<F extends ListFields, T>(
     useSearch: () => ListSearch;
     useNavigate: () => (opts: {
       search: <S extends object>(prev: S) => S;
+      replace?: boolean;
     }) => unknown;
   },
 ) {
@@ -118,16 +119,16 @@ export function useList<F extends ListFields, T>(
   );
   const { refetch } = query;
   // When a fetch fails the table shows the failed state, and the pager still uses the last total so users can page
-  // back.
-  const lastTotal = useRef(0);
+  // back. Starts undefined until the first query arrives so the initial skeleton does not show a false "Total 0".
+  const lastTotal = useRef<number | undefined>(undefined);
   if (query.data) lastTotal.current = toTotal(query.data.total);
   // On reopen the conditions and page may be unchanged, so the query key is too; refetch explicitly.
   useEffect(() => {
     if (state.revision > 0) void refetch({ cancelRefetch: false });
   }, [state.revision, refetch]);
 
-  // "Search" / "Reset": if the conditions changed, update the list state and write it to the URL; if not, stay on the
-  // current page and refetch. A click should always have an effect.
+  // Filter submission (instant/debounced change, Enter, or reset): if the conditions changed, update the list state
+  // and sync to the URL; if not, stay on the current page and refetch so an explicit Enter still refreshes.
   const submit = (patch: Record<string, unknown>) => {
     const search = list.route.validateSearch.parse({
       ...state.applied,
@@ -141,6 +142,7 @@ export function useList<F extends ListFields, T>(
     setState(next);
     void navigate({
       search: (prev) => ({ ...prev, ...resetUrlPatch(list.fields), ...search }),
+      replace: true,
     });
   };
 
@@ -184,6 +186,8 @@ export function useList<F extends ListFields, T>(
       onPageChange: (page: number) => dispatch({ type: 'pageChanged', page }),
       onPageSizeChange: (pageSize: number) =>
         dispatch({ type: 'pageSizeChanged', pageSize }),
+      hasActiveFilters: Object.values(values).some((v) => v !== ''),
+      onResetFilters: () => submit(resetUrlPatch(list.fields)),
       resultSetKey: resultSetKey(list.fields, state),
       ...(list.getRowId ? { getRowId: list.getRowId } : {}),
     },

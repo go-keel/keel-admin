@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { PermCode } from '@/generated/perm-code';
 import {
   currentPageOf,
+  documentTitleOf,
   pageTitleKey,
   routeLayersOf,
   viewTitleKey,
@@ -103,5 +104,17 @@ describe('currentPageOf', () => {
     expect(
       currentPageOf([{ pathname: '/login', staticData: {} }]),
     ).toBeUndefined();
+  });
+});
+
+describe('documentTitleOf', () => {
+  it('joins inner-to-outer titles before the brand and returns brand alone when untitled', () => {
+    const tr = (key: string | undefined, fallback: string) => key ?? fallback;
+    expect(
+      documentTitleOf(router.matchRoutes('/orders/returns'), 'Keel', tr),
+    ).toBe('orders.returns · orders · Keel');
+    expect(
+      documentTitleOf([{ pathname: '/login', staticData: {} }], 'Keel', tr),
+    ).toBe('Keel');
   });
 });

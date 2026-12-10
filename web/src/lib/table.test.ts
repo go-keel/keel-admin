@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACTIONS_COLUMN_ID,
+  columnIdOf,
+  columnWidthDefsOf,
+  FALLBACK_COLUMN_WIDTH,
   inlineCount,
+  isFitContentColumn,
+  mergeEffectiveSizing,
   nextBatchOffset,
   PAGE_SIZES,
   pageCount,
   pageWindow,
   parseColumnWidths,
+  pinnedEdgeColumns,
   rememberColumnWidths,
+  resolveColumnPinning,
   restoreColumnWidths,
   sameColumnWidths,
   scrollEdges,
@@ -237,5 +245,73 @@ describe('scrollEdges', () => {
   it('handles negative RTL scrollLeft offsets', () => {
     expect(scrollEdges(-150, 800, 1200)).toEqual({ start: true, end: true });
     expect(scrollEdges(-400, 800, 1200)).toEqual({ start: true, end: false });
+  });
+});
+
+describe('isFitContentColumn & columnWidthDefsOf', () => {
+  it('enables fitContent by default for unsized actions columns and excludes them from width memory defs', () => {
+    const cols = [
+      { id: 'id', size: 80 },
+      { accessorKey: 'name' },
+      { id: ACTIONS_COLUMN_ID },
+      { id: 'customActions', size: 120 },
+      { id: 'explicitOptOut', meta: { fitContent: false } },
+      { id: 'status', size: 100, meta: { fitContent: true } },
+    ];
+    expect(isFitContentColumn(cols[2]!)).toBe(true);
+    expect(isFitContentColumn(cols[3]!)).toBe(false);
+    expect(isFitContentColumn(cols[4]!)).toBe(false);
+    expect(isFitContentColumn(cols[5]!)).toBe(true);
+    expect(columnIdOf(cols[1]!)).toBe('name');
+
+    expect(columnWidthDefsOf(cols)).toEqual([
+      { id: 'id', size: 80, minSize: 60 },
+      { id: 'name', size: FALLBACK_COLUMN_WIDTH, minSize: 60 },
+      { id: 'customActions', size: 120, minSize: 60 },
+      { id: 'explicitOptOut', size: FALLBACK_COLUMN_WIDTH, minSize: 60 },
+    ]);
+  });
+});
+
+describe('mergeEffectiveSizing, resolveColumnPinning & pinnedEdgeColumns', () => {
+  it('overlays measured fit-content widths onto dragged column sizing', () => {
+    expect(
+      mergeEffectiveSizing({ name: 240 }, { actions: 96, status: 72 }, [
+        'actions',
+      ]),
+    ).toEqual({ name: 240, actions: 96 });
+  });
+
+  it('prepends selection column on desktop and releases pinning on mobile', () => {
+    expect(
+      resolveColumnPinning(
+        { start: ['id'], end: ['actions'] },
+        { selectable: true, selectColumnId: '__select', isMobile: false },
+      ),
+    ).toEqual({ start: ['__select', 'id'], end: ['actions'] });
+
+    expect(
+      resolveColumnPinning(
+        { start: ['id'], end: ['actions'] },
+        { selectable: true, selectColumnId: '__select', isMobile: true },
+      ),
+    ).toEqual({ start: [], end: [] });
+  });
+
+  it('picks the innermost pinned start and end columns when scroll edges are active', () => {
+    const cols = [
+      { id: '__select', pinned: 'start' as const },
+      { id: 'id', pinned: 'start' as const },
+      { id: 'name', pinned: false as const },
+      { id: 'actions', pinned: 'end' as const },
+    ];
+    expect(pinnedEdgeColumns(cols, { start: true, end: true })).toEqual({
+      startEdgeId: 'id',
+      endEdgeId: 'actions',
+    });
+    expect(pinnedEdgeColumns(cols, { start: false, end: false })).toEqual({
+      startEdgeId: undefined,
+      endEdgeId: undefined,
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { XIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, XIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -20,6 +20,7 @@ import {
   formatDateTime,
   formatTimeZoneShortName,
 } from '@/lib/timezone';
+import { cn } from '@/lib/utils';
 
 /**
  * A titled group of content inside drawers and form dialogs: the groups of a form in one scroll need a readable
@@ -28,17 +29,27 @@ import {
 export function TitledGroup({
   title,
   hint,
+  extra,
+  className,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   hint?: string;
+  /** Optional right-aligned header slot (count badge, View-all link, Copy button). */
+  extra?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 py-2">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="font-medium text-sm">{title}</h3>
-        {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
+    <section className={cn('flex flex-col gap-3 py-2', className)}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="font-medium text-sm">{title}</h3>
+          {hint ? (
+            <p className="text-muted-foreground text-xs">{hint}</p>
+          ) : null}
+        </div>
+        {extra ? <div className="shrink-0">{extra}</div> : null}
       </div>
       {children}
     </section>
@@ -80,20 +91,149 @@ export function LoginAttempts({
   );
 }
 
-/** One row of read-only information: label on the left, value on the right, listed row by row in a `<dl>`. A missing
- * value shows "—". */
+/**
+ * Responsive read-only key/value grid (`<dl>`). Use `columns={1}` for compact inline rows, or `columns={2 | 3}` on
+ * desktop drawers to eliminate long vertical scrolls on large screens.
+ */
+export function DetailList({
+  columns = 1,
+  className,
+  children,
+}: {
+  columns?: 1 | 2 | 3;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (columns === 1) {
+    return (
+      <dl className={cn('flex flex-col gap-3 text-sm', className)}>
+        {children}
+      </dl>
+    );
+  }
+  return (
+    <dl
+      data-layout="grid"
+      className={cn(
+        'grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2',
+        columns === 3 && 'xl:grid-cols-3',
+        className,
+      )}
+    >
+      {children}
+    </dl>
+  );
+}
+
+/**
+ * One item of read-only information inside `<DetailList>` or `<dl>`: horizontal `label | value` in 1-column lists,
+ * switching automatically to stacked `label / value` inside multi-column `DetailList` grids. Pass `span="full"` for
+ * long multi-badge or allowlist values. A missing value shows "-".
+ */
 export function DetailRow({
   label,
   value,
+  span,
 }: {
   label: string;
   value: ReactNode;
+  span?: 'full';
 }) {
   return (
-    <div className="grid grid-cols-[8rem_1fr] gap-2">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{value || '-'}</dd>
+    <div
+      className={cn(
+        'grid grid-cols-[7.5rem_1fr] items-baseline gap-x-3 gap-y-1 [[data-layout=grid]_&]:flex [[data-layout=grid]_&]:flex-col [[data-layout=grid]_&]:gap-1',
+        span === 'full' && 'sm:col-span-2 xl:col-span-full',
+      )}
+    >
+      <dt className="text-muted-foreground [[data-layout=grid]_&]:text-xs">
+        {label}
+      </dt>
+      <dd className="min-w-0 break-words">{value || '-'}</dd>
     </div>
+  );
+}
+
+/**
+ * Indeterminate state of group checkboxes: shadcn's Checkbox draws only the tick, so Base UI's `data-indeterminate`
+ * attribute is styled here to draw a centered dash without editing generated `components/ui/checkbox.tsx`.
+ */
+export const INDETERMINATE_CHECKBOX =
+  "data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:[&_svg]:hidden data-indeterminate:before:absolute data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:rounded-full data-indeterminate:before:bg-current data-indeterminate:before:content-['']";
+
+/** Compact copy button for raw payloads, IDs, codes, or setup secrets. */
+export function CopyButton({
+  value,
+  variant = 'ghost',
+  size = 'xs',
+  disabled,
+  copyLabel,
+  copiedLabel,
+  failedLabel,
+  className,
+}: {
+  value: string;
+  variant?: React.ComponentProps<typeof Button>['variant'];
+  size?: React.ComponentProps<typeof Button>['size'];
+  disabled?: boolean;
+  copyLabel?: string;
+  copiedLabel?: string;
+  failedLabel?: string;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const copyText = copyLabel ?? t('action.copy');
+  const copiedText = copiedLabel ?? t('action.copied');
+  const failedText = failedLabel ?? t('action.copyFailed');
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopy = async () => {
+    if (!navigator.clipboard?.writeText) {
+      toast.error(failedText);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+    } catch {
+      toast.error(failedText);
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      size={size}
+      disabled={disabled}
+      className={cn(
+        variant === 'ghost' &&
+          'min-w-16 text-muted-foreground hover:text-foreground',
+        className,
+      )}
+      onClick={() => void handleCopy()}
+    >
+      {copied ? (
+        <>
+          <CheckIcon />
+          {copiedText}
+        </>
+      ) : (
+        <>
+          <CopyIcon />
+          {copyText}
+        </>
+      )}
+      <span className="sr-only" aria-live="polite">
+        {copied ? copiedText : ''}
+      </span>
+    </Button>
   );
 }
 
@@ -346,7 +486,7 @@ export function IpTagInput({
       </Combobox>
       {/* The form reports a bad entry on submit; until then, say right away why the text did not become a tag. */}
       {bad !== undefined && !invalid ? (
-        <p className="text-destructive text-sm">
+        <p role="alert" className="text-destructive text-sm">
           {t('field.ipInvalid', { entry: bad })}
         </p>
       ) : null}

@@ -1,6 +1,10 @@
 import { languages } from '@/languages';
 import { shell } from '@/shell';
-import { readPreference, writePreference } from './preference';
+import {
+  readPreference,
+  resolveShellControl,
+  writePreference,
+} from './preference';
 
 export type SupportedLocale = (typeof languages)[number]['code'];
 
@@ -66,18 +70,22 @@ const browserLocales = (): readonly string[] =>
       ? navigator.languages
       : [navigator.language];
 
+const isSupportedLocale = (value: unknown): value is SupportedLocale =>
+  typeof value === 'string' &&
+  SUPPORTED_LOCALES.includes(value as SupportedLocale);
+
 /**
  * Initial language for i18next. Fixed mode ignores the manual choice and the browser language; the Accept-Language
  * request header is derived from getLocale(), so the server-side i18n is locked as well, with no second change needed.
  */
 export const resolveInitialLocale = (): SupportedLocale =>
-  shell.locale.state === 'fixed'
-    ? shell.locale.value
-    : resolveSupportedLocale(
-        readStored(),
-        browserLocales(),
-        shell.locale.default,
-      );
+  resolveShellControl(shell.locale, readStored(), {
+    isValid: isSupportedLocale,
+    fallback: FALLBACK_LOCALE,
+    label: 'locale',
+    parseStored: (raw) => matchLanguage(raw, SUPPORTED_LOCALES),
+    resolveUnset: () => resolveSupportedLocale(null, browserLocales()),
+  });
 
 export const persistLocale = (locale: SupportedLocale): void => {
   writePreference(STORAGE_KEY, locale);

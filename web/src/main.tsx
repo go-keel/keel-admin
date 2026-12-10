@@ -5,12 +5,11 @@ import { createRoot } from 'react-dom/client';
 import { NotFound, ServerError } from '@/components/exception';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { setSessionKilledHandler } from '@/lib/api';
 import { resolveBrand } from '@/lib/brand';
 import '@/lib/i18n';
 import '@/timezones';
-import { clearPreview } from '@/lib/preview';
 import { queryClient } from '@/lib/query';
+import { setLoginNavigator } from '@/lib/session';
 import { initTheme } from '@/lib/theme';
 import '@/styles/index.css';
 import { routeTree } from './routeTree.gen';
@@ -47,20 +46,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
-// On session invalidation clear cached identity/preview state before navigating through the router, so pressing Back
-// cannot re-enter the authenticated shell with a stale profile.
-setSessionKilledHandler((redirect) => {
-  clearPreview();
-  queryClient.clear();
-  void router.navigate({ to: '/login', search: { redirect }, replace: true });
-});
+setLoginNavigator((redirect) =>
+  router.navigate({
+    to: '/login',
+    search: redirect ? { redirect } : undefined,
+    replace: true,
+  }),
+);
 
 await resolveBrand();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
+      <TooltipProvider delay={250}>
         <RouterProvider router={router} />
       </TooltipProvider>
     </QueryClientProvider>

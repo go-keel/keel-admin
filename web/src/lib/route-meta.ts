@@ -74,6 +74,23 @@ export const currentPageOf = (
 };
 
 /**
+ * Computes the browser tab title from matched route layers: inner-to-outer `titleKey`s joined by ` · `, followed by
+ * the brand name. Pages without a title (such as `/login`) resolve to the brand name alone.
+ */
+export const documentTitleOf = (
+  matches: readonly { pathname: string; staticData: RouteMeta }[],
+  brand: string,
+  translate: (key: string | undefined, fallback: string) => string,
+): string => {
+  const page = matches
+    .filter((m) => m.staticData.titleKey)
+    .map((m) => translate(m.staticData.titleKey, m.pathname))
+    .reverse()
+    .join(' · ');
+  return page ? `${page} · ${brand}` : brand;
+};
+
+/**
  * The metadata layers a URL matches. `undefined` means exactly **no such route**: favorites filtering relies on it to
  * tell "route deleted" from "route exists but has no staticData (= public)".
  *

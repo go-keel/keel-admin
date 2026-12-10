@@ -3,6 +3,8 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
@@ -16,6 +18,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { QueryLike } from '@/lib/load-state';
+import {
+  isPrimarySubmitShortcut,
+  shouldBlockPointerDismissal,
+} from '@/lib/step-up';
 import { cn } from '@/lib/utils';
 import { KeepLastOpen } from './keep-last-open';
 import {
@@ -31,8 +37,12 @@ import {
   useStepUp,
 } from './shared';
 
-/** Lets the form in the current section of a section dialog report whether it has unsaved changes. */
-const SectionDirtyContext = createContext<(dirty: boolean) => void>(() => {});
+/** Lets the form in the current section report unsaved changes, busy state, and active step-up prompts. */
+const SectionStateContext = createContext<{
+  setDirty: (dirty: boolean) => void;
+  setBusy: (busy: boolean) => void;
+  setStepUpActive: (active: boolean) => void;
+}>({ setDirty: () => {}, setBusy: () => {}, setStepUpActive: () => {} });
 
 /**
  * Section dialog: the large dialog with section navigation, for sections that are **independent topics**, each with
@@ -41,8 +51,9 @@ const SectionDirtyContext = createContext<(dirty: boolean) => void>(() => {});
  *
  * Only the current section is mounted: switching away drops its unsaved edits and the next visit starts from fresh
  * values. So leaving a section whose `SectionForm` has unsaved changes, by switching or by closing, first asks whether
- * to discard them. A click outside does not close it, as with the form dialog. Open/closed and the current section
- * are page state, not in the URL; every open starts on the first section.
+ * to discard them. Clicking outside closes the dialog when unchanged, and is ignored once the current section is
+ * edited, matching `FormDialog`. Open/closed and the current section are page state, not in the URL; every open starts
+ * on the first section.
  */
 export function SectionDialog({
   open,
@@ -59,6 +70,8 @@ export function SectionDialog({
 }) {
   const [active, setActive] = useState(sections[0]?.id ?? '');
   const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [stepUpActive, setStepUpActive] = useState(false);
   // The leave waiting for "discard?": a section to switch to, or null to close.
   const [leaving, setLeaving] = useState<{ to: string | null } | null>(null);
 
@@ -66,18 +79,24 @@ export function SectionDialog({
   useEffect(() => {
     if (open) {
       setActive(sections[0]?.id ?? '');
+      setBusy(false);
+      setStepUpActive(false);
       setLeaving(null);
     }
   }, [open]);
 
   const leave = (to: string | null) => {
-    if (to === active) return;
+    if (busy || stepUpActive || to === active) return;
     if (dirty) setLeaving({ to });
     else if (to === null) onClose();
     else setActive(to);
   };
 
   const current = sections.find((s) => s.id === active) ?? sections[0];
+  const stateValue = useMemo(
+    () => ({ setDirty, setBusy, setStepUpActive }),
+    [],
+  );
 
   return (
     <Dialog
@@ -85,7 +104,12 @@ export function SectionDialog({
       onOpenChange={(next) => {
         if (!next) leave(null);
       }}
-      disablePointerDismissal
+      disablePointerDismissal={shouldBlockPointerDismissal({
+        dirty,
+        busy,
+        asking: stepUpActive,
+        confirming: leaving !== null,
+      })}
     >
       <DialogContent
         className={cn(
@@ -108,9 +132,9 @@ export function SectionDialog({
               key={current?.id}
               className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
             >
-              <SectionDirtyContext.Provider value={setDirty}>
+              <SectionStateContext.Provider value={stateValue}>
                 {current?.content}
-              </SectionDirtyContext.Provider>
+              </SectionStateContext.Provider>
             </div>
           </div>
         </KeepLastOpen>
@@ -155,7 +179,9 @@ export function SectionForm<T extends FieldValues, R>({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const setDirty = useContext(SectionDirtyContext);
+  const formRef = useRef<HTMLFormElement>(null);
+  const { setDirty, setBusy, setStepUpActive } =
+    useContext(SectionStateContext);
   const step = useStepUp({
     needOtp,
     open: true,
@@ -167,6 +193,14 @@ export function SectionForm<T extends FieldValues, R>({
   const { isDirty } = form.formState;
   useEffect(() => setDirty(isDirty), [isDirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
+  useEffect(() => setBusy(step.busy), [step.busy, setBusy]);
+  useEffect(() => () => setBusy(false), [setBusy]);
+  const stepUpActive = step.asking || step.hasCode;
+  useEffect(
+    () => setStepUpActive(stepUpActive),
+    [stepUpActive, setStepUpActive],
+  );
+  useEffect(() => () => setStepUpActive(false), [setStepUpActive]);
 
   const state = bodyState(queries, busy);
   const submit = form.handleSubmit((values) =>
@@ -176,9 +210,22 @@ export function SectionForm<T extends FieldValues, R>({
   return (
     <>
       <form
+        ref={formRef}
         noValidate
         className="flex flex-col gap-4"
         onSubmit={(e) => void submit(e)}
+        onKeyDown={(e) => {
+          if (
+            isPrimarySubmitShortcut(e) &&
+            state === 'ready' &&
+            !step.busy &&
+            !step.blocked &&
+            !step.asking
+          ) {
+            e.preventDefault();
+            formRef.current?.requestSubmit();
+          }
+        }}
       >
         <FormBody state={state} queries={queries} notice={step.notice}>
           {children}

@@ -5,18 +5,17 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { ServerError } from '@/components/exception';
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { ShellNavProvider } from '@/components/shell-nav-context';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProfile } from '@/hooks/use-profile';
 import { isSessionKilled } from '@/lib/api';
 import type { Profile } from '@/lib/perm';
 import { profileQueryOptions, systemInfoQueryOptions } from '@/lib/query';
 import { canEnter } from '@/lib/route-meta';
-import { getSidebarOpen, setSidebarOpen } from '@/lib/sidebar';
 import { setBusinessTimeZone } from '@/lib/timezone';
 import { reloadIfUpdatePending } from '@/lib/update';
 import { cn } from '@/lib/utils';
@@ -74,41 +73,28 @@ function AppShell() {
     reloadIfUpdatePending(pathname);
   }, [pathname]);
   useRecheckGateOnProfileChange();
-  // Collapse state is controlled: shell preferences all live in localStorage, not the cookie built into SidebarProvider
-  // (see lib/sidebar.ts).
-  const [sidebarOpen, setOpen] = useState(getSidebarOpen);
 
   return (
-    <SidebarProvider
-      open={sidebarOpen}
-      onOpenChange={(open) => {
-        setOpen(open);
-        setSidebarOpen(open);
-      }}
-      // The style prop documented by shadcn: wire --sidebar-width to a variable that styles/ can override per language
-      // (still 16rem by default), without changing components/ui/sidebar.tsx itself.
-      style={
-        {
-          '--sidebar-width': 'var(--keel-sidebar-width, 16rem)',
-        } as React.CSSProperties
-      }
-    >
-      <AppSidebar />
-      {/* min-w-0: SidebarInset is a flex item; the default `min-width: auto` lets its widest descendant stretch it, so
-          a wide table pushes out a horizontal scrollbar for the **whole page** instead of scrolling in its own
-          container. */}
-      <SidebarInset className="min-w-0">
-        <AppHeader />
-        <div
-          className={cn(
-            'p-4 md:p-6',
-            shell.layout.contentFullWidth || 'mx-auto w-full max-w-6xl',
-          )}
-        >
-          <Outlet />
+    <ShellNavProvider>
+      {/* Fixed frame architecture: full-height left sidebar (`AppSidebar`) + right column stacking top bar
+          (`AppHeader`) over the content area (`main`). */}
+      <div className="flex min-h-dvh w-full bg-background text-foreground">
+        <AppSidebar />
+        {/* min-w-0 keeps the flex column bounded so wide tables scroll inside their own container rather than
+            widening the entire viewport. */}
+        <div className="flex min-w-0 flex-1 flex-col bg-background">
+          <AppHeader />
+          <main
+            className={cn(
+              'min-w-0 flex-1 p-4 md:p-6',
+              shell.layout.contentFullWidth || 'mx-auto w-full max-w-6xl',
+            )}
+          >
+            <Outlet />
+          </main>
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+      </div>
+    </ShellNavProvider>
   );
 }
 

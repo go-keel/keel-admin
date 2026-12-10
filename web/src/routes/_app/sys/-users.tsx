@@ -9,16 +9,19 @@ import {
   ActionDialog,
   FormDialog,
   ResourceSheet,
+  SheetActionFooter,
 } from '@/components/containers';
 import { PasswordInput } from '@/components/credential-inputs';
 import { DataRegion } from '@/components/data-region';
 import {
   AvatarField,
   DateTimeText,
+  DetailList,
   DetailRow,
   IpTagInput,
   IpTags,
   LoginAttempts,
+  StatusBadge,
   TitledGroup,
 } from '@/components/fields';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldLabel,
   FieldLegend,
@@ -40,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import { usePerm, useProfile } from '@/hooks/use-profile';
 import { loginLogList } from '@/lib/audit';
 import { deptOptionsQueryOptions } from '@/lib/depts';
@@ -54,6 +59,7 @@ import {
 import { flattenTree, indentLabel } from '@/lib/tree';
 import {
   assignableRolesQueryOptions,
+  isSelfBlocked,
   resetPassword,
   saveUser,
   setUserRoot,
@@ -422,69 +428,107 @@ export function UserDetail({
   open,
   id,
   onClose,
+  onEdit,
 }: {
   open: boolean;
   id?: string;
   onClose: () => void;
+  onEdit?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const can = usePerm();
   const me = useProfile();
   const detail = useQuery(userDetailQueryOptions(id ?? ''));
+  const data = detail.data;
+  const canEdit = Boolean(
+    data && id && onEdit && can('sys:account:update') && !isSelfBlocked(me, id),
+  );
 
   return (
-    <ResourceSheet open={open} onClose={onClose} title={t('action.detail')}>
+    <ResourceSheet
+      open={open}
+      onClose={onClose}
+      title={
+        data
+          ? data.nickname || data.username || t('action.detail')
+          : t('action.detail')
+      }
+      description={
+        data?.nickname && data.username ? (
+          <span className="font-mono text-xs">@{data.username}</span>
+        ) : undefined
+      }
+      badges={
+        data ? (
+          <>
+            {/* Same rule as the list: the super admin badge is shown only to root. */}
+            {me.isRoot && data.isRoot ? <Badge>{t('users.root')}</Badge> : null}
+            <StatusBadge tone={data.status === 1 ? 'ok' : 'danger'}>
+              {data.status === 1 ? t('users.enabled') : t('users.disabled')}
+            </StatusBadge>
+          </>
+        ) : undefined
+      }
+      footer={
+        canEdit && id ? (
+          <SheetActionFooter onClose={onClose} onAction={() => onEdit?.(id)} />
+        ) : undefined
+      }
+    >
       <DataRegion query={detail}>
         {(data) => (
-          <dl className="flex flex-col gap-3 text-sm">
-            <DetailRow label={t('users.username')} value={data.username} />
-            <DetailRow label={t('users.nickname')} value={data.nickname} />
+          <DetailList columns={2}>
             <DetailRow label={t('field.email')} value={data.email} />
             <DetailRow label={t('field.phone')} value={data.phone} />
             <DetailRow label={t('users.dept')} value={data.deptName} />
             <DetailRow
-              label={t('users.roles')}
-              value={
-                <div className="flex flex-wrap gap-1">
-                  {/* Same rule as the list: the super admin badge is shown only to root. */}
-                  {me.isRoot && data.isRoot ? (
-                    <Badge>{t('users.root')}</Badge>
-                  ) : null}
-                  {(data.roles ?? []).map((r) => (
-                    <Badge
-                      key={r.id}
-                      variant={r.disabled ? 'outline' : 'secondary'}
-                    >
-                      {r.name}
-                      {r.disabled ? ` · ${t('users.disabled')}` : null}
-                    </Badge>
-                  ))}
-                </div>
-              }
-            />
-            <DetailRow
-              label={t('users.status')}
-              value={
-                data.status === 1 ? t('users.enabled') : t('users.disabled')
-              }
+              label={t('table.createdAt')}
+              value={<DateTimeText value={data.createdAt} />}
             />
             <DetailRow
               label={t('users.otp')}
               value={
-                data.otpBound ? t('users.otpBound') : t('users.otpUnbound')
+                <StatusBadge
+                  tone={
+                    data.otpBound ? 'ok' : data.otpForced ? 'danger' : 'muted'
+                  }
+                >
+                  {data.otpBound
+                    ? t('users.otpBound')
+                    : data.otpForced
+                      ? t('users.otpForcedUnbound')
+                      : t('users.otpUnbound')}
+                </StatusBadge>
               }
             />
             <DetailRow
+              label={t('users.roles')}
+              value={
+                (data.roles ?? []).length === 0 ? (
+                  '-'
+                ) : (
+                  <div className="flex flex-wrap gap-1">
+                    {(data.roles ?? []).map((r) => (
+                      <Badge
+                        key={r.id}
+                        variant={r.disabled ? 'outline' : 'secondary'}
+                      >
+                        {r.name}
+                        {r.disabled ? ` · ${t('users.disabled')}` : null}
+                      </Badge>
+                    ))}
+                  </div>
+                )
+              }
+            />
+            <DetailRow
+              span="full"
               label={t('field.ipWhitelist')}
               value={
                 data.ipWhitelist ? <IpTags value={data.ipWhitelist} /> : '-'
               }
             />
-            <DetailRow
-              label={t('table.createdAt')}
-              value={<DateTimeText value={data.createdAt} />}
-            />
-          </dl>
+          </DetailList>
         )}
       </DataRegion>
       {/* Login logs have their own view code: without it this section is not rendered, so opening the drawer does not
@@ -511,34 +555,42 @@ function RecentLogins({ userId }: { userId: string }) {
   );
 
   return (
-    <TitledGroup title={t('users.recentLogins')}>
-      <DataRegion query={logins}>
-        {(data) => <LoginAttempts items={data.items ?? []} />}
-      </DataRegion>
-      <Button
-        variant="link"
-        size="sm"
-        className="self-start px-0"
-        nativeButton={false}
-        render={
-          <a
-            // Generated by the router from the login log page's definition; a wrong key fails to compile, so do not
-            // hand-build it.
-            href={
-              router.buildLocation({
-                to: '/sys/login-logs',
-                search: { userId },
-              }).href
+    <>
+      <Separator className="my-5" />
+      <TitledGroup
+        title={t('users.recentLogins')}
+        className="py-0"
+        extra={
+          <Button
+            variant="link"
+            size="xs"
+            className="h-auto px-0"
+            nativeButton={false}
+            render={
+              <a
+                // Generated by the router from the login log page's definition; a wrong key fails to compile, so do not
+                // hand-build it.
+                href={
+                  router.buildLocation({
+                    to: '/sys/login-logs',
+                    search: { userId },
+                  }).href
+                }
+                target="_blank"
+                rel="noopener"
+              />
             }
-            target="_blank"
-            rel="noopener"
-          />
+          >
+            {t('action.viewAll')}
+            <ExternalLinkIcon />
+          </Button>
         }
       >
-        {t('action.viewAll')}
-        <ExternalLinkIcon />
-      </Button>
-    </TitledGroup>
+        <DataRegion query={logins}>
+          {(data) => <LoginAttempts items={data.items ?? []} />}
+        </DataRegion>
+      </TitledGroup>
+    </>
   );
 }
 
@@ -562,9 +614,11 @@ export function UserActionDialog({
   const { t } = useTranslation();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [pwdBlurred, setPwdBlurred] = useState(false);
   // Shown once the second entry can no longer become the first: while it is still a prefix, it is unfinished, not
   // wrong. Confirm stays disabled until the two are equal.
   const mismatch = !password.startsWith(confirm);
+  const tooShort = pwdBlurred && password.length > 0 && password.length < 8;
 
   // Switching action clears the new password typed last time: keeping it would fill one account's password into
   // another.
@@ -572,6 +626,7 @@ export function UserActionDialog({
     if (pending) {
       setPassword('');
       setConfirm('');
+      setPwdBlurred(false);
     }
   }, [pending]);
 
@@ -600,15 +655,16 @@ export function UserActionDialog({
         : pending?.kind === 'root'
           ? t(revoking ? 'users.rootRevoked' : 'users.rootGranted', { name })
           : undefined;
+  const actionTitle =
+    pending?.kind === 'root'
+      ? t(revoking ? 'users.revokeRoot' : 'users.grantRoot')
+      : t(`users.${pending?.kind ?? 'kick'}`);
   return (
     <ActionDialog
       open={pending !== undefined}
       onOpenChange={(next) => next || onClose()}
-      title={
-        pending?.kind === 'root'
-          ? t(revoking ? 'users.revokeRoot' : 'users.grantRoot')
-          : t(`users.${pending?.kind ?? 'kick'}`)
-      }
+      title={actionTitle}
+      confirmLabel={actionTitle}
       description={
         pending?.kind === 'root'
           ? t(revoking ? 'users.revokeRootHint' : 'users.grantRootHint', {
@@ -633,7 +689,7 @@ export function UserActionDialog({
     >
       {pending?.kind === 'reset_pwd' ? (
         <>
-          <Field>
+          <Field data-invalid={tooShort}>
             <FieldLabel htmlFor="new-password">
               {t('users.newPassword')}
             </FieldLabel>
@@ -641,9 +697,15 @@ export function UserActionDialog({
               id="new-password"
               autoComplete="new-password"
               aria-required
+              aria-invalid={tooShort}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => setPwdBlurred(true)}
             />
+            <FieldDescription>{t('users.newPasswordHint')}</FieldDescription>
+            {tooShort ? (
+              <FieldError>{t('form.tooShort', { min: 8 })}</FieldError>
+            ) : null}
           </Field>
           <Field data-invalid={mismatch}>
             <FieldLabel htmlFor="confirm-new-password">

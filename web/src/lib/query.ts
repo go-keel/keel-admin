@@ -2,7 +2,6 @@ import { QueryClient, queryOptions } from '@tanstack/react-query';
 import type { components } from '@/generated/openapi';
 import { api, unwrap } from './api';
 import type { Profile } from './perm';
-import { clearPreview } from './preview';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,7 +25,7 @@ export const queryClient = new QueryClient({
  *
  * Never collected (infinite gcTime): `useProfile` is a suspending read, and once the cache is collected the next read
  * suspends the whole page. Keeping it resident is stated here rather than relying on the sidebar and header happening
- * to read it all the time; logging out still clears it with `queryClient.clear()`.
+ * to read it all the time; logging out still clears it with `clearSessionCache()`.
  */
 export const profileQueryOptions = queryOptions({
   queryKey: ['sys', 'profile'],
@@ -66,9 +65,31 @@ export const systemInfoQueryOptions = queryOptions({
   gcTime: Number.POSITIVE_INFINITY,
 });
 
-/** Explicit logout. The cookie is httpOnly, so only the server can clear it. */
-export async function logout(): Promise<void> {
-  await api.POST('/v1/sys/auth/logout', { body: {} });
-  clearPreview();
-  queryClient.clear();
+const isExactQueryKey = (
+  key: readonly unknown[],
+  target: readonly unknown[],
+): boolean =>
+  key.length === target.length && target.every((part, i) => key[i] === part);
+
+/**
+ * Drops all cached session-bound queries after leaving the authenticated shell so the next user never sees stale data,
+ * while keeping login-meta so `/login` does not re-fetch it needlessly.
+ */
+export function clearSessionCache(): void {
+  queryClient.removeQueries({
+    predicate: (q) =>
+      !isExactQueryKey(q.queryKey, loginMetaQueryOptions.queryKey),
+  });
+}
+
+/**
+ * Refetches cached data whose labels are translated by the server when the UI language changes, excluding
+ * non-translatable bootstrap queries so offline language switches do not emit spurious errors.
+ */
+export function invalidateTranslatableQueries(): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (query) =>
+      !isExactQueryKey(query.queryKey, loginMetaQueryOptions.queryKey) &&
+      !isExactQueryKey(query.queryKey, systemInfoQueryOptions.queryKey),
+  });
 }

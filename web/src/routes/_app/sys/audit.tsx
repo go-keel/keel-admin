@@ -5,14 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { ResourceSheet } from '@/components/containers';
 import { DataRegion } from '@/components/data-region';
 import { DataTable, type DataTableColumn } from '@/components/data-table';
-import { DateTimeText } from '@/components/fields';
+import { CopyButton, DateTimeText } from '@/components/fields';
 import { FilterBar, type FilterOption } from '@/components/filter-bar';
 import { RowActions } from '@/components/row-actions';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useList } from '@/hooks/use-list';
 import {
   type AuditLogListItem,
@@ -82,8 +85,13 @@ function AuditPage() {
                   auditActionOptions(groups, draft.targetType),
                 load: actions,
               },
-              { key: 'targetId', label: t('audit.targetId'), type: 'input' },
-              { key: 'ip', label: 'IP', type: 'input' },
+              {
+                key: 'targetId',
+                label: t('audit.targetId'),
+                type: 'input',
+                secondary: true,
+              },
+              { key: 'ip', label: 'IP', type: 'input', secondary: true },
               { key: 'created', label: t('audit.range'), type: 'dateRange' },
             ]}
             {...list.filterBar}
@@ -112,20 +120,16 @@ function useAuditColumns(
         // When the operator has been deleted the backend gives empty (audit outlives accounts); fall back to the ID.
         cell: ({ row }) => row.original.operatorName || row.original.operatorId,
       },
-      // Action and target type show the names translated by the server in the request language; the code stays in the
-      // tooltip, useful when matching logs or filtering by code. When an entry is missing the server already falls back
-      // to the code.
+      // Action and target type show the names translated by the server in the request language; raw codes appear in
+      // title attribute and the details sheet.
       {
         id: 'action',
         header: t('audit.action'),
         size: 240,
         cell: ({ row }) => (
-          <Tooltip>
-            <TooltipTrigger render={<span />}>
-              {row.original.actionName || row.original.action}
-            </TooltipTrigger>
-            <TooltipContent>{row.original.action}</TooltipContent>
-          </Tooltip>
+          <span className="block truncate" title={row.original.action}>
+            {row.original.actionName || row.original.action}
+          </span>
         ),
       },
       {
@@ -133,12 +137,9 @@ function useAuditColumns(
         header: t('audit.targetType'),
         meta: { fitContent: true },
         cell: ({ row }) => (
-          <Tooltip>
-            <TooltipTrigger render={<span />}>
-              {row.original.targetName || row.original.targetType}
-            </TooltipTrigger>
-            <TooltipContent>{row.original.targetType}</TooltipContent>
-          </Tooltip>
+          <span title={row.original.targetType}>
+            {row.original.targetName || row.original.targetType}
+          </span>
         ),
       },
       {
@@ -200,10 +201,44 @@ function PayloadSheet({ id, onClose }: { id?: string; onClose: () => void }) {
           ? `${row.actionName || row.action} · ${row.targetName || row.targetType} ${row.targetId}`
           : undefined
       }
+      meta={
+        row ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                <span className="text-muted-foreground">
+                  {t('format.labeled', { label: t('audit.operator') })}{' '}
+                </span>
+                <span className="font-medium">
+                  {row.operatorName || row.operatorId}
+                </span>
+              </span>
+              {row.ip ? (
+                <span className="font-mono text-muted-foreground">
+                  {row.ip}
+                </span>
+              ) : null}
+            </div>
+            {row.createdAt ? (
+              <span className="text-muted-foreground">
+                <DateTimeText value={row.createdAt} />
+              </span>
+            ) : null}
+          </div>
+        ) : query.isPending ? (
+          <Skeleton className="h-4 w-56" />
+        ) : undefined
+      }
     >
       <DataRegion query={query}>
         {(detail) => (
           <div className="flex flex-col gap-4">
+            {detail.action || detail.targetType ? (
+              <div className="flex flex-wrap gap-2 font-mono text-muted-foreground text-xs">
+                {detail.action ? <span>{detail.action}</span> : null}
+                {detail.targetType ? <span>{detail.targetType}</span> : null}
+              </div>
+            ) : null}
             {detail.reason ? (
               <div className="flex flex-col gap-1">
                 <span className="text-muted-foreground text-sm">
@@ -223,15 +258,29 @@ function PayloadSheet({ id, onClose }: { id?: string; onClose: () => void }) {
 function Payload({ raw }: { raw: string }) {
   const { t } = useTranslation();
   let body = raw;
+  let isJson = false;
   try {
-    body = raw ? JSON.stringify(JSON.parse(raw), null, 2) : '';
+    if (raw) {
+      body = JSON.stringify(JSON.parse(raw), null, 2);
+      isJson = true;
+    }
   } catch {
     // Not valid JSON: show it as is; that is itself the evidence to look at.
   }
   return body ? (
-    <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
-      {body}
-    </pre>
+    <Card size="sm" className="gap-0 bg-muted/40 py-0">
+      <CardHeader className="items-center border-b bg-muted/50 py-2 [.border-b]:pb-2">
+        <CardTitle className="font-mono font-normal text-muted-foreground text-xs">
+          {isJson ? 'JSON' : 'RAW'}
+        </CardTitle>
+        <CardAction className="self-center">
+          <CopyButton value={body} />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="p-0">
+        <pre className="overflow-x-auto p-3.5 text-xs">{body}</pre>
+      </CardContent>
+    </Card>
   ) : (
     <p className="text-muted-foreground text-sm">{t('audit.noPayload')}</p>
   );

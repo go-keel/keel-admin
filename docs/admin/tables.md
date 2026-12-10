@@ -19,11 +19,12 @@ kernel.
 
 ## Pinned columns and column widths
 
-**The identity column is pinned left and the actions column pinned right; data columns have explicit numeric widths and
-can be dragged (remembered when `tableKey` is passed), while `actions` columns (by default when `size` is omitted) and
-any bounded column opting into `meta: { fitContent: true }` size themselves in real time to fit their rendered
-content. A tree table pins only the actions column, not the hierarchy column.** The page declares pinning explicitly on
-the table; the shared part does not infer it.
+**The identity column is pinned left and the actions column pinned right (sticky pinning turns off automatically below
+`768px` so mobile scrolling keeps horizontal room); data columns have explicit numeric widths and can be dragged
+(remembered when `tableKey` is passed), while `actions` columns (by default when `size` is omitted) and any bounded
+column opting into `meta: { fitContent: true }` size themselves in real time to fit their rendered content. A tree table
+pins only the actions column, not the hierarchy column.** The page declares pinning explicitly on the table; the shared
+part does not infer it.
 
 - The horizontal offset of a pinned column is computed from the column widths, so **without widths, the pinning you
   wrote silently fails**: no error, no warning, it just does not stick. Data columns missing a `size` (and not using
@@ -43,12 +44,13 @@ the table; the shared part does not infer it.
   or content varies significantly across languages** (`widthFor` in `lib/table.ts`; the language keys are checked
   against the `SupportedLocale` type, so a misspelling fails to compile). A language without its own value falls back
   to the English default, so a language a derived repository adds keeps the English widths on kernel pages, which it
-  cannot edit. Widths in styles (the sidebar and similar) are overridden per language with CSS `:lang()`, not in JS.
+  cannot edit. Widths in styles are overridden per language with CSS `:lang()`, not in JS.
 - **To remember dragged column widths, pass `tableKey` to `DataTable`** (unique across the system, written
   `domain.page`, such as `sys.users`); without it, widths last for the session and reset on refresh. What is stored is
   a preference (in the browser, so it follows the device, not the account), kept per UI language: a drag applies only
   to the language active at the time, and after switching language the widths dragged in that language, or the
-  defaults, are used. Double-clicking the handle restores that column's default for the current language.
+  defaults, are used. Double-clicking the handle or pressing `Enter` / `0` while focused restores that column's default
+  width for the current language.
 - **When you place a table inside your own flex layout, give every flex level `min-w-0`**, or a wide table pushes out
   a page-level scrollbar.
 
@@ -68,16 +70,15 @@ Why these rules:
 - **Per-language widths are measured, never scaled by a ratio**: the length ratio between languages differs by page and
   by button combination, so a fixed ratio leaves some columns wrapping and others too wide. Style widths use `:lang()`
   because a CSS variable is already overridable in CSS; routing them through `shell.ts` would turn style values into
-  props. The mobile sidebar keeps its width: its constant lives inside `components/ui/sidebar.tsx` with no documented
-  override, and that third-party component is not edited; as a full-screen drawer its empty space does not stay in
-  view.
+  props.
 - **Remembering widths is opt-in by `tableKey`** because two tables under one route cannot be told apart
   automatically: mount order shifts under conditional rendering, a signature of the column set breaks when a column is
   added, and ids like `id` or `actions` repeat in every table. Dragged widths are kept per language because the
   defaults already differ per language, and one drag must not override the width measured for another. On read,
   stored widths for columns that no longer exist are dropped and widths are clamped to the column's minimum; a changed
-  default does not override a value the user dragged. The handle also takes the keyboard (arrow keys, Shift for larger
-  steps), since auto-fit is left out in favour of dragging; reset is double-click only.
+  default does not override a value the user dragged. The handle also takes the keyboard (`ArrowLeft`/`ArrowRight`,
+  `Shift` for larger steps, and `Enter` / `0` to reset to the default width), since auto-fit is left out in favour of
+  dragging.
 
 ## What goes in a column
 
@@ -94,9 +95,9 @@ Why these rules:
 - **When a row really has nothing to click (login logs can only be viewed and have no details), there is no actions
   column**, and nothing is pinned on the right.
 - **Whether other columns hold buttons, links or switches is up to the page**, written in `cell`; the kernel makes no
-  promise about them. What happens on click follows the site-wide container rules: a confirmation pops a popover next
-  to the button, a value change opens a dialog whose initial values are fetched from the details
-  (`docs/admin/forms.md`).
+  promise about them. What happens on click follows the site-wide container rules: every confirmation opens a centered
+  `ActionDialog` with a specific verb `confirmLabel`, and a value change opens a `FormDialog` whose initial values are
+  fetched from the details (`docs/admin/forms.md`).
 
 ## Actions column
 
@@ -126,9 +127,11 @@ a group name the user understands at a glance?**
   cannot**. So the same group looks different depending on folding, which the page cannot foresee; the page does not
   pick section or submenu itself, because it does not know whether its cell will be folded. When the exact look
   matters, write the column as JSX in `cell`.
-- **Button colors come only from `tone`**: none is outlined, `positive` is green text with a green border (the action
-  that moves things forward, such as confirm or approve; **at most one per row**), `destructive` has a light red
-  background (dangerous actions). Pages do not set `variant`.
+- **Buttons use borderless `ghost` styling and color comes only from `tone`**: inline row buttons and menu triggers
+  use compact `ghost` buttons (`h-7 px-2`, `size-7` for icon-only `⋯`, with `split` arranged in a tight `gap-0.5` flex
+  row without outer borders) so dense tables carry zero chrome noise. Default tone uses neutral ghost text,
+  `positive` uses green text (at most one per row), and `destructive` uses destructive text; every `confirm` action opens
+  a centered `ActionDialog` regardless of whether it is inline or inside `⋯`. Pages do not set `variant`.
 - **Buttons draw no icon by default**: `button` and `menu` draw one only when given `icon`, and `split` needs
   `showIcon`; none of the kernel's system pages turns it on so button rows stay visually light, with icons appearing
   only in menus.
@@ -142,8 +145,12 @@ a group name the user understands at a glance?**
 
 ## What the shared table parts do and do not do
 
-The kernel's shared table parts do only this: the list page's card shell, pinned columns, column width dragging, row
-selection, server-side pagination, the loading skeleton and empty state, the row actions column, and tree rows.
+The kernel's shared table parts do only this: the list page's card shell (with integrated filter toolbar + right-aligned
+`actions`), pinned columns (released automatically below `768px`), column width dragging, row selection with contextual
+bulk bar, server-side pagination, initial loading skeleton plus a non-blocking 2px top progress bar on background
+refetch, guided empty states (distinguishing truly empty with optional `emptyAction` CTA from filtered-empty with inline
+"Reset filters"), coarse-pointer hit-target expansion (`@media (pointer: coarse)`), borderless ghost row actions, and
+tree rows.
 
 - **No refresh button**: refetching on window focus and invalidating after create, update and delete already cover the
   ways data goes stale, and a button taking space on every page buys nothing.
@@ -155,16 +162,17 @@ selection, server-side pagination, the loading skeleton and empty state, the row
 
 ## Standard list page structure
 
-**A standard list page is one card**, its four sections separated by dividers and all rendered by the shared table
-parts: the filter header (filter conditions + Search/Reset + export) → the bulk action bar → the table body → the
-footer (selected count on the left; total, page size and pager on the right). The filter header and the bulk bar are
-**slots**: with no content, that section is not rendered (a page without a filter bar starts with the table; with no
-bulk actions there is no selection column). The shared parts know nothing about filtering; `FilterBar` stays a
-separate component, just placed into the slot. The shell belongs to the shared parts because the selected count,
-button disabling and clearing on page change all touch the same row selection state; having the page assemble it would
-mean exposing the table instance upwards and rewiring it on every page. Filtering stays out for the opposite reason:
-it is not coupled to that state, and folding it in would give the shared parts parameters they do not understand. The
-selection column is inserted by the shared parts and pinned leftmost; pages do not list it.
+**A standard list page is one card**, rendered by the shared table parts: the integrated top bar (`toolbar` filter
+conditions on the left + page `actions` on the right, e.g. Export and Create) → a contextual bulk action bar (shown
+**only while rows are selected**) → the table body (with a subtle `bg-muted/40` header row and a 2px
+`keel-progress-slide` top progress bar + `opacity-65` body dimming during background refetch so table rows never flash
+to skeletons) → the footer (`Total N` on the left; page size and pager on the right). The top bar and the contextual
+bulk bar are **slots**: with neither `toolbar` nor `actions`, no top bar is rendered; with no `bulkActions`, there is
+no selection column. The shell belongs to the shared parts because the selection state, clearing on page change, and
+contextual bar visibility all share the same row selection state; having the page assemble it would mean exposing the
+table instance upwards and rewiring it on every page. Filtering stays separate (`FilterBar`) so `DataTable` knows
+nothing about URL filters. The selection column is inserted by the shared parts and pinned leftmost; pages do not list
+it.
 
 **A failed fetch replaces only the table body**: the body shows "Failed to load" and a retry, the filter header, bulk
 bar and footer stay, and the footer keeps the last total it received. `DataTable` takes the query result (`query`, with
@@ -181,10 +189,11 @@ loading while any is in flight, failed if any failed, with `refetch` retrying th
 
 ## Bulk actions
 
-- **The bulk action bar is always shown, with its buttons greyed out when nothing is selected**: plugging it in and out
-  by selection would make the table jump, and ticking rows is a continuous action.
-- **The selected count is written only in the footer**, where this kind of table usually puts it; on the bulk bar the
-  number goes into the button label ("Delete selected (3)"), which puts "how many" on the control being pressed.
+- **Contextual bulk action bar**: shown **only when `selectedIds.length > 0`**, rendering the `"N selected"` badge, the
+  page's `bulkActions(selectedIds, clear)` buttons, and a `"Clear selection"` button together inside a subtle
+  highlighted bar above the table header without changing pagination height.
+- **Keep `"Total N"` in the footer, and `"N selected"` in the contextual bar**: the footer always reads only the total
+  record count (`Total N`), page size, and pager, while selection counts and batch buttons stay together when active.
 - **Selection crosses neither pages nor result sets**: changing page, page size or result set clears it, and only rows
   you can see count as selected. A selection on another page or in another result set is an invisible selection: the
   confirmation can report how many but not which. Acting on every row that matches a filter is a different feature, a
@@ -202,14 +211,18 @@ parameter validation rejects the request with a 400. Change both sides together.
 
 ## Filter bar
 
-- **Filters sit in one row and take no separate label row**: dropdowns and date ranges put the label inside the control
-  ("Status: All"), inputs carry no label and use it as the placeholder; changed conditions take effect when "Search" is
-  clicked, and clicking "Search" or "Reset" with unchanged conditions still refetches the data (handled by `useList`).
-- **Filter controls use the component's default size and set no height** (buttons given to `actions` too): the
-  default inputs, dropdowns and buttons are already the same height, and one sm control or a hand-written height makes
-  them uneven. Width follows the content; controls set no width.
-- **The "All" option of a dropdown filter is added first by `FilterBar`**, with an empty value meaning no filter; the
-  page does not write it. A field that really must not have "All" sets `hideAllOption`.
+- **Instant filtering with no "Search" button**: dropdowns, trees, searchable selects, date/time ranges, and custom controls
+  apply immediately on change; text and number inputs carry an inline prefix label (`InputGroupAddon`) and a clear button
+  (`×`), debouncing typing by `350ms` and applying immediately on `Enter` or clear (`×`), updating the URL via
+  `replace: true`.
+- **Collapsed secondary filters + active filter chips**: low-frequency fields may set `secondary: true` to collapse
+  behind `"More filters"` (auto-expanded when prefilled from the URL, and showing an active-count badge when collapsed
+  with active filters). Whenever one or more filters are active, `FilterBar` renders removable pill chips
+  (`Label: Value ×`) plus a Reset button beneath the control row.
+- **Filter controls use the component's default size and set no height** (page `actions` passed to `DataTable` too):
+  default inputs, dropdowns and buttons already share the same height. Dropdown filters get `"All"` added first by
+  `FilterBar` (unless `hideAllOption` is set).
 - **Cascading dropdowns compute options from the draft**: pass `options: (draft) => FilterOption[]` to a `select` or
   `treeSelect` field in `FilterBar`; when an upstream filter changes and the current selection is no longer among the
-  returned options, `FilterBar` clears it back to "All" automatically.
+  returned options, `FilterBar` clears it back to "All" automatically (or falls back to the first returned option when
+  `hideAllOption: true` is set).

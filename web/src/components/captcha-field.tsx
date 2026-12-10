@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Tooltip,
   TooltipContent,
@@ -14,6 +15,7 @@ import { useColorMode } from '@/hooks/use-theme';
 import { api, unwrap } from '@/lib/api';
 import { getLocale } from '@/lib/locale';
 import type { LoginMeta } from '@/lib/query';
+import { cn } from '@/lib/utils';
 
 /** The two CAPTCHA fields, matching the two parameters of LoginRequest one to one. */
 export type CaptchaValue = { id: string; answer: string };
@@ -105,8 +107,10 @@ function ImageCaptchaField({
 }) {
   const { t } = useTranslation();
   const [image, setImage] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const issue = useCallback(async () => {
+    setLoading(true);
     try {
       const c = unwrap(await api.POST('/v1/sys/auth/captcha', { body: {} }));
       setImage(c.imageBase64 ?? '');
@@ -115,6 +119,8 @@ function ImageCaptchaField({
       onChange({ id: c.captchaId ?? '', answer: '' });
     } catch {
       // The request middleware has already toasted; staying in place is enough.
+    } finally {
+      setLoading(false);
     }
   }, [onChange]);
 
@@ -132,6 +138,7 @@ function ImageCaptchaField({
           className="flex-1"
           inputMode="numeric"
           autoComplete="off"
+          aria-required
           aria-invalid={Boolean(error)}
           value={value.answer}
           onChange={(e) => onChange({ ...value, answer: e.target.value })}
@@ -142,18 +149,33 @@ function ImageCaptchaField({
               <Button
                 type="button"
                 variant="outline"
+                disabled={loading}
                 // Height uses the default button size, matching the input on the left; width follows the 3:1 aspect
                 // ratio of the image code, and the image fills the whole button. Click to get a new one.
-                className="w-24 shrink-0 overflow-hidden p-0"
+                className="relative w-24 shrink-0 overflow-hidden p-0"
                 onClick={() => void issue()}
                 aria-label={t('login.captchaRefresh')}
               />
             }
           >
-            {image ? (
-              <img src={image} alt="" className="h-full w-full object-cover" />
+            {loading && !image ? (
+              <Skeleton className="h-full w-full rounded-none" />
+            ) : image ? (
+              <>
+                <img
+                  src={image}
+                  alt=""
+                  className={cn(
+                    'h-full w-full object-cover',
+                    loading && 'opacity-40',
+                  )}
+                />
+                {loading ? (
+                  <RefreshCwIcon className="absolute size-4 animate-spin" />
+                ) : null}
+              </>
             ) : (
-              <RefreshCwIcon />
+              <RefreshCwIcon className="size-4" />
             )}
           </TooltipTrigger>
           <TooltipContent>{t('login.captchaRefresh')}</TooltipContent>

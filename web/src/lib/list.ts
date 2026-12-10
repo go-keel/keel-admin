@@ -218,8 +218,8 @@ export type ListDefConfig<F extends ListFields, T> = {
   /**
    * Optional: for how many milliseconds the same data (same filters, page, page size) is reused from the cache
    * without a new request. Defaults to 0: every use shows the cached data first and refetches in the background (see
-   * `lib/query.ts`). Use it only for lists whose data changes slowly and whose request is heavy; clicking "Search"
-   * with unchanged conditions is not limited by it and still refetches.
+   * `lib/query.ts`). Use it only for lists whose data changes slowly and whose request is heavy; submitting unchanged
+   * conditions (such as pressing Enter in a text filter) is not limited by it and still refetches.
    */
   staleTime?: number;
 };

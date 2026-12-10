@@ -3,6 +3,100 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-09 · 1
+
+**What changed.**
+- Appearance presets converged to two WCAG 2.1 AA production presets (`admiralty` on bare `:root` as default, and
+  `compact-slate`; `light-green`, `neutral`, `portfolio-theme`, and `sage-green` removed), adding `--rail*`,
+  `--keel-accent*`, and `--destructive-solid` / `--destructive-solid-foreground` tokens, `::selection` / `caret-color` /
+  thin scrollbars / `:focus-visible` / `tabular-nums`, and `@media (pointer: coarse)` pseudo-element hit-target
+  expansion (`web/src/styles/`).
+- Replaced the single shadcn sidebar shell with a unified dual-rail / single-sidebar navigation shell controlled by
+  the new fifth `navMode` tri-state axis in `web/src/shell.ts` (`'single'` default: collapsible `232px`/`280px`
+  three-level tree sidebar; `'dual'`: `68px`/`76px` labeled primary rail + collapsible `224px`/`256px` secondary
+  sub-nav) merged with color mode (`system` default / `light` / `dark`) and theme presets into the header's
+  `AppearanceMenu` (`web/src/components/shell-nav-context.tsx`, `app-sidebar.tsx`, `app-header.tsx`, `shell-controls.tsx`,
+  `routes/_app.tsx`): enforces the fixed `Left sidebar + Right (Top header bar + Bottom content area)` frame
+  architecture, keeps both dual-rail columns visible whenever expanded (with a formal `Overview` Level 1 domain for `/`),
+  renders dual-rail Column 2 / Flyout folders fixed-expanded (`NavGroup + Menu` anchored with folder icons and vertical
+  guide track) while keeping the full three-level collapsible tree (`NavGroup + MenuGroup + SubGroup`, with folders
+  defaulting collapsed unless active) in single-column and mobile views, collapses single-column mode to a `56px` icon
+  rail (`--keel-sidebar-collapsed-width: 56px`, with direct page tooltips and click-triggered Flyout Popovers for
+  Favorites and L2 folders), keeps the collapse/expand toggle permanently at the bottom footer of the sidebar across
+  both desktop modes (with zero desktop sidebar toggles in `AppHeader`), places the favorite star before the page name
+  in `AppHeader`, keeps `AppearanceMenu` open on selection like `RegionMenu`, separates active-domain vs viewed-domain indicators, uses
+  sidebar-styled click-triggered Flyout Popovers with an icon-only "Pin panel" button (moving focus into the opened
+  panel) when collapsed in dual mode, and renders a unified `<768px` vertical tree drawer closing automatically on
+  navigation or desktop resize.
+- `NavLeaf.icon` (`LucideIcon`) in `web/src/nav.ts` (and `MenuPage.icon` in `lib/nav-model.ts`) is now required so
+  every page item renders an icon across all levels and modes, and `NavGroup.items` forbids mixing direct pages
+  (`NavLeaf[]`) and folders (`NavFolder[]`) inside the same group at compile time (`NavGroup` stays pure 2-level or
+  pure 3-level); `NavGroup` also gained optional `icon?: LucideIcon` and `railLabelKey?: string` (with `labelKey` and
+  first-item fallbacks). Removed unused `shell.layout.sidebarVariant` and `shell.layout.sidebarCollapsible` from
+  `web/src/shell.ts`, added `shell.navMode: { state: 'auto', default: 'single' }`, and added `--keel-rail-width`,
+  `--keel-subnav-width`, `--keel-sidebar-width`, and `--keel-sidebar-collapsed-width` in `web/src/styles/index.css`.
+- Added `BrandLogo` with single `/logo.svg` fallback, moved `<Toaster>` in `routes/__root.tsx` to `bottom-right`, and
+  excluded non-translatable bootstrap queries (`login-meta`, `system-info`) from `changeLocale` cache invalidation in
+  `lib/i18n.ts`.
+- Upgraded `/login`, `OtpBindPanel`, `CaptchaField`, `PasswordInput` (keyboard focusable + `aria-pressed`), workbench `/`
+  (4-cell real-data summary strip + empty-shortcut state), `/403` (color mode + locale controls and account switch),
+  instant-apply `FilterBar` (immediate selects/pickers, `350ms` debounced text/number inputs with inline prefix labels
+  and clear buttons, no Search button, `replace: true` URL syncing in `useList`, `More filters` active-count badge,
+  and removable active filter chips), integrated `DataTable` card (merged `actions` slot, `emptyAction`, contextual bulk
+  bar shown only while rows are selected, 2px `keel-progress-slide` refetch progress bar with dimmed body, `bg-muted/40`
+  header, `<768px` auto-unpinning, `Total N`-only left summary in the footer with page-size selector and multi-page
+  pager on the right), `logout()` moved from `lib/query.ts` to `lib/session.ts`, `ThemePresetMenu` replaced by
+  `AppearanceMenu`, `SheetActionFooter` exported from `components/containers`, `<TooltipProvider delay={250}>` in
+  `main.tsx`, borderless `ghost` `RowActions`, unified `ActionDialog` confirmations with `confirmLabel` (removed
+  `ConfirmPopover`), standardized `ResourceSheet` (single Identity Header via `title` / `description` / `badges`, optional
+  `meta` strip, three desktop-first width tiers `default` / `wide` up to `896px` / `xl` up to `1152px` with mobile
+  `w-full`, right-aligned `bg-muted/50` `footer`), `DetailList` (`columns={1 | 2 | 3}`), `TitledGroup.extra`,
+  `CopyButton`, hardened `DetailRow` (`span="full"`), backdrop-click dismissal on clean `FormDialog`/`SectionDialog`
+  (blocked once edited, submitting, or holding step-up/discard state), and `Cmd/Ctrl + Enter` primary shortcuts in
+  `FormDialog`, `SectionForm`, and `ActionDialog`.
+
+**Why.** Establishes the Admiralty Classification Register visual identity, eliminates dual-column crowding and mobile
+overflow/pinning traps, fixes offline/accessibility issues surfaced by the baseline UI audit, and maximizes usable
+width for dense operational tables.
+
+**How to apply.**
+
+1. Take the frontend kernel (`web/src/components`, `web/src/hooks`, `web/src/lib`, `web/src/routes/__root.tsx`,
+   `web/src/routes/_app.tsx`, `web/src/routes/403.tsx`, `web/src/routes/_app/sys`, `web/src/locales/sys/`),
+   `docs/admin/`, and the updated `docs/adr/` decisions (`admin-0001`, `admin-0005`, `admin-0010`) with
+   `make sync-upstream`. Also update the `keel-admin` shared segments in `GLOSSARY.md` by hand (`make sync-upstream`
+   checks `seg` entries without writing them), and delete the removed `web/src/components/ui/sidebar.tsx` file
+   manually (`components/ui` is excluded from `make sync-upstream`).
+2. Merge assembly seams manually (`docs/admin/shell.md`, `docs/admin/pages.md`):
+   - In `web/src/main.tsx`: replace `setSessionKilledHandler(...)`, its `clearPreview` import, and `queryClient.clear()`
+     with `setLoginNavigator((redirect) => router.navigate({ to: '/login', search: redirect ? { redirect } : undefined, replace: true }))`
+     from `@/lib/session`, and set `<TooltipProvider delay={250}>` around the app.
+   - In `web/src/login-layout.tsx`: switch to `<BrandLogo />`, `<ColorModeToggle />`, and semantic `<header>` /
+     `<main>` landmarks.
+   - In `web/src/styles/index.css` & `web/src/styles/presets/` + `web/src/shell.ts`: copy the new `@theme inline` token
+     mappings (`--color-rail*`, `--color-keel-accent*`, `--color-destructive-solid*`), `--keel-rail-width`,
+     `--keel-subnav-width`, `--keel-sidebar-width`, `--keel-sidebar-collapsed-width: 56px`, and `:root:lang(en)` width
+     overrides, `@layer base` polish, `@media (pointer: coarse)`, `@media (prefers-reduced-motion: reduce)`, and the
+     4 `@keyframes` (`keel-panel-in`, `keel-fade-in`, `keel-star-pop`, `keel-progress-slide`) into `index.css`; keep
+     your chosen presets (or adopt `admiralty.css`), ensure **every** preset defines `--rail*`, `--keel-accent*`, and
+     `--destructive-solid*` in both `:root` and `:root.dark`; in `web/src/shell.ts`, add `navMode` and remove
+     `sidebarVariant` / `sidebarCollapsible`.
+   - In `web/src/nav.ts`: update the TypeScript types (`NavLeaf.icon` required, remove `NavItem`, add optional `icon` and
+     `railLabelKey` on `NavGroup`, type `NavGroup.items` as `(NavLeaf & { children?: never })[] | NavFolder[]` so
+     pages and folders cannot mix in one group), ensure every page entry specifies `icon`, split any mixed group, and
+     add any `railLabelKey` entries in `locales/app/`.
+   - In `web/src/routes/_app/` business code: update any `@/lib/query` `logout` imports to `@/lib/session`, replace any
+     `ThemePresetMenu` references with `AppearanceMenu`, pass page `actions` and `emptyAction` directly into
+     `<DataTable>` instead of rendering `<PageHeader>` above the table, return only the action buttons (without a clear
+     button) from `bulkActions` (now rendered only when rows are selected), remove `FilterBar`'s `actions` usage,
+     replace any `ConfirmPopover` usage with `ActionDialog` (passing a specific verb `confirmLabel`), and optionally
+     adopt `SheetActionFooter` from `@/components/containers` on `ResourceSheet`. If you maintain additional UI
+     languages in `web/src/locales/sys/<lang>.ts`, remove `nav.toggleSidebar` / `table.selected` and translate the new
+     keys added to `locales/sys/en-US.ts` (`appearance.*`, `navMode.*`, `mode.*`, `table.selectedCount`,
+     `table.emptyFiltered`, `table.resetFilters`, `action.close/copy/copied/copyFailed/errorInSection`,
+     `error.switchAccount`, etc.).
+3. `make check test`, then `make build-web`.
+
 ## 2026-12-08 · 1
 
 **What changed.**

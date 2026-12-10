@@ -1,7 +1,8 @@
 /**
- * The two header bar slots left to the derived repo (assembly seam). From left to right the header bar is: sidebar
- * toggle → separator, page name and favorites star (kernel) → `HeaderStart` → blank (fills the remaining width) →
- * `HeaderEnd` → the kernel's buttons (time zone, language, appearance preset, color mode, permission preview, avatar).
+ * The two header bar slots left to the derived repo (assembly seam). From left to right the header bar is: mobile
+ * drawer trigger (`<md` only), favorites star and page name (kernel) → `HeaderStart` → blank (fills the remaining
+ * width) → `HeaderEnd` → the kernel's controls (region menu for time zone/locale, appearance menu for presets/color
+ * mode/nav mode, permission preview, user menu).
  * A derived repo puts its own things here (search on the left, notifications and shortcuts on the right) without
  * touching the kernel's header bar. Both slots are empty in the upstream baseline.
  *

@@ -1,3 +1,4 @@
+import { AlertCircleIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -26,8 +27,12 @@ import {
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProfile } from '@/hooks/use-profile';
-import { isCodeRejected } from '@/lib/api';
 import { loadState, type QueryLike, retryFailed } from '@/lib/load-state';
+import {
+  isOtpComplete,
+  nextOtpAfterError,
+  shouldBlockPointerDismissal,
+} from '@/lib/step-up';
 import { KeepLastOpen } from './keep-last-open';
 
 /**
@@ -51,7 +56,12 @@ export function toastSuccess<R>(
 }
 
 /** A section of a dialog with section navigation: one entry on the left, and the content shown for it. */
-export type DialogSection = { id: string; title: string; content: ReactNode };
+export type DialogSection = {
+  id: string;
+  title: string;
+  badge?: ReactNode;
+  content: ReactNode;
+};
 
 /** An element marking itself invalid the shadcn way (`aria-invalid` on a control, `data-invalid` on a Field/FieldSet). */
 export const INVALID = '[aria-invalid="true"], [data-invalid="true"]';
@@ -73,7 +83,7 @@ export const DIALOG_LARGE = 'sm:h-[min(42rem,calc(100dvh-2rem))] sm:max-w-4xl';
 
 /**
  * The left navigation of a dialog with sections; on narrow screens a scrolling row on top. `flagged` sections carry
- * a red dot (a form dialog's sections with errors).
+ * a warning icon (`AlertCircleIcon`, a form dialog's sections with errors).
  */
 export function SectionNav({
   sections,
@@ -100,12 +110,23 @@ export function SectionNav({
           onClick={() => onSelect(s.id)}
         >
           <span className="truncate">{s.title}</span>
-          {flagged.includes(s.id) ? (
-            <span
-              className="ml-auto size-1.5 shrink-0 rounded-full bg-destructive"
-              role="img"
-              aria-label={t('form.sectionInvalid')}
-            />
+          {s.badge !== undefined || flagged.includes(s.id) ? (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {s.badge !== undefined && s.badge !== 0 ? (
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {s.badge}
+                </span>
+              ) : null}
+              {flagged.includes(s.id) ? (
+                <>
+                  <AlertCircleIcon
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-destructive"
+                  />
+                  <span className="sr-only">{t('form.sectionInvalid')}</span>
+                </>
+              ) : null}
+            </span>
           ) : null}
         </Button>
       ))}
@@ -137,7 +158,7 @@ export function DiscardConfirm({
         <AlertDialogFooter>
           <AlertDialogCancel>{t('form.keepEditing')}</AlertDialogCancel>
           <AlertDialogAction
-            variant="destructive"
+            className="bg-destructive-solid text-destructive-solid-foreground hover:bg-destructive-solid/90"
             onClick={() => {
               onOpenChange(false);
               onDiscard();
@@ -188,6 +209,88 @@ export function FormBody({
 }
 
 /**
+ * Shared execution wrapper for dialog and confirmation actions: drives `busy` state around `exec`, flushes `busy`
+ * to false before closing so `KeepLastOpen` never freezes a spinner frame during exit, toasts success, and delegates
+ * failures to `onError`.
+ */
+async function runContainerAction<R>({
+  setBusy,
+  exec,
+  success,
+  onDone,
+  onSuccess,
+  onError,
+}: {
+  setBusy: (busy: boolean) => void;
+  exec: () => R | false | Promise<R | false>;
+  success?: SuccessText<R>;
+  onDone: () => void;
+  onSuccess?: () => void;
+  onError: (error: unknown) => void;
+}) {
+  setBusy(true);
+  try {
+    const result = await exec();
+    // Leave the busy state in a render of its own before closing: a closing popup freezes its last frame
+    // (KeepLastOpen), which would otherwise show the busy button through the exit animation.
+    flushSync(() => setBusy(false));
+    onSuccess?.();
+    if (result !== false) {
+      toastSuccess(success, result as R);
+      onDone();
+    }
+  } catch (e) {
+    // The request layer has already toasted the error (the frontend has only two rules); stay put to retry.
+    onError(e);
+  } finally {
+    setBusy(false);
+  }
+}
+
+/**
+ * Confirmation flow for `ActionDialog`: collects an optional OTP code inline, clears the previous round's code on
+ * every open (and on failure, since a submitted code may be consumed), greys out while running, and closes on success.
+ */
+export function useActionExecution<R>({
+  open,
+  needOtp,
+  success,
+  onDone,
+}: {
+  open: boolean;
+  needOtp?: boolean;
+  success?: SuccessText<R>;
+  onDone: () => void;
+}) {
+  const [otp, setOtp] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Clear on open, not on close: after success the container closes itself, not necessarily through the close callback.
+  useEffect(() => {
+    if (open) setOtp('');
+  }, [open]);
+
+  const run = (exec: (otpCode: string) => R | false | Promise<R | false>) =>
+    runContainerAction({
+      setBusy,
+      exec: () => exec(otp),
+      success,
+      onDone,
+      onError: (e) => {
+        if (nextOtpAfterError('confirm', e).clearCode) setOtp('');
+      },
+    });
+
+  return {
+    otp,
+    setOtp,
+    otpIncomplete: Boolean(needOtp) && !isOtpComplete(otp),
+    busy,
+    run,
+  };
+}
+
+/**
  * The step-up of a form (`needOtp`). One form, one submit, one code (ADR admin-0007).
  *
  * - `inline`, a form on one page: the code is typed above the form's own buttons (`field`). A failed request empties it
@@ -227,26 +330,21 @@ export function useStepUp<R>({
     setCode(''); // a code is single-use: never offer the previous round's
   }, [open]);
 
-  const exec = async (otp: string) => {
+  const exec = (otp: string) => {
     const run = pending.current;
-    if (!run) return;
-    setBusy(true);
-    try {
-      const result = await run(otp);
-      // As in useConfirmFlow: not busy any more before anything closes, so no frozen "Saving…" in the exit.
-      flushSync(() => setBusy(false));
-      setAsking(false);
-      if (result !== false) {
-        toastSuccess(success, result as R);
-        onDone();
-      }
-    } catch (e) {
-      // The request layer has already toasted the error.
-      if (inline || isCodeRejected(e)) setCode('');
-      else setAsking(false);
-    } finally {
-      setBusy(false);
-    }
+    if (!run) return Promise.resolve();
+    return runContainerAction({
+      setBusy,
+      exec: () => run(otp),
+      success,
+      onDone,
+      onSuccess: () => setAsking(false),
+      onError: (e) => {
+        const next = nextOtpAfterError(inline ? 'inline' : 'prompt', e);
+        if (next.clearCode) setCode('');
+        if (next.closePrompt) setAsking(false);
+      },
+    });
   };
 
   /** Called with the validated values' submission; asks for the code first when the form needs one. */
@@ -254,7 +352,7 @@ export function useStepUp<R>({
     pending.current = run;
     if (!needOtp) return exec('');
     if (inline) {
-      if (code !== '') return exec(code);
+      if (isOtpComplete(code)) return exec(code);
       document.getElementById(fieldId)?.focus();
       return;
     }
@@ -266,9 +364,11 @@ export function useStepUp<R>({
   return {
     busy,
     blocked,
+    asking,
+    hasCode: code !== '',
     submit,
     notice: blocked ? <OtpField value="" onChange={() => {}} /> : null,
-    /** The code above the form's buttons, with `inline`; `tried`: Save has been pressed, so an empty code is an error. */
+    /** The code above the form's buttons, with `inline`; `tried`: Save has been pressed, so an incomplete code is an error. */
     field: (tried: boolean) =>
       needOtp && inline && !blocked ? (
         <FieldGroup data-field-rows className="border-t p-4">
@@ -277,7 +377,7 @@ export function useStepUp<R>({
             orientation="responsive"
             value={code}
             onChange={setCode}
-            invalid={tried && code === ''}
+            invalid={tried && !isOtpComplete(code)}
           />
         </FieldGroup>
       ) : null,
@@ -312,13 +412,17 @@ function OtpPrompt({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
+  const incomplete = !isOtpComplete(code);
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next && !busy) onCancel();
       }}
-      disablePointerDismissal
+      disablePointerDismissal={shouldBlockPointerDismissal({
+        busy,
+        hasCode: code !== '',
+      })}
     >
       <DialogContent className="sm:max-w-sm" showCloseButton={false}>
         <KeepLastOpen open={open}>
@@ -329,7 +433,7 @@ function OtpPrompt({
               e.preventDefault();
               // A form inside a portal still bubbles through React to the form dialog's own form: stop it there.
               e.stopPropagation();
-              if (code !== '' && !busy) onConfirm();
+              if (!incomplete && !busy) onConfirm();
             }}
           >
             <DialogHeader>
@@ -351,7 +455,7 @@ function OtpPrompt({
               >
                 {t('action.cancel')}
               </Button>
-              <Button type="submit" disabled={busy || code === ''}>
+              <Button type="submit" disabled={busy || incomplete}>
                 {busy ? t('action.saving') : t('action.confirm')}
               </Button>
             </DialogFooter>

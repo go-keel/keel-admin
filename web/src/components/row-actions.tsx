@@ -5,9 +5,8 @@ import {
 } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionDialog, ConfirmPopover } from '@/components/containers';
+import { ActionDialog } from '@/components/containers';
 import { Button } from '@/components/ui/button';
-import { ButtonGroup } from '@/components/ui/button-group';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +24,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { inlineCount } from '@/lib/table';
+import {
+  isRowActionGroup,
+  needsRowActionSeparator,
+  type RowActionCellShape,
+  type RowActionGroupShape,
+  type RowActionNodeShape,
+  resolveRowActions,
+  resolveSplitCell,
+} from '@/lib/row-actions';
 import { cn } from '@/lib/utils';
 
 /**
@@ -57,9 +64,8 @@ import { cn } from '@/lib/utils';
  *
  * The action itself (the same whether shown on a button or tucked into a menu) is one of three:
  * - `onSelect` is an in-place action (open a drawer, open a dialog);
- * - `confirm` is an action that needs confirming first: when its button sits directly on the row, a popover anchored
- *   to it confirms; inside a menu a dialog confirms instead, because once the menu closes the popover has no button to
- *   anchor to (the container rules). This split happens once, here; the page gives only the text and callback;
+ * - `confirm` is an action that needs confirming first: whether exposed directly on the row or tucked into a menu,
+ *   confirmation opens the centered `ActionDialog` consistently;
  * - `href` **goes to the list related to this row** with the filter values set. It must be a real link, not
  *   `window.open`: middle-click, Cmd+click and right-click "copy link" are what a user rightly expects from a link,
  *   and simulating it with a click callback takes them all away. An item with href gets a ↗ suffix and opens in a new
@@ -91,7 +97,7 @@ export type RowAction = {
     onConfirm: (otpCode: string) => Promise<void>;
   };
   /**
-   * The color of the button on the row; a plain outline when omitted. `positive` is the one that moves the queue a
+   * The color of the button on the row; neutral borderless `ghost` styling when omitted. `positive` is the one that moves the queue a
    * step forward (confirm, approve), at most one per row; `destructive` is a dangerous action, and the confirm button
    * of its confirmation turns red with it.
    */
@@ -117,59 +123,13 @@ export type RowAction = {
 };
 
 /** A named set of actions, which may nest. */
-export type RowActionGroup = {
-  key: string;
-  label: string;
-  items: RowActionNode[];
-};
+export type RowActionGroup = RowActionGroupShape<RowAction>;
 
 /** One menu item: an action, or a named set of actions. */
-export type RowActionNode = RowAction | RowActionGroup;
+export type RowActionNode = RowActionNodeShape<RowAction>;
 
 /** One cell of the actions column. */
-export type RowActionItem =
-  | ({ kind: 'button' } & RowAction)
-  | {
-      kind: 'menu';
-      key: string;
-      /** Group name. Without it, rendered as a "⋯" icon button. */
-      label?: string;
-      /** The icon left of the group name; the unnamed "⋯" ignores it, being an icon itself. */
-      icon?: ReactNode;
-      items: RowActionNode[];
-    }
-  | {
-      kind: 'split';
-      key: string;
-      /**
-       * Group name. The left half button shows the name of the action moved up; the group name serves as the section
-       * title when folded into "⋯".
-       */
-      label: string;
-      /**
-       * Whether the left half button draws that action's icon. Off by default: icons on buttons are heavy and noisy
-       * down a whole column. None of the kernel's system pages turns it on; icons appear only in menus.
-       */
-      showIcon?: boolean;
-      items: RowActionNode[];
-    };
-
-function isGroup(n: RowActionNode): n is RowActionGroup {
-  return 'items' in n;
-}
-
-/**
- * Recursively removes empty groups. After the page filters item by item by permission, a group may have nothing left,
- * and it may itself sit inside another group; looking only at the first level would leave an entry that opens to just
- * a title, or an empty submenu.
- */
-function prune(nodes: RowActionNode[]): RowActionNode[] {
-  return nodes.flatMap<RowActionNode>((n) => {
-    if (!isGroup(n)) return [n];
-    const items = prune(n.items);
-    return items.length > 0 ? [{ ...n, items }] : [];
-  });
-}
+export type RowActionItem = RowActionCellShape<RowAction, ReactNode>;
 
 export function RowActions({
   actions,
@@ -185,19 +145,10 @@ export function RowActions({
    */
   maxInline?: number;
 }) {
-  // The item tucked into a menu that needs confirming: falls back to a dialog for confirmation.
+  // Any inline or folded item with `confirm` opens a centered ActionDialog.
   const [pending, setPending] = useState<RowAction>();
-  // After filtering item by item by permission nothing may be left: first recursively remove empty groups, then check
-  // whether the cell has anything left. An empty cell is not rendered, so no button opens to nothing; the flattening,
-  // folding and split's primary action below all use this cleaned-up copy.
-  const shown = actions.flatMap<RowActionItem>((a) => {
-    if (a.kind === 'button') return [a];
-    const items = prune(a.items);
-    return items.length > 0 ? [{ ...a, items }] : [];
-  });
-  if (shown.length === 0) return null;
-  const inline = shown.slice(0, inlineCount(shown.length, maxInline));
-  const folded = shown.slice(inline.length);
+  const { inline, folded } = resolveRowActions(actions, maxInline);
+  if (inline.length === 0 && folded.length === 0) return null;
 
   return (
     <div className="inline-flex items-center gap-1">
@@ -236,17 +187,9 @@ function InlineItem({
   item: RowActionItem;
   onPending: (a: RowAction) => void;
 }) {
-  if (a.kind === 'button') return <ActionButton action={a} showIcon />;
-  // split moves up the action marked primary: only at the top level (groups cannot be clicked), and not a dangerous
-  // one. When none can be moved up it is the same as menu: a named set of actions, drawn as one menu.
-  const at =
-    a.kind === 'split'
-      ? a.items.findIndex(
-          (n) => !isGroup(n) && n.primary && n.tone !== 'destructive',
-        )
-      : -1;
-  const primary = at < 0 ? undefined : (a.items[at] as RowAction);
-  const rest = primary ? a.items.filter((_, i) => i !== at) : a.items;
+  if (a.kind === 'button')
+    return <ActionButton action={a} showIcon onPending={onPending} />;
+  const { primary, rest } = resolveSplitCell(a);
   if (!primary) {
     return (
       <ActionMenu label={a.label} icon={a.kind === 'menu' ? a.icon : undefined}>
@@ -258,16 +201,17 @@ function InlineItem({
     <ActionButton
       action={primary}
       showIcon={a.kind === 'split' && a.showIcon}
+      onPending={onPending}
     />
   );
   if (rest.length === 0) return button;
   return (
-    <ButtonGroup>
+    <div className="inline-flex items-center gap-0.5">
       {button}
       <ActionMenu>
         <MenuNodes nodes={rest} onPending={onPending} />
       </ActionMenu>
-    </ButtonGroup>
+    </div>
   );
 }
 
@@ -282,10 +226,11 @@ function FoldedBody({
   onPending: (a: RowAction) => void;
 }) {
   return items.map((a, i) => {
-    // Consecutive single actions sit together; each group is its own section.
     const prev = items[i - 1];
-    const sep =
-      prev !== undefined && (a.kind !== 'button' || prev.kind !== 'button');
+    const sep = needsRowActionSeparator(
+      prev ? prev.kind !== 'button' : undefined,
+      a.kind !== 'button',
+    );
     return (
       <Fragment key={a.key}>
         {sep ? <DropdownMenuSeparator /> : null}
@@ -320,11 +265,15 @@ function MenuNodes({
 }) {
   return nodes.map((n, i) => {
     const prev = nodes[i - 1];
-    const sep = prev !== undefined && (isGroup(n) || isGroup(prev));
+    const curIsGroup = isRowActionGroup(n);
+    const sep = needsRowActionSeparator(
+      prev ? isRowActionGroup(prev) : undefined,
+      curIsGroup,
+    );
     return (
       <Fragment key={n.key}>
         {sep ? <DropdownMenuSeparator /> : null}
-        {!isGroup(n) ? (
+        {!isRowActionGroup(n) ? (
           <MenuAction action={n} onPending={onPending} />
         ) : !nested ? (
           // The title is inside the Group, for the same reason as in FoldedBody.
@@ -396,24 +345,27 @@ function MenuAction({
 }
 
 /**
- * One action shown on the row. Dangerous ones use the built-in destructive variant (light red background, red text),
- * positive ones swap the outline for green text and a green border, the rest are outlined. Positive gets no background:
- * a column of a dozen rows with two or three buttons each would be noisy in full color; it only needs to stand apart
- * from its neighbours. Green is `--success`, not the brand preset, for the same reason as in `StatusBadge`.
+ * One borderless ghost action shown on the row. All confirmations route to `ActionDialog` via `onPending` so row
+ * actions stay visually quiet and uniform across inline buttons and folded menus.
  */
 function ActionButton({
   action: a,
   showIcon,
+  onPending,
 }: {
   action: RowAction;
   /** Off by default: unspecified means not drawn, so a new call site added someday does not forget to turn it off. */
   showIcon?: boolean;
+  onPending: (a: RowAction) => void;
 }) {
-  const variant = a.tone === 'destructive' ? 'destructive' : 'outline';
-  const className =
-    a.tone === 'positive'
-      ? 'border-success/40 text-success hover:text-success dark:border-success/40'
-      : undefined;
+  const className = cn(
+    'h-7 px-2 font-medium',
+    a.tone === 'destructive'
+      ? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
+      : a.tone === 'positive'
+        ? 'text-success hover:bg-success/10 hover:text-success'
+        : 'text-foreground/85 hover:bg-accent hover:text-foreground',
+  );
   // data-icon makes Button narrow the padding on the icon side (a shadcn convention); icon is any node, so the
   // attribute goes on a wrapping span, and contents creates no extra box.
   const icon =
@@ -423,25 +375,33 @@ function ActionButton({
       </span>
     ) : null;
   if (a.disabled) {
-    const button = (
-      <Button variant={variant} className={className} size="sm" disabled>
-        {icon}
-        {a.label}
-      </Button>
-    );
-    if (!a.disabledReason) return button;
-    // A disabled button receives no mouse events, so the tooltip goes on the wrapping layer (shadcn's way to add a
-    // tooltip to a disabled button). The radius belongs to this layer and the button inherits it: split's ButtonGroup
-    // removes this layer's radius, and without inheriting, the seam between a disabled primary action and the "⋯" on
-    // its right would show a gap.
+    if (!a.disabledReason) {
+      return (
+        <Button variant="ghost" className={className} size="sm" disabled>
+          {icon}
+          {a.label}
+        </Button>
+      );
+    }
     return (
       <Tooltip>
         <TooltipTrigger
           render={
-            <span className="inline-flex w-fit rounded-lg *:rounded-[inherit]!" />
+            <Button
+              type="button"
+              variant="ghost"
+              className={cn(
+                'cursor-not-allowed opacity-50 hover:bg-transparent',
+                className,
+              )}
+              size="sm"
+              aria-disabled="true"
+              onClick={(e) => e.preventDefault()}
+            />
           }
         >
-          {button}
+          {icon}
+          {a.label}
         </TooltipTrigger>
         <TooltipContent>{a.disabledReason}</TooltipContent>
       </Tooltip>
@@ -450,7 +410,7 @@ function ActionButton({
   if (a.href) {
     return (
       <Button
-        variant={variant}
+        variant="ghost"
         className={className}
         size="sm"
         nativeButton={false}
@@ -462,31 +422,12 @@ function ActionButton({
       </Button>
     );
   }
-  if (a.confirm) {
-    return (
-      <ConfirmPopover
-        trigger={
-          <Button variant={variant} className={className} size="sm">
-            {icon}
-            {a.label}
-          </Button>
-        }
-        title={a.confirm.title}
-        description={a.confirm.description}
-        needOtp={a.confirm.needOtp}
-        destructive={a.tone === 'destructive'}
-        confirmLabel={a.label}
-        success={a.confirm.success}
-        onConfirm={a.confirm.onConfirm}
-      />
-    );
-  }
   return (
     <Button
-      variant={variant}
+      variant="ghost"
       className={className}
       size="sm"
-      onClick={a.onSelect}
+      onClick={a.confirm ? () => onPending(a) : a.onSelect}
     >
       {icon}
       {a.label}
@@ -510,9 +451,10 @@ function ActionMenu({
       <DropdownMenuTrigger
         render={
           <Button
-            variant="outline"
+            variant="ghost"
             size={label ? 'sm' : 'icon-sm'}
             aria-label={label ? undefined : t('table.moreActions')}
+            className="text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
           />
         }
       >

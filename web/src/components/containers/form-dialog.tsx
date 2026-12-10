@@ -13,6 +13,10 @@ import {
 import { FieldGroup } from '@/components/ui/field';
 import type { QueryLike } from '@/lib/load-state';
 import { sectionAfterInvalidSubmit } from '@/lib/sections';
+import {
+  isPrimarySubmitShortcut,
+  shouldBlockPointerDismissal,
+} from '@/lib/step-up';
 import { cn } from '@/lib/utils';
 import { KeepLastOpen } from './keep-last-open';
 import {
@@ -34,8 +38,9 @@ import {
  * Form dialog: anything that submits a form, such as create and edit, uses it. It owns only the rules of the shell;
  * the page writes the fields inside the shadcn way, each with `orientation="responsive"` so it is a row:
  *
- * - **A click outside does not close it**: a stray click on the list behind it, or the mouse sliding out and
- *   clicking, is the most common way to lose a whole form. Only Esc, Cancel and the × at the top right close it.
+ * - **A click outside closes only when unchanged**: when no fields have been modified (and not submitting or collecting
+ *   step-up), clicking the backdrop dismisses the dialog immediately; once edited, outside clicks are ignored to prevent
+ *   losing a form from a stray click, while Esc, Cancel, and × confirm via "Discard unsaved changes?".
  * - **Confirm when edited**: if the values differ from the initial values at open, ask "Discard unsaved changes?"
  *   before closing; close directly when unchanged. The form library decides "edited", the page reports nothing.
  * - **The button is disabled while submitting to prevent double clicks**; failure stays put (the request layer has
@@ -102,6 +107,7 @@ export function FormDialog<T extends FieldValues, R>({
 )) {
   const { t } = useTranslation();
   const formRef = useRef<HTMLFormElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [tried, setTried] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const sections = body.sections;
@@ -125,6 +131,12 @@ export function FormDialog<T extends FieldValues, R>({
       setActive(sections?.[0]?.id ?? '');
     }
   }, [open]);
+
+  // Reset section scroll position when switching tabs so users land at the top of the next section.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on active section change only
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [active]);
 
   const state = bodyState(queries, busy);
   const { isDirty, errors } = form.formState;
@@ -172,7 +184,12 @@ export function FormDialog<T extends FieldValues, R>({
       onOpenChange={(next) => {
         if (!next) requestClose();
       }}
-      disablePointerDismissal
+      disablePointerDismissal={shouldBlockPointerDismissal({
+        dirty: isDirty,
+        busy: submitting,
+        hasCode: step.hasCode,
+        asking: step.asking,
+      })}
     >
       <DialogContent
         className={cn(
@@ -181,6 +198,19 @@ export function FormDialog<T extends FieldValues, R>({
           NESTED_DIALOG,
           FULL_SCREEN_ON_MOBILE,
         )}
+        onKeyDown={(e) => {
+          if (
+            isPrimarySubmitShortcut(e) &&
+            state === 'ready' &&
+            !submitting &&
+            !step.blocked &&
+            !confirming &&
+            !step.asking
+          ) {
+            e.preventDefault();
+            formRef.current?.requestSubmit();
+          }
+        }}
       >
         {/* The form layer is what freezes; the discard confirmation sits outside and plays its own exit on close. */}
         <KeepLastOpen open={open}>
@@ -209,7 +239,10 @@ export function FormDialog<T extends FieldValues, R>({
                   flagged={flagged}
                   onSelect={setActive}
                 />
-                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <div
+                  ref={scrollRef}
+                  className="min-h-0 flex-1 overflow-y-auto p-4"
+                >
                   <FormBody
                     state={state}
                     queries={queries}
@@ -236,7 +269,12 @@ export function FormDialog<T extends FieldValues, R>({
             )}
             {state === 'ready' ? step.field(tried) : null}
             <DialogFooter className="m-0">
-              <Button type="button" variant="outline" onClick={requestClose}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitting}
+                onClick={requestClose}
+              >
                 {t('action.cancel')}
               </Button>
               <Button
