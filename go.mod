@@ -5,10 +5,10 @@ go 1.27.0
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2
 	github.com/BurntSushi/toml v1.6.0
-	github.com/go-keel/keel v0.3.1
-	github.com/go-keel/keel/core/kdb/mysql v0.0.0-20261203113909-b345b949c036
-	github.com/go-keel/keel/core/kdb/postgres v0.0.0-20261203113909-b345b949c036
-	github.com/go-keel/keel/core/khttpclient v0.0.0-20261203113909-b345b949c036
+	github.com/go-keel/keel v0.3.2
+	github.com/go-keel/keel/core/kdb/mysql v0.0.0-20261211112828-a8009d914b31
+	github.com/go-keel/keel/core/kdb/postgres v0.0.0-20261211112828-a8009d914b31
+	github.com/go-keel/keel/core/khttpclient v0.0.0-20261211112828-a8009d914b31
 	github.com/go-kratos/kratos/v3 v3.0.0
 	github.com/go-resty/resty/v2 v2.17.2
 	github.com/go-sql-driver/mysql v1.11.0

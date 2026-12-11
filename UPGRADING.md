@@ -3,6 +3,21 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-11 · 3
+
+> Follows keel-layout 5655e21
+
+**What changed.** The template follows Keel v0.3.2. `go.mod` names Keel `v0.3.2`, and the optional modules
+(`core/kdb/mysql`, `core/kdb/postgres`, `core/khttpclient`) the pseudo-version of that tag's commit,
+`v0.0.0-20261211112828-a8009d914b31`. Keel's `UPGRADING.md` has no section for this release.
+
+**Why.** Keel's sentinel fallback now attaches the original error as the cause of the generic 500, so the request log
+line shows it; callers still see only "internal error".
+
+**How to apply.**
+
+1. Set the Keel versions in `go.mod` to the ones above and run `go mod tidy`; `make check-mod` passes.
+
 ## 2026-12-11 · 2
 
 **What changed.** Available features are now stated, not fetched. `web/src/features.ts` exports
