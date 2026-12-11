@@ -96,9 +96,8 @@ retry; the rest of the page keeps showing and keeps working.** The trade-offs ar
   are written into a module and read synchronously (the business time zone through `setBusinessTimeZone` /
   `useBusinessTimeZone`).
 - **Only two whole-page failures remain**: frontend code throwing while rendering, and the authenticated shell
-  failing to fetch the profile or the derived repo's available features (`web/src/features.ts`; for reasons other than
-  an invalid session), which shows a full-screen "something went wrong" with a retry, because without them there is no
-  menu and no permission or availability check. An invalid session still
+  failing to fetch the profile (for reasons other than an invalid session), which shows a full-screen "something went
+  wrong" with a retry, because without it there is no menu and no permission check. An invalid session still
   goes to the login page.
 
 ## Contract-layer validation messages

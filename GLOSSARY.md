@@ -228,7 +228,7 @@ _Avoid_: calling it "kernel" or "generated artifact"
 
 **Assembly seams** (the admin's additional ones):
 `cmd/<app>/di.go`, `internal/conf/app.proto`; on the frontend `web/src/main.tsx`, `web/src/shell.ts`,
-`web/src/nav.ts`, `web/src/features.ts` (available-features query), `web/src/languages.ts` (language registry),
+`web/src/nav.ts`, `web/src/features.ts` (initial available features), `web/src/languages.ts` (language registry),
 `web/src/timezones.ts` (time zone registry),
 `web/src/header.tsx`, `web/src/login-layout.tsx` and `web/src/styles/`. Files appended to as well:
 `internal/biz|service/errors.go`, `internal/i18n/app.*.toml`. Of the protos, only the business package's
@@ -411,8 +411,8 @@ Independent of permission, and not a security boundary.
 _Avoid_: capability (Keel uses it as a plain word), permission, enabled
 
 **Available features**:
-The features the derived repo reports as usable right now, such as those of the brand currently selected; none
-reported means no restriction.
+The features the derived repo states as usable right now, such as those of the brand currently selected; `null` means
+no restriction.
 _Avoid_: context, capabilities
 
 **Browser tab**:

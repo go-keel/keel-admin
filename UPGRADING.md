@@ -3,6 +3,35 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-11 · 2
+
+**What changed.** Available features are now stated, not fetched. `web/src/features.ts` exports
+`initialAvailableFeatures()`, a synchronous function giving the set at startup (`null` in the baseline), in place of
+`availableFeaturesQuery`; on a switch the derived repo calls `setAvailableFeatures(set)` (`web/src/lib/availability.ts`)
+in the same handler that changes its own state. The shell decides the current page on every render by the same rule as
+on entry (`gateTarget` in `lib/route-meta.ts`, replacing `sendsHome`): a page whose permission was revoked, or that
+became unavailable, is not rendered again and leaves for `/403` or the home page. The shell no longer re-runs the
+router's guard for this, nor shows the retry screen for the available features. The sidebar collapse toggle keeps the
+sidebar's colours while expanded, so it stays visible on a dark rail or sidebar. `docs/admin/pages.md`, "Page
+availability", has the rules.
+
+**Why.** A switch changed the brand before the shell knew the new set, so the page about to be sent away first fetched
+again for the new brand and the backend refused it; re-running the router's guard did the same through the page's
+loaders.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/` with `make sync-upstream`.
+2. In `web/src/features.ts`, replace `availableFeaturesQuery` with `initialAvailableFeatures`: a function returning the
+   set for the context the admin starts in, computed synchronously from what you already have (`null` if you never set
+   one). Take the upstream file as it is when you did not use it.
+3. Where you switch context, replace `queryClient.invalidateQueries({ queryKey })` of the old query with
+   `setAvailableFeatures(set)`, in the same handler that changes your own state; if the set needs your backend, fetch it
+   first and then change both together. Drop the fetch of the set at startup and any guard of your own that kept pages
+   from fetching for a context they do not support.
+4. Put the context in your own queries' keys instead of resetting them on a switch (`docs/admin/pages.md`, "Page
+   availability").
+
 ## 2026-12-11 · 1
 
 **What changed.** The frontend kernel adds page availability. A route's `staticData` takes an optional `requires`

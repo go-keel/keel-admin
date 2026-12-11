@@ -59,10 +59,7 @@ export const isAvailable = (
     (meta) => meta.requires === undefined || features.includes(meta.requires),
   );
 
-/**
- * Whether to show an entry to it (menu, favorites, sub-view tabs, shortcuts): permitted and available. The shell's
- * entry gate checks the two separately, since they lead to different places (403 vs the home page).
- */
+/** Whether to show an entry to it (menu, favorites, sub-view tabs, shortcuts): permitted and available. */
 export const canOpen = (
   profile: Profile | undefined,
   features: AvailableFeatures,
@@ -70,14 +67,19 @@ export const canOpen = (
 ): boolean => canEnter(profile, layers) && isAvailable(features, layers);
 
 /**
- * The shell's availability decision for a permitted page: send it to the home page when unavailable. The home page is
- * never sent away, since it is where unavailable pages land.
+ * Where the shell sends a page that may not stay: `/403` when unpermitted, the home page when permitted but unavailable
+ * (different answers: "your account may not" vs "not offered here"), `undefined` to stay. The home page is never sent
+ * home, since it is where unavailable pages land. The entry gate and the render-time gate both use it.
  */
-export const sendsHome = (
-  pathname: string,
+export const gateTarget = (
+  profile: Profile | undefined,
   features: AvailableFeatures,
+  pathname: string,
   layers: RouteLayers,
-): boolean => pathname !== '/' && !isAvailable(features, layers);
+): '/403' | '/' | undefined => {
+  if (!canEnter(profile, layers)) return '/403';
+  return pathname !== '/' && !isAvailable(features, layers) ? '/' : undefined;
+};
 
 /** Page name: the outermost layer with a title. The top bar, sidebar menu and favorites show it. */
 export const pageTitleKey = (layers: RouteLayers): string | undefined =>

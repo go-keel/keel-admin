@@ -156,20 +156,19 @@ what they are working on now. Availability (`GLOSSARY.md`) answers that, beside 
 - **A page declares the feature it needs in its `staticData.requires`** (one string per layer, beside `perm`; a sub-view
   layer may declare its own, and every layer must hold). The condition sits on the page, never on a menu item, folder
   or group: a folder or group whose pages are all hidden disappears as it does for permission.
-- **The derived repo supplies the available features as one query**, `availableFeaturesQuery` in `web/src/features.ts`
-  (assembly seam): a plain object with only `queryKey` and a `queryFn` resolving to the feature names (not
-  `queryOptions(...)`; the rest follows the query client's defaults), or `null`, the baseline, for no restriction (an
-  admin without this need changes nothing). Where the data comes from is entirely yours, typically the brand
-  selected in your own switcher in the header's `HeaderStart` slot and your own backend's answer for it. The names are
-  yours; the kernel compares strings only. Combine conditions ("A or B") into one name before returning it. Other
-  fields such as `select` are rejected at compile time: the kernel builds the query itself, so the gate and the menu
-  read the same data.
-- **The kernel handles the query like the profile**: the shell awaits it after sign-in, before deciding any page, so a
-  bookmark is judged against the real set (after the permission check, so an unpermitted page still goes to `/403`; a
-  failure shows the retry screen); signing out clears it with the rest of the session cache. **To change it, refetch
-  it**: after a switch, `queryClient.invalidateQueries({ queryKey })` with your query's key; a page opened before the
-  new set arrives waits for it, the menu follows when it arrives, and the current page is checked again. Keep the set in the
-  query only, not in the browser: a stale copy would send a valid bookmark home and lose its address.
+- **The derived repo states the available features; the kernel only reads them.** At startup the shell takes
+  `initialAvailableFeatures()` from `web/src/features.ts` (assembly seam): a synchronous function returning the feature
+  names, or `null`, the baseline, for no restriction (an admin without this need changes nothing). Synchronous on
+  purpose, so a bookmark is judged at once: compute it from what you already have, typically your own configuration for
+  the brand last selected in your switcher in the header's `HeaderStart` slot. The names are yours; the kernel compares
+  strings only. Combine conditions ("A or B") into one name before setting it.
+- **A switch is one call, made where you change your own state**: `setAvailableFeatures(set)`
+  (`web/src/lib/availability.ts`) in the same handler that changes the brand, so both land in one render. If the new set
+  needs your backend, fetch it first and then change the brand and the set together. Nothing to wait for afterwards:
+  the shell decides the current page in that same render, and a page unavailable under the new set is not rendered
+  again, so its queries never fetch for the new context. Put the context in your own queries' keys (for example
+  `['app', 'orders', brand, …]`) instead of resetting them on a switch: the new key fetches fresh data and the old
+  context's data is never shown.
 - **Unavailable means hidden and not entered**: the menu, "My Favorites", sub-view tabs (`subViewTabs`) and the
   workbench shortcuts leave the page out; favorites are only hidden, never removed, and come back as they were. Entering
   an unavailable page (a bookmark, a typed URL, or the features changing while on it) goes to the home page `/` with a

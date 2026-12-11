@@ -27,9 +27,8 @@ treats any failure to fetch the profile as not logged in sends a server error to
 5. **A lint rule forbids the patterns that throw to the router**: under `routes/`, the `useSuspenseQuery` family and
    `ensureQueryData` are errors in Biome, except in the auth shell.
 6. **There are only two whole-page failures**: frontend code failing to render, and the auth shell failing to fetch what
-   every page is judged by, the profile and the derived repo's available features (other than an expired session). The
-   former is a defect; with the latter there is no menu to draw and no permission or availability to check, and
-   guessing "no restriction" would show entries the backend then refuses. Both have a retry that really refetches (`router.invalidate()`); an expired
+   every page is judged by, the profile (other than an expired session). The former is a defect; with the latter there
+   is no menu to draw and no permission to check. Both have a retry that really refetches (`router.invalidate()`); an expired
    session still jumps to the login page.
 
 ## Rejected approaches

@@ -10,10 +10,10 @@ import {
   canOpen,
   currentPageOf,
   documentTitleOf,
+  gateTarget,
   isAvailable,
   pageTitleKey,
   routeLayersOf,
-  sendsHome,
   viewTitleKey,
 } from './route-meta';
 
@@ -171,16 +171,24 @@ describe('isAvailable / canOpen', () => {
   });
 });
 
-describe('sendsHome', () => {
+describe('gateTarget', () => {
   const sms = [{ requires: 'sms' }]; // made-up feature
+  const root = { isRoot: true };
 
-  it('an unavailable page goes home; an available one does not', () => {
-    expect(sendsHome('/sms', [], sms)).toBe(true);
-    expect(sendsHome('/sms', ['sms'], sms)).toBe(false);
-    expect(sendsHome('/sms', null, sms)).toBe(false);
+  it('an unavailable page goes home; an available one stays', () => {
+    expect(gateTarget(root, [], '/sms', sms)).toBe('/');
+    expect(gateTarget(root, ['sms'], '/sms', sms)).toBeUndefined();
+    expect(gateTarget(root, null, '/sms', sms)).toBeUndefined();
+  });
+
+  it('permission comes first: an unpermitted page goes to /403 even when also unavailable', () => {
+    const page = [{ perm: 'ops:sms:view' as PermCode, requires: 'sms' }];
+    expect(gateTarget({ isRoot: false, perms: [] }, [], '/sms', page)).toBe(
+      '/403',
+    );
   });
 
   it('the home page is never sent away, even if it wrongly requires a feature', () => {
-    expect(sendsHome('/', [], sms)).toBe(false);
+    expect(gateTarget(root, [], '/', sms)).toBeUndefined();
   });
 });

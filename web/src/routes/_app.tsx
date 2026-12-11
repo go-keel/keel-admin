@@ -16,13 +16,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAvailableFeatures } from '@/hooks/use-available-features';
 import { useProfile } from '@/hooks/use-profile';
 import { isSessionKilled } from '@/lib/api';
-import {
-  type AvailableFeatures,
-  ensureAvailableFeatures,
-} from '@/lib/availability';
+import { getAvailableFeatures } from '@/lib/availability';
 import type { Profile } from '@/lib/perm';
 import { profileQueryOptions, systemInfoQueryOptions } from '@/lib/query';
-import { canEnter, sendsHome } from '@/lib/route-meta';
+import { gateTarget } from '@/lib/route-meta';
 import { setBusinessTimeZone } from '@/lib/timezone';
 import { reloadIfUpdatePending } from '@/lib/update';
 import { cn } from '@/lib/utils';
@@ -35,11 +32,10 @@ import { shell } from '@/shell';
  *      "not logged in", so the whole screen shows "Something went wrong" with a retry. Without the profile the menu
  *      cannot be drawn nor permissions checked; this is the only place a failed request may fail the whole screen
  *      (docs/admin/errors.md, "A failed fetch affects only its block");
- *   2. 403 gate: the staticData of every route level the target URL matches is checked (the page level and the sub-view
- *      each check their own code); if it cannot be entered, go to /403, and no loader sends anything.
- *   3. Availability gate (lib/availability.ts): the derived repo's available-features query is awaited like the profile;
- *      permitted but unavailable goes to the home page with a short notice, not to /403: "your account may not" and
- *      "this is not offered here" are different answers.
+ *   2. Entry gate (`gateTarget`): the staticData of every route level the target URL matches is checked (the page level
+ *      and the sub-view each check their own code) against the profile and the available features (lib/availability.ts,
+ *      read synchronously); unpermitted goes to /403, permitted but unavailable to the home page with a short notice,
+ *      and no loader sends anything. After entry the same rule runs at render (`useCurrentPageGate`).
  */
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location, matches, preload }) => {
@@ -66,24 +62,18 @@ export const Route = createFileRoute('/_app')({
       toLoginOrRethrow(error);
       throw error;
     }
-    const layers = matches.map((match) => match.staticData);
-    if (!canEnter(profile, layers)) {
-      throw redirect({ to: '/403' });
-    }
-    // After the permission check, so an unpermitted page still goes to /403 when the query fails. A failure here fails
-    // the screen like the profile's, with a retry.
-    const features: AvailableFeatures = await ensureAvailableFeatures(
-      context.queryClient,
-    ).catch(toLoginOrRethrow);
-    if (sendsHome(location.pathname, features, layers)) {
-      if (!preload) {
-        toast.info(i18n.t('error.unavailable'), { id: 'unavailable' });
-      }
+    const target = gateTarget(
+      profile,
+      getAvailableFeatures(),
+      location.pathname,
+      matches.map((match) => match.staticData),
+    );
+    if (target === '/') {
+      if (!preload) notifyUnavailable();
       // replace: going Back would only land here again.
       throw redirect({ to: '/', replace: true });
     }
-    // What was checked, so the shell re-checks against these and not against whatever its first render sees.
-    return { profile, features };
+    if (target) throw redirect({ to: target });
   },
   component: AppShell,
   pendingComponent: ShellSkeleton,
@@ -96,7 +86,7 @@ function AppShell() {
   useEffect(() => {
     reloadIfUpdatePending(pathname);
   }, [pathname]);
-  useRecheckGate();
+  const stays = useCurrentPageGate();
 
   return (
     <ShellNavProvider>
@@ -114,7 +104,7 @@ function AppShell() {
               shell.layout.contentFullWidth || 'mx-auto w-full max-w-6xl',
             )}
           >
-            <Outlet />
+            {stays ? <Outlet /> : null}
           </main>
         </div>
       </div>
@@ -123,23 +113,36 @@ function AppShell() {
 }
 
 /**
- * beforeLoad is the only 403 and availability gate. The profile is refetched when the tab regains focus
- * (permission-model/frontend.md §14), and the derived repo refetches its available-features query when it switches; when
- * either changes, have the router run beforeLoad again (TanStack Router's way to re-check after an auth change), so a
- * page whose permission was just revoked goes to /403, and one that just became unavailable goes home, instead of
- * staying open with its old data. The baseline is what beforeLoad actually checked (its returned context), not the
- * first render's values: features set between the check and the commit must still trigger a re-check.
+ * After entry the shell decides the current page again on every render, by the same rule as beforeLoad: when the
+ * profile (refetched when the tab regains focus, permission-model/frontend.md §14) or the available features (set by
+ * the derived repo on a switch) change so that the page may not stay, the shell stops rendering it in that same render,
+ * then leaves for /403 or the home page. The page never renders under the new state, so its queries never fetch for
+ * it. Not router.invalidate(): re-running beforeLoad would first re-run the leaving page's loaders.
  */
-function useRecheckGate() {
+function useCurrentPageGate(): boolean {
   const profile = useProfile();
   const features = useAvailableFeatures();
   const router = useRouter();
-  const checked = Route.useRouteContext();
+  const matches = useRouterState({ select: (s) => s.matches });
+  const target = gateTarget(
+    profile,
+    features,
+    matches.at(-1)?.pathname ?? '/',
+    matches.map((match) => match.staticData),
+  );
   useEffect(() => {
-    if (checked.profile === profile && checked.features === features) return;
-    void router.invalidate();
-  }, [checked, profile, features, router]);
+    if (target === '/') {
+      notifyUnavailable();
+      void router.navigate({ to: '/', replace: true });
+    } else if (target) {
+      void router.navigate({ to: target });
+    }
+  }, [target, router]);
+  return target === undefined;
 }
+
+const notifyUnavailable = () =>
+  toast.info(i18n.t('error.unavailable'), { id: 'unavailable' });
 
 function ShellSkeleton() {
   return (

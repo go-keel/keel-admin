@@ -454,7 +454,9 @@ const can = usePerm();
 
 `has` is based on the profile's `perms` (`isRoot` short-circuits to true, matching the backend `perm.Principal`
 semantics). The 403 guard runs centrally in the authentication shell's `beforeLoad`; every layer the target URL hits
-must pass, and if entry is not allowed it redirects to `/403`, so not a single loader request is sent. Frontend gating
+must pass, and if entry is not allowed it redirects to `/403`, so not a single loader request is sent. After entry the
+shell applies the same rule on every render: a page whose permission was just revoked stops rendering and goes to
+`/403`. Frontend gating
 is only a UX improvement (hiding entries); the backend authz middleware is the security boundary. The frontend takes
 codes as `PermCode`, a union generated from the backend registration into `web/src/generated/perm-code.ts`
 (`make perms`, also run by `make check-generated`): a code the backend does not register fails `tsc`. After adding or

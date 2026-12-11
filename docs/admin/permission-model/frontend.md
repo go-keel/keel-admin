@@ -20,7 +20,7 @@ the same permission codes before rendering: favorites whose permission was lost 
 leaving no dead links. What may go in and why writes are per item: the "User settings" section of `docs/admin/auth.md`.
 
 Beside the permission codes the same three places (menu, favorites, route guard) check **availability**: whether a page
-applies to what the person is working on now, declared per route in `staticData.requires` and reported by the derived
+applies to what the person is working on now, declared per route in `staticData.requires` and stated by the derived
 repo as the available features. It is not a fifth dimension of this model and grants nothing: it only hides entries and
 sends an unavailable page to the home page instead of `/403`; the backend's checks are unchanged. Rules:
 `docs/admin/pages.md`, "Page availability".

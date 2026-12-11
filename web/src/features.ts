@@ -1,18 +1,14 @@
-import type { AvailableFeaturesQuery } from '@/lib/availability';
+import type { AvailableFeatures } from '@/lib/availability';
 
 /**
- * Available features (assembly seam): the query giving the features usable right now, checked against each route's
+ * Available features (assembly seam): the features usable at startup, checked against each route's
  * `staticData.requires` (docs/admin/pages.md, "Page availability"). `null` = no restriction, as in the baseline.
  *
- * Where the data comes from is entirely the derived repo's: typically a `queryFn` that reads the brand selected in its
- * own header switcher and asks its own backend what that brand offers. Write a plain object, not `queryOptions(...)`:
+ * Synchronous on purpose: the shell decides a bookmark against it at once. Where the value comes from is entirely the
+ * derived repo's, typically its own configuration for the brand last selected in its header switcher:
  *
- *   export const availableFeaturesQuery: AvailableFeaturesQuery | null = {
- *     queryKey: ['app', 'available-features'],
- *     queryFn: () => fetchBrandFeatures(selectedBrand()),
- *   };
+ *   export const initialAvailableFeatures = (): AvailableFeatures => brandFeatures(selectedBrand());
  *
- * The shell awaits it after the permission check, before deciding a page; after a switch, refetch it with
- * `queryClient.invalidateQueries({ queryKey })`.
+ * On a switch, call `setAvailableFeatures(set)` (lib/availability.ts) in the same handler that changes the brand.
  */
-export const availableFeaturesQuery: AvailableFeaturesQuery | null = null;
+export const initialAvailableFeatures = (): AvailableFeatures => null;
