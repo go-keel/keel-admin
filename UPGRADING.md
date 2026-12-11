@@ -3,6 +3,21 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-11 · 4
+
+**What changed.** `make routes` starts its throwaway vite with its own cache directory, `node_modules/.vite-routes`,
+and without dependency pre-bundling (`optimizeDeps: { noDiscovery: true, include: [] }`).
+
+**Why.** It shared `node_modules/.vite` with a running `pnpm dev`: it could start re-bundling the dependencies and stop
+halfway, deleting the dev server's `deps/`, after which every lazily loaded page failed with 504 "Outdated Optimize
+Dep" until the cache was deleted and the server restarted. `make check` runs `make routes`, so each check could break
+the dev server. Pre-bundling into a cache of its own instead would leave a half-built `deps_temp_*` behind on every run.
+
+**How to apply.**
+
+1. In your `Makefile`, take the `routes` target and its comment from upstream.
+2. Optional: delete leftover `web/node_modules/.vite/deps_temp_*` directories while `pnpm dev` is stopped.
+
 ## 2026-12-11 · 3
 
 > Follows keel-layout 5655e21

@@ -43,9 +43,12 @@ perms:
 # routeTree.gen.ts is written by the router plugin when vite starts; there is no separate generate command: start
 # vite with web/'s own config and close it at once. No @tanstack/router-cli: it is a second generator, and when its
 # version differs from the plugin's built-in one the same routes come out two ways. Needs pnpm install in web/.
+# Its own cacheDir and no dependency pre-bundling: sharing node_modules/.vite with a running pnpm dev let it start
+# re-bundling and stop halfway, deleting the dev server's deps (504 Outdated Optimize Dep); pre-bundling into a cache
+# of its own would leave a half-built deps_temp_* behind on every run.
 .PHONY: routes
 routes:
-	cd web && node --input-type=module -e "import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }); await s.close();"
+	cd web && node --input-type=module -e "import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-routes', optimizeDeps: { noDiscovery: true, include: [] } }); await s.close();"
 
 # Generated files (defined in GLOSSARY.md) are committed but written only by the generate commands. Regenerate
 # and compare checksums before and after: a difference means someone edited a generated file by hand, or changed
