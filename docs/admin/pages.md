@@ -168,7 +168,8 @@ what they are working on now. Availability (`GLOSSARY.md`) answers that, beside 
   the shell decides the current page in that same render, and a page unavailable under the new set is not rendered
   again, so its queries never fetch for the new context. Put the context in your own queries' keys (for example
   `['app', 'orders', brand, …]`) instead of resetting them on a switch: the new key fetches fresh data and the old
-  context's data is never shown.
+  context's data is never shown. A paged list does it through its list definition's `keyedBy` (docs/admin/forms.md
+  "List page URL and pagination").
 - **Unavailable means hidden and not entered**: the menu, "My Favorites", sub-view tabs (`subViewTabs`) and the
   workbench shortcuts leave the page out; favorites are only hidden, never removed, and come back as they were. Entering
   an unavailable page (a bookmark, a typed URL, or the features changing while on it) goes to the home page `/` with a

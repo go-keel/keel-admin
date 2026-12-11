@@ -1,6 +1,12 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { FilterField } from '@/components/filter-bar';
 import {
   type ListDef,
@@ -20,6 +26,8 @@ import {
 import { toTotal } from '@/lib/table';
 
 const EMPTY_ROWS: never[] = [];
+const noKey = () => '';
+const noSubscribe = () => () => undefined;
 
 /**
  * Type of a list page's filter field list: keys can only be keys of the list definition. Not needed when the field
@@ -78,6 +86,19 @@ export function useList<F extends ListFields, T>(
     dispatch({ type: 'urlChanged', search: urlSearch });
   }
 
+  // The list key (lib/list.ts `ListKey`): a new value is a new result set, handled like reopening the page (page 1,
+  // checked rows cleared), in the same pass as the change. Lists without one read the constant ''.
+  const listKey = useSyncExternalStore(
+    list.keyedBy?.subscribe ?? noSubscribe,
+    list.keyedBy?.get ?? noKey,
+  );
+  const waiting = list.keyedBy !== undefined && listKey === '';
+  const [seenListKey, setSeenListKey] = useState(listKey);
+  if (listKey !== seenListKey) {
+    setSeenListKey(listKey);
+    dispatch({ type: 'reopened' });
+  }
+
   // An external navigation that leaves the URL unchanged (clicking the sidebar link to this page) is also handled as
   // a first open: the router writes no history for the same URL and the URL does not change, so the only signal is
   // hrefChanged being false in its public navigation event. Cost: `router.invalidate()` takes the same path, so
@@ -104,12 +125,11 @@ export function useList<F extends ListFields, T>(
 
   // Not useSuspenseQuery: on failure it throws to the route and the whole page becomes an error page. Here a failure
   // only makes the table region show "failed to load" (docs/admin/errors.md "A failed fetch affects only its
-  // block"). When conditions or pages change, the old table stays until new data arrives (keepPreviousData) instead
-  // of flashing back to the skeleton.
-  const query = useQuery({
-    ...list.queryOptions(state.applied, state.page, state.pageSize),
-    placeholderData: keepPreviousData,
-  });
+  // block"). When conditions or pages change, the old table stays until new data arrives (the definition's
+  // placeholderData) instead of flashing back to the skeleton.
+  const query = useQuery(
+    list.queryOptions(state.applied, state.page, state.pageSize, listKey),
+  );
   // The table wants rows: the same query with the data swapped for items. The rest of the query state is passed on
   // as is; the table decides loading, failed and ready by lib/load-state.ts.
   const rows = useMemo(
@@ -123,9 +143,10 @@ export function useList<F extends ListFields, T>(
   const lastTotal = useRef<number | undefined>(undefined);
   if (query.data) lastTotal.current = toTotal(query.data.total);
   // On reopen the conditions and page may be unchanged, so the query key is too; refetch explicitly.
+  // While the list key is unknown the query is disabled; refetch would fetch anyway, so it waits too.
   useEffect(() => {
-    if (state.revision > 0) void refetch({ cancelRefetch: false });
-  }, [state.revision, refetch]);
+    if (state.revision > 0 && !waiting) void refetch({ cancelRefetch: false });
+  }, [state.revision, waiting, refetch]);
 
   // Filter submission (instant/debounced change, Enter, or reset): if the conditions changed, update the list state
   // and sync to the URL; if not, stay on the current page and refetch so an explicit Enter still refreshes.
@@ -177,7 +198,9 @@ export function useList<F extends ListFields, T>(
         data: rows,
         isError: query.isError,
         isPending: query.isPending,
-        fetchStatus: query.fetchStatus,
+        // A disabled query reads as idle, which the table would draw as an empty list; waiting for the list key is
+        // loading.
+        fetchStatus: waiting ? 'fetching' : query.fetchStatus,
         refetch,
       },
       total: lastTotal.current,

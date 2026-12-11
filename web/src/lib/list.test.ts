@@ -233,6 +233,99 @@ describe('staleTime of defineList', () => {
   });
 });
 
+describe('list key (keyedBy) of defineList', () => {
+  const makeKey = (initial: string) => {
+    let value = initial;
+    return {
+      get: () => value,
+      subscribe: () => () => undefined,
+      set: (v: string) => {
+        value = v;
+      },
+    };
+  };
+  const fakeQueryClient = {
+    prefetchQuery: (opts: { queryFn: () => unknown }) => opts.queryFn(),
+  };
+  const placeholder = (
+    opts: { placeholderData?: unknown },
+    previousKey: readonly unknown[],
+  ) =>
+    (
+      opts.placeholderData as (
+        previous: unknown,
+        previousQuery: { queryKey: readonly unknown[] },
+      ) => unknown
+    )('rows', { queryKey: previousKey });
+
+  it('without it, the query key and the placeholder are as before and fetch gets an empty key', async () => {
+    const fetch = vi.fn(async () => ({ items: [], total: 0 }));
+    const list = defineList({ queryKey: ['t', 'plain'], fields: {}, fetch });
+    const opts = list.queryOptions({}, 2, 20);
+    expect(opts.queryKey).toEqual(['t', 'plain', {}, 2, 20]);
+    expect('enabled' in opts).toBe(false);
+    expect(placeholder(opts, ['t', 'plain', {}, 1, 20])).toBe('rows');
+    await (opts.queryFn as () => unknown)();
+    expect(fetch).toHaveBeenCalledWith(expect.anything(), '');
+  });
+
+  it('the value follows the prefix in the query key and is passed to fetch; it defaults to get()', async () => {
+    const fetch = vi.fn(async () => ({ items: [], total: 0 }));
+    const key = makeKey('brandA');
+    const list = defineList({
+      queryKey: ['t', 'keyed'],
+      keyedBy: key,
+      fields: {},
+      fetch,
+    });
+    const opts = list.queryOptions({}, 1, 20);
+    expect(opts.queryKey).toEqual(['t', 'keyed', 'brandA', {}, 1, 20]);
+    await (opts.queryFn as () => unknown)();
+    expect(fetch).toHaveBeenCalledWith(expect.anything(), 'brandA');
+    expect(list.queryOptions({}, 1, 20, 'brandB').queryKey[2]).toBe('brandB');
+  });
+
+  it('old rows stay as a placeholder for the same value only, never across a switch', () => {
+    const list = defineList({
+      queryKey: ['t', 'keyed'],
+      keyedBy: makeKey('brandA'),
+      fields: {},
+      fetch: async () => ({ items: [], total: 0 }),
+    });
+    const opts = list.queryOptions({}, 2, 20, 'brandB');
+    expect(placeholder(opts, ['t', 'keyed', 'brandB', {}, 1, 20])).toBe('rows');
+    expect(placeholder(opts, ['t', 'keyed', 'brandA', {}, 2, 20])).toBe(
+      undefined,
+    );
+  });
+
+  it('an empty value disables the query and the loader prefetches nothing until a value arrives', async () => {
+    const fetch = vi.fn(async () => ({ items: [], total: 0 }));
+    const key = makeKey('');
+    const list = defineList({
+      queryKey: ['t', 'keyed'],
+      keyedBy: key,
+      fields: {},
+      fetch,
+    });
+    expect(list.queryOptions({}, 1, 20).enabled).toBe(false);
+    const args = {
+      context: { queryClient: fakeQueryClient as never },
+      deps: {},
+    };
+    await list.route.loader(args);
+    expect(fetch).not.toHaveBeenCalled();
+
+    key.set('brandA');
+    expect('enabled' in list.queryOptions({}, 1, 20)).toBe(false);
+    await list.route.loader(args);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.objectContaining({ offset: 0, limit: DEFAULT_PAGE_SIZE }),
+      'brandA',
+    );
+  });
+});
+
 describe('list definition with no fields (no filters)', () => {
   it('buildSearchSchema({}) validates to an empty object; unknown keys are silently dropped as usual', () => {
     expect(buildSearchSchema({}).parse({ keyword: 'a', page: 3 })).toEqual({});
@@ -257,6 +350,7 @@ describe('list definition with no fields (no filters)', () => {
     });
     expect(fetch).toHaveBeenCalledWith(
       expect.objectContaining({ offset: 0, limit: DEFAULT_PAGE_SIZE }),
+      '',
     );
   });
 });

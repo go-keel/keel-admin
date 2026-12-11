@@ -1,4 +1,8 @@
-import { type QueryClient, queryOptions } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  queryOptions,
+} from '@tanstack/react-query';
 import { z } from 'zod';
 import { DEFAULT_PAGE_SIZE, toOffsetParams } from './table';
 import {
@@ -207,12 +211,42 @@ export type ListResponse<T> = {
   total?: string | number | null;
 };
 
+/**
+ * The **list key** (see GLOSSARY.md "List key"): a value outside the URL that selects which data a list shows, such as
+ * the brand chosen in the derived repo's header switcher. The derived repo owns the value; the list only puts it in the
+ * query key and hands it to `fetch`. One object gives both the read and the change notice, so the route's prefetch and
+ * the page always read the same value (`useList` reads it with React's `useSyncExternalStore`).
+ *
+ * - `get` returns the current value synchronously. A string, so an unchanged value compares equal; join several parts
+ *   into one string yourself. `''` means not known yet: the list waits (the table shows its skeleton) and fetches once
+ *   a value arrives.
+ * - `subscribe` registers a listener called whenever `get` may return something else; it returns the unsubscribe
+ *   function. Cover every source the value derives from, or the list misses the change.
+ */
+export type ListKey = {
+  get: () => string;
+  subscribe: (listener: () => void) => () => void;
+};
+
 export type ListDefConfig<F extends ListFields, T> = {
   /** Query key prefix, consistent with the existing invalidate calls (e.g. `['sys', 'users']`). */
   queryKey: readonly unknown[];
+  /**
+   * Optional: the list key, for a list whose data depends on a value outside the URL. Left out, the list has one set of
+   * data per filters and page. Given, its value follows the prefix in the query key (`[...queryKey, key, …]`, so
+   * invalidating by the prefix still covers every value) and is passed to `fetch`; a change of value is handled like
+   * reopening the page (docs/admin/pages.md "Page availability").
+   */
+  keyedBy?: ListKey;
   fields: F;
-  /** Sends the request with offset and filter parameters already built; returns the endpoint's list response as is. */
-  fetch: (params: Record<string, unknown>) => Promise<ListResponse<T>>;
+  /**
+   * Sends the request with offset and filter parameters already built; returns the endpoint's list response as is.
+   * `key` is the list key's value (`''` without `keyedBy`).
+   */
+  fetch: (
+    params: Record<string, unknown>,
+    key: string,
+  ) => Promise<ListResponse<T>>;
   /** The result set ID per row, which the page supplies (an optional DataTable input); a default so pages need not. */
   getRowId?: (row: T) => string;
   /**
@@ -231,26 +265,41 @@ export type ListDefConfig<F extends ListFields, T> = {
 export function defineList<F extends ListFields, T>(
   config: ListDefConfig<F, T>,
 ) {
-  const { fields, queryKey, fetch, getRowId, staleTime } = config;
+  const { fields, queryKey, keyedBy, fetch, getRowId, staleTime } = config;
   const validateSearch = buildSearchSchema(fields);
 
+  /** `key` defaults to the list key's current value, for callers outside the page (such as an export). */
   const listQueryOptions = (
     search: ListSearch,
     page: number,
     pageSize: number,
+    key = keyedBy?.get() ?? '',
   ) =>
     queryOptions({
-      queryKey: [...queryKey, search, page, pageSize],
+      queryKey: keyedBy
+        ? [...queryKey, key, search, page, pageSize]
+        : [...queryKey, search, page, pageSize],
       queryFn: () =>
-        fetch({
-          ...toOffsetParams(page, pageSize),
-          ...toRequestParams(fields, search),
-        }),
+        fetch(
+          {
+            ...toOffsetParams(page, pageSize),
+            ...toRequestParams(fields, search),
+          },
+          key,
+        ),
+      // While filters or the page change the old rows stay until new ones arrive; rows of another list key never do,
+      // so a switch never shows the previous brand's data as the new one's.
+      placeholderData: (previous, previousQuery) =>
+        !keyedBy || previousQuery?.queryKey[queryKey.length] === key
+          ? keepPreviousData(previous)
+          : undefined,
+      ...(keyedBy && key === '' ? { enabled: false } : {}),
       ...(staleTime === undefined ? {} : { staleTime }),
     });
 
   return {
     fields,
+    keyedBy,
     getRowId,
     queryOptions: listQueryOptions,
     route: {
@@ -267,8 +316,10 @@ export function defineList<F extends ListFields, T>(
         context: { queryClient: QueryClient };
         deps: ListSearch;
       }) => {
+        const key = keyedBy?.get() ?? '';
+        if (keyedBy && key === '') return;
         void context.queryClient.prefetchQuery(
-          listQueryOptions(deps, 1, DEFAULT_PAGE_SIZE),
+          listQueryOptions(deps, 1, DEFAULT_PAGE_SIZE, key),
         );
       },
     },

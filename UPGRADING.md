@@ -3,6 +3,29 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-12 · 1
+
+**What changed.** `defineList` takes an optional `keyedBy: { get, subscribe }` (`ListKey` in `web/src/lib/list.ts`):
+a value outside the URL that selects the list's data, such as the brand chosen in your header switcher. Its value goes
+into the query key after the prefix and reaches `fetch` as a second argument; the route's prefetch and `useList` both
+read it from that one object. A new value is handled like reopening the page (page 1, checked rows cleared) and the
+previous value's rows are never shown meanwhile; `''` means not known yet and the list waits. `fetch` now receives
+the key as its second argument (`''` without `keyedBy`). `docs/admin/forms.md`, "List page URL and pagination", has
+the rules.
+
+**Why.** "Page availability" asks you to put your context in your queries' keys, but a list definition fixed its query
+key when the module loaded and `fetch` could not see the context, so a list that depends on it needed one definition
+per value and a hand-written loader that had to agree with the page.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/` with `make sync-upstream`.
+2. Lists that do not depend on such a value need nothing.
+3. If you generated one list definition per context value and wrapped the route's loader to pick the current one,
+   define each list once with `keyedBy` instead, read the value from `fetch`'s second argument, and drop the wrapper.
+   Define the `{ get, subscribe }` object once beside the value it reads; `subscribe` must fire for every source the
+   value derives from (your own state and any query it is computed from).
+
 ## 2026-12-11 · 4
 
 **What changed.** `make routes` starts its throwaway vite with its own cache directory, `node_modules/.vite-routes`,

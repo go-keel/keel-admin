@@ -288,13 +288,18 @@ _Avoid_: query definition, list config
 **Result set**:
 The batch of data the current filters of a paged list select. Changing page, page size or display time zone does not
 change the result set; when the page is treated as opened anew (back/forward, clicking the page's own sidebar link,
-editing the address bar), it counts as a new batch, even with the same filters.
+editing the address bar) or its list key changes, it counts as a new batch, even with the same filters.
 _Avoid_: this batch of data, result identifier
 
 **List state**:
 The filters, page number and page size in effect on a list page right now, plus how many times the page was opened
 anew. Request parameters, the page number and the result set are all derived from it.
 _Avoid_: pagination state (it governs more than the page number)
+
+**List key**:
+A value outside the URL that selects which data a paged list shows, such as the brand chosen in the header; the derived
+repo owns it, the list definition declares it (`keyedBy`). An empty value means not known yet, and the list waits.
+_Avoid_: context, scope (a permission term), partition
 
 **Display time zone**:
 The time zone in which times are displayed, chosen in the header (defaults: `docs/admin/shell.md`). It changes only
