@@ -180,7 +180,9 @@ export function SidebarCollapseToggle({
         render={
           <Button
             type="button"
-            variant="ghost"
+            // No variant: ghost's aria-expanded colours (meant for menu triggers) would override the sidebar's own on a
+            // dark rail or sidebar, and its hover once expanded.
+            variant={null}
             size={expandedRow ? 'default' : 'icon-lg'}
             aria-label={label}
             aria-expanded={sidebarOpen}
@@ -188,7 +190,7 @@ export function SidebarCollapseToggle({
             aria-keyshortcuts="["
             onClick={onToggle}
             className={cn(
-              'rounded-md transition-[colors,transform] duration-150 aria-expanded:bg-transparent active:scale-[0.97]',
+              'rounded-md transition-[colors,transform] duration-150 active:scale-[0.97]',
               mode === 'rail'
                 ? cn(
                     'text-rail-foreground hover:bg-rail-active/70 dark:hover:bg-rail-active/70 hover:text-rail-active-foreground',
