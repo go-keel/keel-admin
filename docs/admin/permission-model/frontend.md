@@ -29,7 +29,9 @@ sends an unavailable page to the home page instead of `/403`; the backend's chec
 
 - **Where the codes come from**: the profile (`/v1/sys/auth/profile`) carries the current user's effective permission
   code set (the backend has already expanded the dependency closure) + `isRoot`; the frontend refetches it when the tab
-  regains focus, so a permission change takes effect then or on the next load (there is no live push). When it
+  regains focus and, in the background, whenever a page that reads it opens (the query client's default 1-second
+  `staleTime`), so a permission change takes effect at the next page opened or the next return to the tab (there is no
+  live push). When it
   changes, the shell runs the route guard again: a page whose permission was revoked goes to `/403` at once.
 - **One place per code**: the route's `staticData` declares it, and menu visibility and the route guard both read it
   there; a sub-view's code stacks on top of the page's. Elements inside a page check the same codes. `has`
