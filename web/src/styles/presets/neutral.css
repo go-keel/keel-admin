@@ -1,0 +1,96 @@
+/* neutral: the default preset ("Neutral Minimalist").
+ *
+ * Pure achromatic neutral surfaces in both light (#F9F9F9 sidebar / #FFFFFF inset workspace) and dark (#141414
+ * sidebar / #171717 inset workspace) with unified hairline borders (--border and --input aligned) and high-contrast
+ * primary controls (#18181B / #FAFAFA). Semantic status colors (--success, --warning, --destructive) remain
+ * independent of brand accents.
+ *
+ * Attached to bare :root and :root.dark so the first frame before JS sets data-theme-preset, as well as any fallback
+ * when an unknown preset ID is stored in localStorage, renders with the full default token set. */
+:root {
+  --background: #ffffff;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #66666e;
+  --accent: #f0f0f2;
+  --accent-foreground: #18181b;
+  --destructive: oklch(0.54 0.22 27);
+  --destructive-solid: oklch(0.54 0.21 25);
+  --destructive-solid-foreground: #ffffff;
+  --success: oklch(0.51 0.14 155);
+  --warning: oklch(0.49 0.15 68);
+  --border: #e5e5e7;
+  --input: #e5e5e7;
+  --ring: #a1a1aa;
+  --chart-1: #3e63dd;
+  --chart-2: #12a594;
+  --chart-3: #e8743b;
+  --chart-4: #8e4ec6;
+  --chart-5: #d6409f;
+  --sidebar: #f9f9f9;
+  --sidebar-foreground: #3f3f46;
+  --sidebar-primary: #18181b;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: #e4e4e7;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #e5e5e7;
+  --sidebar-ring: #a1a1aa;
+  --keel-accent: #e8743b;
+  --keel-accent-foreground: #18181b;
+  --keel-accent-solid: #c84e17;
+  --keel-accent-solid-foreground: #ffffff;
+  --radius: 0.45rem;
+  --spacing: 0.25rem;
+}
+
+:root.dark {
+  --background: #171717;
+  --foreground: #ededed;
+  --card: #1a1a1a;
+  --card-foreground: #ededed;
+  --popover: #1f1f1f;
+  --popover-foreground: #ededed;
+  --primary: #fafafa;
+  --primary-foreground: #18181b;
+  --secondary: #242424;
+  --secondary-foreground: #ededed;
+  --muted: #262626;
+  --muted-foreground: #a1a1aa;
+  --accent: #2a2a2a;
+  --accent-foreground: #fafafa;
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-solid: oklch(0.54 0.21 25);
+  --destructive-solid-foreground: #ffffff;
+  --success: oklch(0.72 0.15 155);
+  --warning: oklch(0.79 0.15 78);
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #71717a;
+  --chart-1: #5b7cfa;
+  --chart-2: #2dd4bf;
+  --chart-3: #f08a55;
+  --chart-4: #a78bfa;
+  --chart-5: #f472b6;
+  --sidebar: #141414;
+  --sidebar-foreground: #d4d4d8;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #18181b;
+  --sidebar-accent: #27272a;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgb(255 255 255 / 9%);
+  --sidebar-ring: #71717a;
+  --keel-accent: #f08a55;
+  --keel-accent-foreground: #121212;
+  --keel-accent-solid: #c84e17;
+  --keel-accent-solid-foreground: #ffffff;
+  --radius: 0.45rem;
+  --spacing: 0.25rem;
+}

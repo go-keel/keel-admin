@@ -1,18 +1,30 @@
 import { useRouterState } from '@tanstack/react-router';
-import { PanelLeftIcon, StarIcon } from 'lucide-react';
-import { useState } from 'react';
+import { StarIcon } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PreviewMenu } from '@/components/preview-menu';
-import { AppearanceMenu, RegionMenu } from '@/components/shell-controls';
-import { useShellNav } from '@/components/shell-nav-context';
+import {
+  ColorModeToggle,
+  RegionMenu,
+  ThemePresetMenu,
+} from '@/components/shell-controls';
+import { SIDEBAR_PANEL_ID, useShellNav } from '@/components/shell-nav-context';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
+import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { UserMenu } from '@/components/user-menu';
 import { HeaderEnd, HeaderStart } from '@/header';
 import { useProfile } from '@/hooks/use-profile';
 import { canFavorite, favoritePaths, toggleFavorite } from '@/lib/favorites';
@@ -27,44 +39,86 @@ export function AppHeader() {
   // sidebar).
   const { t } = useTranslation();
   const page = useRouterState({ select: (s) => currentPageOf(s.matches) });
-  const { setMobileOpen } = useShellNav();
+  const { pageContext: pageCtx } = useShellNav();
+  const { isMobile, open, openMobile } = useSidebar();
 
   const pageTitle = page ? tDynamic(page.titleKey, page.path) : undefined;
+  const PageIcon = pageCtx?.icon;
+
+  const sidebarExpanded = isMobile ? openMobile : open;
+  const toggleLabel = isMobile
+    ? t('nav.openMenu')
+    : t(open ? 'nav.collapseSidebar' : 'nav.expandSidebar');
+
+  const crumbs = [
+    pageCtx?.groupLabelKey
+      ? tDynamic(pageCtx.groupLabelKey, pageCtx.groupLabelKey)
+      : undefined,
+    pageCtx?.folderLabelKey
+      ? tDynamic(pageCtx.folderLabelKey, pageCtx.folderLabelKey)
+      : undefined,
+  ].filter((v): v is string => Boolean(v));
 
   return (
     <header
       className={cn(
-        'flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4 lg:px-6',
-        // Translucent with backdrop blur while sticky: content scrolling underneath shows through faintly without
-        // sacrificing crisp contrast for controls.
-        shell.layout.stickyHeader &&
-          'sticky top-0 z-20 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80',
+        'flex h-12 shrink-0 items-center gap-2 border-b border-border bg-muted/45 px-4',
+        !shell.layout.stickyHeader && 'md:rounded-tl-[1.5rem]',
       )}
     >
-      <Button
-        variant="ghost"
-        size="icon"
-        className="-ml-1 md:hidden"
-        aria-label={t('nav.openMenu')}
-        onClick={() => setMobileOpen(true)}
-      >
-        <PanelLeftIcon className="size-4" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <SidebarTrigger
+              aria-label={toggleLabel}
+              aria-expanded={sidebarExpanded}
+              aria-controls={SIDEBAR_PANEL_ID}
+              aria-keyshortcuts={isMobile ? undefined : '['}
+              className="-ml-1 size-7 text-muted-foreground hover:bg-accent hover:text-foreground"
+            />
+          }
+        />
+        <TooltipContent side="bottom">
+          <span>{toggleLabel}</span>
+          {isMobile ? null : <Kbd>[</Kbd>}
+        </TooltipContent>
+      </Tooltip>
       {/* The page name is shown only here; the page header in the content area does not repeat it. On a sub-view it
           shows the page the sub-view belongs to, which is also what the star favorites. */}
       {page && pageTitle ? (
         <>
           <Separator
             orientation="vertical"
-            className="h-4 data-vertical:self-center md:hidden"
+            className="h-4 data-vertical:self-center"
           />
           <div className="flex min-w-0 items-center gap-1.5">
+            {PageIcon ? (
+              <PageIcon className="size-4 shrink-0 text-muted-foreground" />
+            ) : null}
+            <Breadcrumb className="min-w-0">
+              <BreadcrumbList className="flex-nowrap gap-1.5 text-sm">
+                {crumbs.map((crumb) => (
+                  <Fragment key={crumb}>
+                    <BreadcrumbItem className="hidden truncate sm:inline-flex">
+                      {crumb}
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator className="hidden sm:inline-flex">
+                      /
+                    </BreadcrumbSeparator>
+                  </Fragment>
+                ))}
+                <BreadcrumbItem className="min-w-0">
+                  <BreadcrumbPage className="min-w-0 truncate font-medium">
+                    <h1 className="truncate font-medium text-foreground">
+                      {pageTitle}
+                    </h1>
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
             {canFavorite(page.path) ? (
               <FavoriteButton path={page.path} />
             ) : null}
-            <h1 className="truncate font-semibold text-[15px] text-foreground tracking-[-0.015em]">
-              {pageTitle}
-            </h1>
           </div>
         </>
       ) : null}
@@ -73,26 +127,20 @@ export function AppHeader() {
       <div className="flex items-center gap-2 empty:hidden">
         <HeaderStart />
       </div>
-      {/* Order: derived repo's right slot -> time zone & language -> appearance (color mode, preset, layout) ->
-          permission preview -> divider -> account menu. */}
+      {/* Order: derived repo's right slot -> time zone & language -> theme preset -> color mode ->
+          permission preview. */}
       <div className="ml-auto flex items-center gap-1">
         <HeaderEnd />
-        <div className="peer flex items-center gap-1 empty:hidden">
-          <RegionMenu />
-          <AppearanceMenu />
-          <PreviewMenu />
-        </div>
-        <Separator
-          orientation="vertical"
-          className="mx-1 hidden h-4 bg-border/80 peer-empty:hidden data-vertical:self-center sm:block"
-        />
-        <UserMenu />
+        <RegionMenu />
+        <ThemePresetMenu />
+        <ColorModeToggle />
+        <PreviewMenu />
       </div>
     </header>
   );
 }
 
-/** Favorite the current page. Sits before the page name in the header, always visible and keyboard reachable. */
+/** Favorite the current page. Sits after the breadcrumb page title in the header, always visible and keyboard reachable. */
 function FavoriteButton({ path }: { path: string }) {
   const { t } = useTranslation();
   const favorited = favoritePaths(useProfile()).includes(path);

@@ -128,7 +128,6 @@ function NoticesPage() {
             {createAction}
           </>
         }
-        emptyAction={createAction}
         // Contextual bulk action bar: rendered by DataTable only while rows are selected, together with the count
         // badge and clear-selection action. None of the five kernel sys pages has bulk actions: their row actions
         // each target one account and require confirmation plus a step-up code.

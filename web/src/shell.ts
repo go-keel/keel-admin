@@ -2,7 +2,6 @@
 // runtime import cycle.
 
 import type { SupportedLocale } from '@/lib/locale';
-import type { NavMode } from '@/lib/sidebar';
 import type { ColorMode } from '@/lib/theme';
 import type { TimeZoneId } from '@/lib/timezone';
 
@@ -36,8 +35,8 @@ export type ThemePresetDef = {
   id: ThemePresetId;
   /** Name shown in the dropdown. Preset names are proper names, not i18n resources */
   label: string;
-  /** Optional `[rail/primary, accent, surface]` preview colors for the Appearance menu; derived repos may omit it. */
-  swatch?: readonly [string, string, string];
+  /** Optional swatch dot color for the preset picker; derived repos may omit it. */
+  swatch?: string;
 };
 
 /**
@@ -69,16 +68,8 @@ type ShellConfig = {
   themePreset: ShellControl<ThemePresetId>;
 
   /**
-   * Sidebar navigation mode:
-   * - 'single': classic 232px single-column grouped tree sidebar (default; best for small/medium admins)
-   * - 'dual': 68px labeled primary rail + collapsible 224px secondary panel (best for large multi-domain admins)
-   * Follows the same auto / hidden / fixed tri-state as the other shell axes.
-   */
-  navMode: ShellControl<NavMode>;
-
-  /**
-   * Layout constants. The fixed frame architecture is Left sidebar + Right column (Top header bar + Bottom content
-   * area); sidebar layout mode is controlled by navMode, and layout governs header stickiness and content max width.
+   * Layout constants. The fixed frame architecture is Left collapsible sidebar + Right inset workspace column
+   * (`AppHeader` top bar over `main` content area); layout governs header stickiness and content max width.
    */
   layout: {
     /** Whether the header bar sticks to the top */
@@ -90,14 +81,14 @@ type ShellConfig = {
 
 export const themePresets: readonly ThemePresetDef[] = [
   {
-    id: 'admiralty',
-    label: 'Admiralty',
-    swatch: ['#102a43', '#e8743b', '#f8fafc'],
+    id: 'neutral',
+    label: 'Neutral',
+    swatch: '#52525b',
   },
   {
     id: 'compact-slate',
     label: 'Compact Slate',
-    swatch: ['#1e3a5f', '#3b6cb7', '#f1f5f9'],
+    swatch: '#3b6cb7',
   },
 ];
 
@@ -106,7 +97,6 @@ export const shell: ShellConfig = {
   locale: { state: 'auto' },
   colorMode: { state: 'auto', default: 'system' },
   themePreset: { state: 'auto' },
-  navMode: { state: 'auto', default: 'single' },
   layout: {
     stickyHeader: true,
     contentFullWidth: true,

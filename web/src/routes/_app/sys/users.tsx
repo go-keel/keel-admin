@@ -122,7 +122,6 @@ function UsersPage() {
         tableKey="sys.users"
         toolbar={<FilterBar fields={fields} {...list.filterBar} />}
         actions={createAction}
-        emptyAction={createAction}
         columns={columns}
         // Pinned columns are declared explicitly by the page; the shared component does not infer them (see table
         // rules).
@@ -218,10 +217,19 @@ function useUserColumns({
             {/* The super admin badge is shown only to root: who holds all permissions matters only to those who can
                 grant and revoke it. */}
             {me.isRoot && row.original.isRoot ? (
-              <Badge>{t('users.root')}</Badge>
+              <Badge
+                variant="outline"
+                className="rounded-md border-foreground/20 bg-muted/60 font-medium text-foreground"
+              >
+                {t('users.root')}
+              </Badge>
             ) : null}
             {(row.original.roles ?? []).map((r) => (
-              <Badge key={r.id} variant={r.disabled ? 'outline' : 'secondary'}>
+              <Badge
+                key={r.id}
+                variant={r.disabled ? 'outline' : 'secondary'}
+                className="rounded-md"
+              >
                 {r.name}
                 {r.disabled ? ` · ${t('users.disabled')}` : null}
               </Badge>

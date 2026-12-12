@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { loadState, type QueryLike, retryFailed } from '@/lib/load-state';
 import { cn } from '@/lib/utils';
@@ -19,17 +25,16 @@ export function LoadFailed({
 }) {
   const { t } = useTranslation();
   return (
-    <div
-      className={cn(
-        'flex flex-col items-center justify-center gap-2 py-6 text-center text-muted-foreground text-sm',
-        className,
-      )}
-    >
-      <p>{t('error.loadFailed')}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        {t('error.retry')}
-      </Button>
-    </div>
+    <Empty className={cn('gap-2 border-0 py-6', className)}>
+      <EmptyHeader>
+        <EmptyDescription>{t('error.loadFailed')}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {t('error.retry')}
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 

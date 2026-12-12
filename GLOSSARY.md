@@ -353,7 +353,7 @@ _Avoid_: using "style" for an appearance preset or color mode
 
 **Tri-state**:
 The `auto | hidden | fixed` of shell controls: rendered and switchable / not rendered but the value mechanism works
-as usual / locked and not rendered. Color mode, preset, sidebar layout mode (`navMode`), time zone and language share this one scheme.
+as usual / locked and not rendered. Color mode, preset, time zone and language share this one scheme.
 _Avoid_: switch (a tri-state is not a boolean)
 
 ## The two kinds of choices a person makes
@@ -363,8 +363,8 @@ gives the wrong answer to "is it still there on another computer". What belongs 
 `docs/admin/auth.md`, "User settings".
 
 **Preference**:
-A choice that follows the device, kept in the browser: color mode, appearance preset, sidebar layout mode (`navMode`),
-time zone, language, sidebar collapse, table column widths. The login page needs them before anyone is identified.
+A choice that follows the device, kept in the browser: color mode, appearance preset, time zone, language,
+sidebar collapse, table column widths. The login page needs them before anyone is identified.
 _Avoid_: calling it a "user setting"
 
 **User setting**:

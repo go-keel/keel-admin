@@ -5,9 +5,9 @@
 
 Read this before creating or reshaping a page: where its title comes from, what goes in the page header, how sub-views
 get routes, where it hangs in the menu and which controls it uses. This is a keel-admin frontend rule page; the guides
-in `docs/guides/` have no counterpart. Tables and list pages are in `docs/admin/tables.md`; forms, containers and URL
-state in `docs/admin/forms.md`; the shell's assembly seams (header, brand, time zones, languages) in
-`docs/admin/shell.md`.
+in `docs/guides/` have no counterpart. Visual tokens, surface hierarchy, and standard page archetypes are in
+`docs/admin/design-system.md`; tables and list pages are in `docs/admin/tables.md`; forms, containers and URL state in
+`docs/admin/forms.md`; the shell's assembly seams (header, brand, time zones, languages) in `docs/admin/shell.md`.
 
 **How the interface looks and behaves is a recommendation, not a requirement.** The rules below on what the page header
 holds, how hover hints look and when to write a hint under a field fit most pages; when a page is better served
@@ -27,10 +27,10 @@ drifts.
 
 ## Page layout
 
-The content area is full width with `p-4 md:p-6`. Standard list and tree pages render a single `DataTable` card and
-pass page-level `actions` (such as an outline Export button and at most one solid primary Create button) and
-`emptyAction` directly into `DataTable`'s integrated top toolbar instead of rendering a separate `PageHeader` bar above
-the card. `PageHeader` (which carries no bottom margin of its own; wrap with `flex flex-col gap-4`) is reserved for
+The content area is full width with `p-4`. Standard list and tree pages render a single `DataTable` (under `contentFullWidth`, a full-bleed `min-h-11` top toolbar strip above an inset `rounded-xl` `Card` grid) and
+pass page-level `actions` (such as an outline Export button and at most one solid primary Create button) directly
+into `DataTable`'s integrated top toolbar instead of rendering a separate `PageHeader` bar above
+the table. `PageHeader` (which carries no bottom margin of its own; wrap with `flex flex-col gap-4`) is reserved for
 non-list pages or standalone views that display an explicit description block above content, and pages with a sub-view
 tab bar place their primary action on the right of the tab bar's row. **Data is drawn inside the data block, the frame
 outside it**: a failed fetch makes only that data block show the failure, while the filter bar and actions render as
@@ -72,7 +72,7 @@ navigation is the page's local state.
 across domains while prohibiting mixing direct pages and folders inside the same `NavGroup` at compile time:
 
 1. **Every page requires an icon**: `NavLeaf.icon` (`LucideIcon`) is required at compile time so every navigation page
-   renders a `16px` icon across all sidebar levels and modes (a favorited route outside `nav.ts` falls back to
+   renders a `16px` icon across expanded, collapsed, and mobile views (a favorited route outside `nav.ts` falls back to
    `StarIcon`).
 2. **Choosing between 2-level and 3-level groups**:
    - **2-level (`NavGroup -> NavLeaf[]`)**: use when a domain holds a flat set of peer pages (such as `Overview` and
@@ -81,42 +81,26 @@ across domains while prohibiting mixing direct pages and folders inside the same
      as `Operations -> Community announcements -> Categories / Manage announcements`).
    - Direct pages (`NavLeaf`) and folders (`NavFolder`) cannot be mixed inside one `NavGroup`, and a 4th level is
      rejected at compile time.
-
-| Group shape in `nav.ts` | Dual-rail (`dual`: Column 2 & Flyout) | Single-column (`single`) & Mobile drawer |
-|---|---|---|
-| **2-level** (`NavGroup -> NavLeaf[]`) | `NavGroup` titles Column 2; pages render flat with icons | `NavGroup` heading; pages render with icons |
-| **3-level** (`NavGroup -> NavFolder[] -> NavLeaf[]`) | `NavGroup` titles Column 2; each `NavFolder` renders as a **fixed-expanded, non-collapsible** sub-heading (with its folder icon) and indented child pages along an aligned vertical guide track with icons | `NavGroup` heading -> **default-collapsed** `NavFolder` (`icon` + arrow, auto-expanded when inside a child route) -> indented child pages along a vertical guide line with `16px` icons |
-
-3. **Dual-rail mode (`dual`) — `NavGroup` + fixed-expanded `Menu`**:
-   - **Column 1 (Primary rail, `68px` / `76px` on `en`)**: Level 1 `NavGroup` tiles.
-   - **Column 2 (Secondary panel, `224px` / `256px` on `en`) & collapsed Flyout Popovers**: Always visible when expanded
-     (never auto-hidden on single-page domains such as `Overview` / `/`). Direct pages render with their icons, and
-     `NavFolder` groups render as **fixed-expanded, non-collapsible** sub-headings anchored by their folder icon with
-     child pages indented cleanly along a vertical guide track (zero nested accordions or hidden children).
-4. **Single-column mode (`single`) & `<768px` mobile drawer — `NavGroup` + `MenuGroup` + `SubGroup`**:
+3. **Unified three-level hierarchy (`NavGroup` + `MenuGroup` + `SubGroup`)**:
    - **Level 1 (`NavGroup`)**: Section heading (omitted `labelKey` renders flat with no heading; business groups support
      `collapsible: true`).
-   - **Level 2 (`MenuGroup`: `NavLeaf` or `NavFolder`)**: Direct icon pages and collapsible folder rows (`icon` + arrow).
+   - **Level 2 (`MenuGroup`: `NavLeaf` or `NavFolder`)**: Direct icon pages and **default-collapsed** folder rows
+     (`icon` + arrow, auto-expanded when inside a child route).
    - **Level 3 (`SubGroup`: `NavFolder.children`)**: Indented child pages aligned along a vertical guide line under the
      parent folder's icon, with each child page rendering its own `16px` icon.
 
-- **Fixed frame architecture**: Left sidebar (`AppSidebar`) + Right column (`AppHeader` top bar over `main` content
-  area). The desktop collapse/expand toggle sits permanently at the bottom footer of the sidebar (`AppSidebar`) across
-  both modes (with a `[` keyboard shortcut persisted in `localStorage` and ignored while focus is inside form inputs;
-  `AppHeader` carries no desktop sidebar toggle): in `dual` mode, it sits at the bottom footer of the primary rail
-  (`0px` viewport shift, hiding Column 2 when collapsed); in `single` mode, it sits at the bottom footer of the
-  `232px` (`280px` on `en`) sidebar and collapses it smoothly to a `56px` icon rail (`--keel-sidebar-collapsed-width:
-  56px`, where direct pages render icon links with tooltips, and `My Favorites` plus `NavFolder` entries open
-  click-triggered Flyout Popovers styled after `--sidebar`).
-- **Dual-rail click & active rules**: The active route's domain keeps a permanent left keel-orange bar and
-  `aria-current`, while Column 2 highlights whichever domain is being previewed. Clicking a domain declared with a
-  single direct page (`Overview` -> `/`) navigates straight to that page while keeping Column 2 open; clicking a
-  multi-page domain switches Column 2 when expanded (never collapsing on re-click) or opens a click-triggered Flyout
-  Popover styled after the secondary panel with an icon-only "Pin panel" button + tooltip (moving focus into the newly
-  opened panel) when collapsed.
-- **Unified `<768px` mobile drawer**: Regardless of desktop `navMode`, mobile renders the three-level vertical grouped
-  tree inside a slide-over drawer with `>= 44px` touch targets, closing automatically on route navigation or when the
-  viewport widens to desktop (`>= 768px`).
+- **Inset frame architecture**: Left shadcn `Sidebar` (`AppSidebar` with `variant="inset" collapsible="icon"`,
+  `SidebarHeader`, scrollable `SidebarContent`, and `SidebarFooter` `UserMenu`) + Right flush-top `SidebarInset` workspace
+  (`AppHeader` top bar over scrollable content area, `md:rounded-tl-[1.5rem] md:border-t md:border-l md:border-border`).
+  A single shadcn `SidebarTrigger` (`size-7`, with `[` shortcut on desktop and `Kbd` tooltip) in the top-left of
+  `AppHeader` opens the mobile `Sheet` drawer (`<768px`) or collapses the `240px` (`256px` on `en`) desktop sidebar into
+  an icon rail (`--keel-sidebar-collapsed-width: 3rem`, where direct pages render `SidebarMenuButton` icon tooltips,
+  `My Favorites` plus `NavFolder` entries open click-triggered Flyout Popovers styled after `--sidebar`, and the footer
+  `UserMenu` shrinks to a `32×32` avatar trigger). Active links across all views use neutral `--sidebar-accent`
+  highlighting.
+- **Unified `<768px` mobile drawer**: Handled directly by shadcn `Sidebar`'s built-in mobile `Sheet`, rendering the same
+  three-level vertical grouped tree and footer `UserMenu` with `>= 44px` touch targets, closing automatically on route
+  navigation or when the viewport widens to desktop (`>= 768px`).
 - **A parent only groups; every child must be a standalone page**: the parent itself is not a page; a child does not
   point at a sub-view, since sub-views are reached from the page's tab bar. Menu items always show the page name and its
   required icon. Not "a parent may also be a page": every new parent would first need a choice of kind, and a row whose
@@ -124,9 +108,8 @@ across domains while prohibiting mixing direct pages and folders inside the same
   bar would become two copies of the same entries. So a page with a tab bar takes one menu item; to list its parts in the
   menu separately, split them into pages.
 - A parent has no permission of its own and appears when at least one child is reachable. Folder open/closed states
-  in single-column/mobile views **default collapsed** when inactive (auto-expanding when entering a child page) and
-  preserve manual toggles across domain switches within a session. Primary rail tiles in dual-rail mode expose their
-  full name via tooltips or titles.
+  **default collapsed** when inactive (auto-expanding when entering a child page) and preserve manual toggles within a
+  session.
 - **The list holds no permission codes**: menu visibility and the 403 gate both read `perm` / `root` level by level
   from the route's `staticData`, and `path` takes its type from the generated route tree, so a wrong path does not
   compile.
@@ -135,8 +118,8 @@ across domains while prohibiting mixing direct pages and folders inside the same
   always last; the nav.ts list sits between them, in declaration order.
 - **The landing page is in nav.ts too**: `/` is a business page, so its menu entry has no reason to
   belong to the kernel.
-- **Favorites are per page; the star sits before the page name in the header, and the header is the only place to add
-  or remove one**: the sidebar has no star and "My Favorites" has no remove button. Favoriting while on a sub-view
+- **Favorites are per page; the star sits right after the page name in the header, and the header is the only place to
+  add or remove one**: the sidebar has no star and "My Favorites" has no remove button. Favoriting while on a sub-view
   favorites its page, and pages not in the menu can be favorited too. The landing page `/` gets no star: the logo and
   the error pages' "Back to home" all point to it, so the logo is its permanent entry.
 - **System sits on the same level as the business groups**: it has a label like them; only its position is fixed. The

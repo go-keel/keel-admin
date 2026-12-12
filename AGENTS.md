@@ -128,6 +128,7 @@ business proto package directory under `admin_api/` (beside the kernel's `keel_a
 
 | Before you | Read |
 |---|---|
+| design or style any admin page, card, dashboard, settings view or layout (tokens, archetypes, visual rhythm) | `docs/admin/design-system.md` |
 | add a business module: permission codes, data scope, registration, options endpoints, frontend gating | `docs/admin/permission.md` |
 | need the full semantics of permissions, data scope, management boundaries, step-up, audit, root | `docs/admin/permission-model/README.md` |
 | add or change an endpoint (permission binding, registration, lists, passing time) | `docs/guides/api-endpoint.md` + `docs/admin/api-endpoint.md` |

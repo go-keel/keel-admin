@@ -5,8 +5,8 @@
 
 Read this before writing or changing an admin list: table columns and widths, the actions column, bulk actions,
 pagination, the filter bar. This page is a frontend convention of keel-admin and has no counterpart among the guides in
-`docs/guides/`; the backend shape of list endpoints is in `docs/guides/api-endpoint.md` "List endpoints are paged by
-default" and `docs/admin/api-endpoint.md`. How list definitions, URLs and pagination are wired is in
+`docs/guides/`; overall visual tokens and page archetypes are in `docs/admin/design-system.md`, and the backend shape
+of list endpoints is in `docs/guides/api-endpoint.md` "List endpoints are paged by default" and `docs/admin/api-endpoint.md`. How list definitions, URLs and pagination are wired is in
 `docs/admin/forms.md` "List page URL and pagination"; "identity column", "actions column" and "selection column" are
 defined in `GLOSSARY.md`. Live example: the kernel's `web/src/routes/_app/sys/users.tsx`.
 
@@ -35,9 +35,9 @@ part does not infer it.
   `meta: { fitContent: true }` (such as IDs, status/flag badges, counts, IPs and `DateTimeText` timestamps), `DataTable`
   measures the rendered header and visible row cells after layout and feeds the pixel width back into TanStack
   Table—adapting automatically across permissions, UI languages, pagination and appearance density. Fit-content columns
-  are not resizable (non-last ones keep a non-interactive header divider; end-pinned ones use symmetric
-  `px-(--card-spacing)`, while other fit-content columns keep standard `p-2` cell padding with outer table edges still
-  aligned to `--card-spacing`) and are excluded from remembered column widths. **Do not enable `fitContent` on unbounded
+  are not resizable (all columns keep `px-3` horizontal padding and continuous `border-r border-border/60` column
+  dividers, with the table's outer start/end edges aligned to `16px` (`px-4`) inside its `rounded-xl` `Card` below the
+  full-bleed `min-h-11` toolbar strip) and are excluded from remembered column widths. **Do not enable `fitContent` on unbounded
   or long-text columns** (titles, names, emails, reasons): those stay explicit `size` with truncation and drag-to-resize
   so one long value cannot stretch the whole table.
 - **Data column defaults are measured in English, with per-language values via `widthFor` only when a column's header
@@ -148,7 +148,7 @@ a group name the user understands at a glance?**
 The kernel's shared table parts do only this: the list page's card shell (with integrated filter toolbar + right-aligned
 `actions`), pinned columns (released automatically below `768px`), column width dragging, row selection with contextual
 bulk bar, server-side pagination, initial loading skeleton plus a non-blocking 2px top progress bar on background
-refetch, guided empty states (distinguishing truly empty with optional `emptyAction` CTA from filtered-empty with inline
+refetch, guided empty states (distinguishing truly empty from filtered-empty with inline
 "Reset filters"), coarse-pointer hit-target expansion (`@media (pointer: coarse)`), borderless ghost row actions, and
 tree rows.
 
@@ -164,7 +164,7 @@ tree rows.
 
 **A standard list page is one card**, rendered by the shared table parts: the integrated top bar (`toolbar` filter
 conditions on the left + page `actions` on the right, e.g. Export and Create) → a contextual bulk action bar (shown
-**only while rows are selected**) → the table body (with a subtle `bg-muted/40` header row and a 2px
+**only while rows are selected**) → the table body (with a subtle `bg-muted/35` header row, `py-2.5` cell rhythm, and a 2px
 `keel-progress-slide` top progress bar + `opacity-65` body dimming during background refetch so table rows never flash
 to skeletons) → the footer (`Total N` on the left; page size and pager on the right). The top bar and the contextual
 bulk bar are **slots**: with neither `toolbar` nor `actions`, no top bar is rendered; with no `bulkActions`, there is
@@ -207,7 +207,9 @@ loading while any is in flight, failed if any failed, with `refetch` retrying th
 **The page size options are the kernel's `PAGE_SIZES` (`web/src/lib/table.ts`), defaulting to the first**, and each
 page can customise them with `pageSizes`; **the largest option must equal the server-side cap of the endpoint's
 `limit`** (the proto's `lte`). The two are a pair, and a mismatch breaks silently: the UI offers the option and
-parameter validation rejects the request with a 400. Change both sides together.
+parameter validation rejects the request with a 400. Change both sides together. When total pages exceed the 5-page
+window (`pages > 5`), `DataTable` also renders a direct page-jump input beside the pager (submitting on `Enter` and
+clamping to `1..pages`).
 
 ## Filter bar
 

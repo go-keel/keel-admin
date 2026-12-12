@@ -223,7 +223,7 @@ export function FormDialog<T extends FieldValues, R>({
               void submit(e);
             }}
           >
-            <DialogHeader className="border-b p-4 pr-12">
+            <DialogHeader className="border-b px-5 py-4 pr-12">
               <DialogTitle>{title}</DialogTitle>
               {/* A dialog must have a readable description; without one give a hidden one, so a screen reader does not
                   stop on a box with only a title. */}
@@ -241,7 +241,7 @@ export function FormDialog<T extends FieldValues, R>({
                 />
                 <div
                   ref={scrollRef}
-                  className="min-h-0 flex-1 overflow-y-auto p-4"
+                  className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
                 >
                   <FormBody
                     state={state}
@@ -261,14 +261,14 @@ export function FormDialog<T extends FieldValues, R>({
                 </div>
               </div>
             ) : (
-              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                 <FormBody state={state} queries={queries} notice={step.notice}>
                   {body.children}
                 </FormBody>
               </div>
             )}
             {state === 'ready' ? step.field(tried) : null}
-            <DialogFooter className="m-0">
+            <DialogFooter className="m-0 px-5 py-3.5">
               <Button
                 type="button"
                 variant="outline"

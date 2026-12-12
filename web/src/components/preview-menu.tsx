@@ -4,15 +4,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionDialog } from '@/components/containers';
 import { DataRegion } from '@/components/data-region';
+import { HeaderPopover } from '@/components/shell-controls';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { PopoverTitle } from '@/components/ui/popover';
 import {
   Tooltip,
   TooltipContent,
@@ -101,7 +97,6 @@ export function PreviewExit({
 function PreviewPicker() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [tipOpen, setTipOpen] = useState(false);
   // Role options are only needed when root opens the popover, so they are not in the shell prefetch.
   const query = useQuery({ ...roleOptionsQueryOptions, enabled: open });
   const roles = query.data?.items ?? [];
@@ -121,7 +116,7 @@ function PreviewPicker() {
   };
 
   return (
-    <Popover
+    <HeaderPopover
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -129,87 +124,67 @@ function PreviewPicker() {
         // which is not what the user just expressed.
         if (!next) setPicked([]);
       }}
+      label={t('preview.label')}
+      icon={<EyeIcon className="size-4" />}
+      buttonClassName="active:scale-95"
+      // Height limit and scrolling sit on the popover, not on the role list: Base UI's Checkbox has an internal
+      // element that overflows its own border by about 5px, so once the list has its own overflow-y-auto, two roles
+      // can scroll out a ghost scrollbar. The popover's p-2.5 absorbs exactly that overflow.
+      contentClassName="max-h-(--available-height) w-64 overflow-y-auto"
     >
-      <Tooltip open={!open && tipOpen} onOpenChange={setTipOpen}>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('preview.label')}
-                  className="size-8 rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground active:scale-95 aria-expanded:bg-accent aria-expanded:text-foreground"
-                />
-              }
-            />
-          }
-        >
-          <EyeIcon className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent>{t('preview.label')}</TooltipContent>
-      </Tooltip>
-      {/* Height limit and scrolling sit on the popover, not on the role list: Base UI's Checkbox has an internal
-          element that overflows its own border by about 5px, so once the list has its own overflow-y-auto, two roles
-          can scroll out a ghost scrollbar. The popover's p-2.5 absorbs exactly that overflow. */}
-      <PopoverContent
-        align="end"
-        className="max-h-(--available-height) w-64 overflow-y-auto"
-      >
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <PopoverTitle className="font-semibold text-sm">
-              {t('preview.enter')}
-            </PopoverTitle>
-            {picked.length > 0 ? (
-              <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono font-medium text-[11px] text-primary tabular-nums">
-                {picked.length}
-              </span>
-            ) : null}
-          </div>
-          <DataRegion query={query}>
-            {() =>
-              roles.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  {t('preview.empty')}
-                </p>
-              ) : (
-                <div className="flex flex-col gap-0.5">
-                  {roles.map((role) => {
-                    const id = role.id ?? '';
-                    return (
-                      <Label
-                        key={id}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-normal text-sm transition-colors hover:bg-accent/70"
-                      >
-                        <Checkbox
-                          checked={picked.includes(id)}
-                          onCheckedChange={(checked) =>
-                            setPicked((prev) =>
-                              checked
-                                ? [...prev, id]
-                                : prev.filter((x) => x !== id),
-                            )
-                          }
-                        />
-                        <span className="truncate">{role.name}</span>
-                      </Label>
-                    );
-                  })}
-                </div>
-              )
-            }
-          </DataRegion>
-          <Button
-            size="sm"
-            disabled={picked.length === 0}
-            onClick={enter}
-            className="w-full"
-          >
-            {t('preview.start', { count: picked.length })}
-          </Button>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <PopoverTitle className="font-semibold text-sm">
+            {t('preview.enter')}
+          </PopoverTitle>
+          {picked.length > 0 ? (
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono font-medium text-[11px] text-primary tabular-nums">
+              {picked.length}
+            </span>
+          ) : null}
         </div>
-      </PopoverContent>
-    </Popover>
+        <DataRegion query={query}>
+          {() =>
+            roles.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                {t('preview.empty')}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                {roles.map((role) => {
+                  const id = role.id ?? '';
+                  return (
+                    <Label
+                      key={id}
+                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-normal text-sm transition-colors hover:bg-accent/70"
+                    >
+                      <Checkbox
+                        checked={picked.includes(id)}
+                        onCheckedChange={(checked) =>
+                          setPicked((prev) =>
+                            checked
+                              ? [...prev, id]
+                              : prev.filter((x) => x !== id),
+                          )
+                        }
+                      />
+                      <span className="truncate">{role.name}</span>
+                    </Label>
+                  );
+                })}
+              </div>
+            )
+          }
+        </DataRegion>
+        <Button
+          size="sm"
+          disabled={picked.length === 0}
+          onClick={enter}
+          className="w-full"
+        >
+          {t('preview.start', { count: picked.length })}
+        </Button>
+      </div>
+    </HeaderPopover>
   );
 }

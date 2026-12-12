@@ -22,14 +22,11 @@ export default {
     dragStart: 'Picked up {{name}}. Use arrow keys to move it, space to drop.',
     dragEnd: 'Dropped {{name}}.',
     favorites: 'My Favorites',
-    favoritesRail: 'Saved',
-    systemRail: 'System',
     primaryNav: 'Primary navigation',
     favorite: 'Add to favorites',
     unfavorite: 'Remove from favorites',
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
-    pinSubNav: 'Pin panel',
     openMenu: 'Open navigation',
     closeMenu: 'Close navigation',
   },
@@ -70,7 +67,7 @@ export default {
     otpBindFirst:
       'This operation needs a one-time code, and your account has no authenticator bound.',
     otpBindLink:
-      'Bind one under Security in your profile (avatar menu, top right).',
+      'Bind one under Security in your profile (avatar menu, bottom left).',
     save: 'Save',
     saving: 'Saving…',
     submitting: 'Submitting…',
@@ -286,6 +283,8 @@ export default {
     nextPage: 'Next page',
     firstPage: 'First page',
     lastPage: 'Last page',
+    jumpTo: 'Go to {{input}}',
+    jumpToPage: 'Go to page',
     selectedCount: '{{count}} selected',
     clearSelection: 'Clear selection',
     selectAll: 'Select all on this page',
@@ -302,23 +301,11 @@ export default {
     empty: 'No roles available',
   },
   mode: {
-    label: 'Color mode',
-    light: 'Light',
-    dark: 'Dark',
-    system: 'System',
     toLight: 'Switch to light mode',
     toDark: 'Switch to dark mode',
   },
   preset: {
     label: 'Theme preset',
-  },
-  appearance: {
-    label: 'Appearance',
-  },
-  navMode: {
-    label: 'Navigation layout',
-    dual: 'Dual rail',
-    single: 'Single sidebar',
   },
   locale: {
     label: 'Language',

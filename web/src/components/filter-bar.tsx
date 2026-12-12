@@ -256,9 +256,9 @@ export function FilterBar<K extends string = string>({
   };
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       <form
-        className="flex flex-wrap items-center gap-2.5"
+        className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           cancelDebounce();

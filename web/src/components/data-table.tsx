@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   type Dispatch,
+  type FormEvent,
   type ReactNode,
   type SetStateAction,
   useEffect,
@@ -41,6 +42,14 @@ import { INDETERMINATE_CHECKBOX } from '@/components/fields';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from '@/components/ui/empty';
+import { Input } from '@/components/ui/input';
 import {
   Pagination,
   PaginationContent,
@@ -71,27 +80,25 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { loadState, type QueryLike, retryFailed } from '@/lib/load-state';
 import { readPreference, writePreference } from '@/lib/preference';
 import {
-  type ColumnWidthMemory,
   columnIdOf,
-  columnWidthDefsOf,
-  columnWidthStorageKey,
   FALLBACK_COLUMN_WIDTH,
+  initialTableWidthState,
   intersectSelection,
   isFitContentColumn,
-  mergeEffectiveSizing,
   PAGE_SIZES,
+  PAGE_WINDOW_SIZE,
   pageCount,
   pageWindow,
-  parseColumnWidths,
-  pinnedEdgeColumns,
-  rememberColumnWidths,
-  resolveColumnPinning,
-  restoreColumnWidths,
+  parsePageJump,
+  resolveRenderedColumnWidths,
+  resolveTableColumnLayout,
   sameColumnWidths,
   scrollEdges,
-  spreadWidths,
+  syncTableWidthKey,
+  updateTableWidthMemory,
 } from '@/lib/table';
 import { cn } from '@/lib/utils';
+import { shell } from '@/shell';
 
 /**
  * The features the table enables are exactly this list: v9 features must be registered explicitly, and an unregistered
@@ -135,15 +142,13 @@ export type DataTableColumn<T extends RowData> = ColumnDef<
 const EMPTY: never[] = [];
 
 /**
- * A pinned column's cell. While stuck, the other columns scroll behind it, so its background must be opaque (the card
- * background); but on row hover and while a row's menu is open, TableRow overlays the whole row with a translucent
- * `bg-muted/50`, which the opaque pinned columns cover, so the two end cells do not change color. This gives the
- * opaque version of the same color: a translucent color over the card background is the two mixed proportionally in
- * sRGB. The 50% matches the ratio of TableRow in ui/table.tsx; if it changes after the CLI regenerates it, change it
- * here too.
+ * A pinned column's cell. While stuck, the other columns scroll behind it, so its background must be opaque (`var(--card)`);
+ * on row hover and while a row's menu is open, TableRow overlays the whole row with translucent `bg-muted/50`, which opaque
+ * pinned columns cover unless matched here. This computes the equivalent opaque mix in sRGB. The 50% matches TableRow
+ * in ui/table.tsx; update here if that changes.
  */
 const PINNED_HEAD =
-  'sticky z-10 bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))]';
+  'sticky z-10 bg-[color-mix(in_srgb,var(--muted)_25%,var(--card))]';
 const PINNED_CELL =
   'sticky z-10 bg-card in-[tr:hover]:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] in-[tr:has([aria-expanded=true])]:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]';
 
@@ -154,9 +159,10 @@ const PINNED_END_EDGE =
   'shadow-[inset_1px_0_0_var(--border),-8px_0_12px_-6px_rgb(0_0_0/0.14)] dark:shadow-[inset_1px_0_0_var(--border),-8px_0_14px_-6px_rgb(0_0_0/0.45)]';
 
 /**
- * The kernel table of admin lists, and also the **standard shell** of a list page: inside one border, from top to
- * bottom, the filter header, the contextual bulk action bar (shown only while rows are selected), the table body and
- * the footer bar (`Total N`, page size, and pagination), separated by dividers.
+ * The kernel table of admin lists, and also the **standard shell** of a list page: under `contentFullWidth`, a sleek
+ * edge-to-edge top toolbar strip sits above an inset `Card` table (`rounded-xl`, `px-3 py-2` cells with continuous
+ * `border-r` gridlines, `45px` row rhythm, and `Total N` pagination footer); under narrow layout, the toolbar integrates
+ * inside the card top bar.
  *
  * **No refresh button**: react-query's refetch on window focus plus invalidation after create, update and delete
  * already cover the ways data goes stale; a button taking space on every page buys nothing.
@@ -242,8 +248,6 @@ export type DataTableProps<T extends RowData> = {
   /** Other options passed through to useReactTable (row selection, sorting, expanding...). */
   options?: Partial<TableOptions<DataTableFeatures, T>>;
   empty?: ReactNode;
-  /** Optional guidance action rendered in the truly-empty state (such as a primary Create button). */
-  emptyAction?: ReactNode;
   /** Distinguishes filtered-empty state from truly-empty state so a reset CTA can be shown inline. */
   hasActiveFilters?: boolean;
   onResetFilters?: () => void;
@@ -269,7 +273,6 @@ export function DataTable<T extends RowData>({
   tableKey,
   options,
   empty,
-  emptyAction,
   hasActiveFilters,
   onResetFilters,
 }: DataTableProps<T>) {
@@ -302,61 +305,60 @@ export function DataTable<T extends RowData>({
   // The selection column pins itself leftmost, so the page does not write it into pinning: its position is not the
   // page's choice but the fixed shape "the checkbox is always at the start of the row".
 
-  // Dragged column widths are stored per language: a drag applies only to the language in use, and after switching
-  // language the widths dragged in that language, or the defaults, apply
-  // (docs/admin/tables.md, "Pinned columns and column widths").
-  // The session and the browser store hold the same widths, so behaviour is the same before and after a refresh;
-  // without tableKey there is simply no storage read or write.
+  // Sync column-width memory by (tableKey, locale), resetting touched state whenever tableKey switches.
   const locale = i18n.language;
-  const storageKey =
-    tableKey === undefined ? undefined : columnWidthStorageKey(tableKey);
-  const [widthMemory, setWidthMemory] = useState<ColumnWidthMemory>(() =>
-    storageKey === undefined
-      ? {}
-      : parseColumnWidths(readPreference(storageKey)),
+  const [widthState, setWidthState] = useState(() =>
+    initialTableWidthState(tableKey, readPreference),
   );
-  // Write only once the user has changed something: a table only looked at leaves no empty entry in the browser.
-  const widthTouched = useRef(false);
-  const widthDefs = useMemo(() => columnWidthDefsOf(allColumns), [allColumns]);
-  const sizing = useMemo(
-    () => restoreColumnWidths(widthMemory, locale, widthDefs),
-    [widthMemory, locale, widthDefs],
+  const syncedWidthState = syncTableWidthKey(
+    widthState,
+    tableKey,
+    readPreference,
   );
-  const setSizing = (updater: Updater<ColumnSizingState>) => {
-    widthTouched.current = true;
-    setWidthMemory((prev) => {
-      const current = restoreColumnWidths(prev, locale, widthDefs);
-      const next = typeof updater === 'function' ? updater(current) : updater;
-      return rememberColumnWidths(prev, locale, next, widthDefs);
-    });
-  };
-
-  const fitColumnKey = allColumns
-    .filter(isFitContentColumn)
-    .map(columnIdOf)
-    .join('\0');
-  const fitColumnIds = useMemo(
-    () => (fitColumnKey ? fitColumnKey.split('\0') : []),
-    [fitColumnKey],
-  );
+  if (syncedWidthState !== widthState) {
+    setWidthState(syncedWidthState);
+  }
   const [measuredWidths, setMeasuredWidths] = useState<Record<string, number>>(
     {},
   );
-  const effectiveSizing = useMemo(
-    () => mergeEffectiveSizing(sizing, measuredWidths, fitColumnIds),
-    [sizing, measuredWidths, fitColumnIds],
-  );
-
-  // Release sticky pinned columns on narrow viewports (<768px) so scrolling rows keep readable horizontal space.
-  const effectivePinning = useMemo(
+  const {
+    fitColumnIds: rawFitColumnIds,
+    effectiveSizing,
+    effectivePinning,
+  } = useMemo(
     () =>
-      resolveColumnPinning(pinning, {
+      resolveTableColumnLayout({
+        columns: allColumns,
+        widthMemory: syncedWidthState.memory,
+        locale,
+        measuredWidths,
+        pinning,
         selectable,
         selectColumnId: SELECT_COLUMN_ID,
         isMobile,
       }),
-    [pinning, selectable, isMobile],
+    [
+      allColumns,
+      syncedWidthState.memory,
+      locale,
+      measuredWidths,
+      pinning,
+      selectable,
+      isMobile,
+    ],
   );
+  const fitColumnKey = rawFitColumnIds.join('\0');
+  const fitColumnIds = useMemo(
+    () => (fitColumnKey ? fitColumnKey.split('\0') : []),
+    [fitColumnKey],
+  );
+  const setSizing = (updater: Updater<ColumnSizingState>) => {
+    setWidthState((prev) =>
+      updateTableWidthMemory(prev, locale, allColumns, (current) =>
+        typeof updater === 'function' ? updater(current) : updater,
+      ),
+    );
+  };
 
   const table = useTable<DataTableFeatures, T>({
     features: dataTableFeatures,
@@ -396,111 +398,33 @@ export function DataTable<T extends RowData>({
   // already a complete adjustment and is written as usual.
   const resizing = table.getAllLeafColumns().some((c) => c.getIsResizing());
   useEffect(() => {
-    if (storageKey === undefined || resizing || !widthTouched.current) return;
-    writePreference(storageKey, JSON.stringify(widthMemory));
-  }, [storageKey, resizing, widthMemory]);
-
-  // Container width and horizontal scroll edges: when the sum of column widths is less, the remainder goes only to
-  // unpinned columns (spreadWidths). The first frame measures it synchronously in a layout effect, so it does not draw
-  // one frame the browser's way and then jump. ui/table.tsx wraps <table> in `[data-slot=table-container]` with
-  // `overflow-x-auto`, so horizontal scrolling happens there rather than on `scrollRef`.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const fitColumnIdsRef = useRef(fitColumnIds);
-  fitColumnIdsRef.current = fitColumnIds;
-  const [viewport, setViewport] = useState(0);
-  const [scrollEdge, setScrollEdge] = useState({ start: false, end: false });
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const scroller =
-      el.querySelector<HTMLElement>('[data-slot="table-container"]') ?? el;
-    const tableEl = el.querySelector('table');
-    const thead = el.querySelector('thead');
-    let rafId = 0;
-    let wasVisible = el.clientWidth > 0;
-    let lastHeaderHeight = thead?.offsetHeight ?? 0;
-
-    const updateScroll = () => {
-      const next = scrollEdges(
-        scroller.scrollLeft,
-        scroller.clientWidth,
-        scroller.scrollWidth,
-      );
-      setScrollEdge((prev) =>
-        prev.start === next.start && prev.end === next.end ? prev : next,
-      );
-    };
-    const updateLayout = () => {
-      setViewport(el.clientWidth);
-      updateScroll();
-      const ids = fitColumnIdsRef.current;
-      if (ids.length > 0) {
-        const visible = el.clientWidth > 0;
-        const headerHeight = thead?.offsetHeight ?? 0;
-        const becameVisible = !wasVisible && visible;
-        const densityChanged = visible && headerHeight !== lastHeaderHeight;
-        wasVisible = visible;
-        lastHeaderHeight = headerHeight;
-        if (becameVisible || densityChanged) {
-          applyMeasuredFitWidths(el, ids, setMeasuredWidths);
-        }
-      }
-    };
-    const onScroll = () => {
-      if (rafId !== 0) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        updateScroll();
-      });
-    };
-    updateLayout();
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    const observer = new ResizeObserver(updateLayout);
-    for (const node of new Set([el, scroller, tableEl, thead])) {
-      if (node) observer.observe(node);
-    }
-    let cancelled = false;
-    if (document.fonts && document.fonts.status !== 'loaded') {
-      document.fonts.ready.then(() => {
-        const ids = fitColumnIdsRef.current;
-        if (!cancelled && ids.length > 0) {
-          applyMeasuredFitWidths(el, ids, setMeasuredWidths);
-        }
-      });
-    }
-    return () => {
-      cancelled = true;
-      if (rafId !== 0) cancelAnimationFrame(rafId);
-      scroller.removeEventListener('scroll', onScroll);
-      observer.disconnect();
-    };
-  }, []);
-  // Measure fit-content columns synchronously before paint only when content-affecting inputs change, avoiding DOM
-  // reads on checkbox selection, modal opens, window resize, horizontal scroll or the post-measurement re-render.
-  const lastMeasureDeps = useRef<readonly unknown[] | undefined>(undefined);
-  useLayoutEffect(() => {
-    const deps = [fitColumnIds, state, data, allColumns, expanded, locale];
-    const prev = lastMeasureDeps.current;
-    if (prev && deps.every((d, i) => Object.is(d, prev[i]))) return;
-    lastMeasureDeps.current = deps;
-    if (fitColumnIds.length === 0) {
-      setMeasuredWidths((p) => (Object.keys(p).length === 0 ? p : {}));
+    if (
+      syncedWidthState.storageKey === undefined ||
+      resizing ||
+      !syncedWidthState.touched
+    ) {
       return;
     }
-    applyMeasuredFitWidths(scrollRef.current, fitColumnIds, setMeasuredWidths);
+    writePreference(
+      syncedWidthState.storageKey,
+      JSON.stringify(syncedWidthState.memory),
+    );
+  }, [syncedWidthState, resizing]);
+
+  const { scrollRef, viewport, scrollEdge } = useTableDomMeasurements({
+    fitColumnIds,
+    setMeasuredWidths,
+    measureDeps: [fitColumnIds, state, data, allColumns, expanded, locale],
   });
   const leafColumns = table.getAllLeafColumns();
-  const widths = spreadWidths(
+  const { widths, startEdgeId, endEdgeId } = resolveRenderedColumnWidths(
     leafColumns.map((c) => ({
       id: c.id,
       size: c.getSize(),
-      pinned:
-        c.getIsPinned() !== false || c.columnDef.meta?.fitContent === true,
+      pinned: c.getIsPinned(),
+      fitContent: c.columnDef.meta?.fitContent === true,
     })),
     viewport,
-  );
-  const { startEdgeId, endEdgeId } = pinnedEdgeColumns(
-    leafColumns.map((c) => ({ id: c.id, pinned: c.getIsPinned() })),
     scrollEdge,
   );
 
@@ -525,263 +449,280 @@ export function DataTable<T extends RowData>({
     setRowSelection({});
   }
 
-  return (
-    // The shell is shadcn's Card: radius and border come from the same source as dashboard cards, and the horizontal
-    // padding of all four sections is its --card-spacing, so the left edges of the filter header, the first table
-    // column and the footer bar line up. The Card's own vertical padding and section gap are zeroed: sections are
-    // separated by dividers.
-    // min-w-0: when this layer is a flex item, the default `min-width: auto` stretches it to the content width and the
-    // overflow-x-auto inside does nothing: the table still pushes the whole page into a horizontal scrollbar.
-    <Card className="min-w-0 gap-0 py-0">
-      {toolbar || actions ? (
-        <div className="flex flex-col gap-3 border-b px-(--card-spacing) py-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
-          {toolbar ? (
-            <div className="w-full sm:w-auto sm:min-w-0 sm:flex-1">
-              {toolbar}
-            </div>
-          ) : null}
-          {actions ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:ml-auto">
-              {actions}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {bulkActions && selectedIds.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/60 px-(--card-spacing) py-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-foreground text-xs tabular-nums">
-              {t('table.selectedCount', { count: selectedIds.length })}
-            </span>
-            {bulkActions(selectedIds, clearSelection)}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={clearSelection}
-          >
-            {t('table.clearSelection')}
-          </Button>
-        </div>
-      ) : null}
-
-      <div className="relative">
-        {state === 'ready' && query.fetchStatus === 'fetching' ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-primary/10"
-          >
-            <div className="h-full w-1/3 animate-[keel-progress-slide_1.1s_ease-in-out_infinite] bg-primary motion-reduce:w-full motion-reduce:animate-pulse" />
+  const fullBleed = shell.layout.contentFullWidth;
+  const toolbarBar =
+    toolbar || actions ? (
+      <div
+        className={cn(
+          'flex flex-col gap-2 border-b px-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
+          fullBleed ? '-mx-4 min-h-11 bg-background py-1.5' : 'py-2',
+        )}
+      >
+        {toolbar ? (
+          <div className="w-full sm:w-auto sm:min-w-0 sm:flex-1">{toolbar}</div>
+        ) : null}
+        {actions ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:ml-auto">
+            {actions}
           </div>
         ) : null}
-        <div ref={scrollRef} className="min-w-0 overflow-x-auto">
-          {/* When the column widths sum to less than the container, the table fills it; otherwise a white strip
-              remains on the right, and the actions column pinned at the end stops left of it, looking "not pinned".
-              spreadWidths gives the extra width only to unpinned columns; `minWidth: 100%` covers only the moment
-              before the container width is measured. When filled there is no horizontal scroll anyway, so pinning not
-              taking effect does no harm. */}
-          <Table
-            aria-busy={
-              (state === 'ready' && query.fetchStatus === 'fetching') ||
-              undefined
-            }
-            // The first and last columns' outer padding align with --card-spacing (matching the filter and footer bars):
-            // regular and middle fit-content columns keep standard 8px inner padding, while end-pinned fit-content columns
-            // (actions) use symmetric px-(--card-spacing) so buttons sit centered between the left seam and card border.
-            className="**:data-[slot=table-cell]:first:ps-(--card-spacing) **:data-[slot=table-head]:first:ps-(--card-spacing) **:data-[slot=table-cell]:last:pe-(--card-spacing) **:data-[slot=table-head]:last:pe-(--card-spacing)"
-            style={{
-              width: canvasWidth,
-              minWidth: '100%',
-              tableLayout: 'fixed',
-            }}
-          >
-            <TableHeader>
-              {table.getHeaderGroups().map((group) => (
-                <TableRow
-                  key={group.id}
-                  className="bg-muted/40 hover:bg-muted/40"
-                >
-                  {group.headers.map((header, i) => {
-                    const isLast = i === group.headers.length - 1;
-                    const fit =
-                      header.column.columnDef.meta?.fitContent === true;
-                    return (
-                      <TableHead
-                        key={header.id}
-                        style={{
-                          width: widths[header.column.id] ?? header.getSize(),
-                          ...pinnedStyle(header.column.getIsPinned(), {
-                            start: header.column.getStart('start'),
-                            end: header.column.getAfter('end'),
-                          }),
-                        }}
-                        // Headers use the secondary text color: the hierarchy against the data comes from color, the
-                        // weight stays the component's default medium, so headers in narrow columns stay easy to read (as
-                        // in the reference shadcn admin).
-                        className={cn(
-                          'relative text-muted-foreground',
-                          fit &&
-                            header.column.getIsPinned() === 'end' &&
-                            'px-(--card-spacing)',
-                          header.column.getIsPinned() && PINNED_HEAD,
-                          header.column.id === startEdgeId && PINNED_START_EDGE,
-                          header.column.id === endEdgeId && PINNED_END_EDGE,
-                        )}
-                      >
-                        {/* A text header longer than its column (a narrow default, or a column dragged narrow) is cut
-                            with an ellipsis instead of running into the next column, the full text in the hover title. A
-                            header that is a control (the select-all checkbox) or a fit-content column is left unclipped
-                            so focus rings are not cut and intrinsic width can be measured. */}
-                        {header.isPlaceholder ? null : fit ? (
-                          <span
-                            data-fit-content={header.column.id}
-                            className="inline-flex w-max items-center"
-                          >
-                            <table.FlexRender header={header} />
-                          </span>
-                        ) : typeof header.column.columnDef.header ===
-                          'string' ? (
-                          <span
-                            className="block truncate"
-                            title={header.column.columnDef.header}
-                          >
-                            <table.FlexRender header={header} />
-                          </span>
-                        ) : (
-                          <table.FlexRender header={header} />
-                        )}
-                        {/* No handle on the last column (nothing to its right to squeeze) or on fit-content columns,
-                            whose width tracks their rendered content. Middle fit-content columns keep a non-interactive
-                            vertical divider so the header rhythm matches resizable columns. */}
-                        {isLast ? null : fit ? (
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-1 right-0 bottom-1 w-px bg-border"
-                          />
-                        ) : (
-                          <ResizeHandle
-                            label={
-                              typeof header.column.columnDef.header === 'string'
-                                ? t('table.resizeColumnNamed', {
-                                    name: header.column.columnDef.header,
-                                  })
-                                : t('table.resizeColumn')
-                            }
-                            width={header.getSize()}
-                            min={header.column.columnDef.minSize ?? 60}
-                            onPointerDown={header.getResizeHandler()}
-                            onStep={(delta) =>
-                              setSizing((prev) => ({
-                                ...prev,
-                                [header.column.id]: Math.max(
-                                  header.column.columnDef.minSize ?? 60,
-                                  header.getSize() + delta,
-                                ),
-                              }))
-                            }
-                            onReset={() =>
-                              setSizing(
-                                ({ [header.column.id]: _, ...rest }) => rest,
-                              )
-                            }
-                          />
-                        )}
-                      </TableHead>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody
-              className={cn(
-                state === 'ready' &&
-                  query.fetchStatus === 'fetching' &&
-                  'opacity-65 transition-opacity duration-150',
-              )}
-            >
-              {state === 'failed' ? (
-                <TableRow>
-                  {/* When the table is wider than the container, a cell spanning all columns centres its content in the
-                      middle of the whole table, scrolled out of view. Pinned to the left edge with the measured container
-                      width, the content lands in the visible part. */}
-                  <TableCell colSpan={columnCount} className="p-0">
-                    <div
-                      className="sticky left-0"
-                      style={viewport ? { width: viewport } : undefined}
-                    >
-                      <LoadFailed onRetry={() => retryFailed(loads)} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : state === 'loading' ? (
-                <SkeletonRows columns={columnCount} pageSize={pageSize} />
-              ) : table.getRowModel().rows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={columnCount} className="p-0">
-                    <div
-                      className="sticky left-0 flex min-h-32 items-center justify-center py-8 text-muted-foreground"
-                      style={viewport ? { width: viewport } : undefined}
-                    >
-                      {empty ??
-                        (hasActiveFilters ? (
-                          <div className="flex flex-col items-center gap-2.5 text-center">
-                            <SearchXIcon className="size-5 text-muted-foreground/60" />
-                            <span className="text-sm">
-                              {t('table.emptyFiltered')}
-                            </span>
-                            {onResetFilters ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={onResetFilters}
-                              >
-                                {t('table.resetFilters')}
-                              </Button>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-center gap-2.5 text-center">
-                            <InboxIcon className="size-5 text-muted-foreground/60" />
-                            <span className="text-sm">{t('table.empty')}</span>
-                            {emptyAction}
-                          </div>
-                        ))}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                table
-                  .getRowModel()
-                  .rows.map((row) => (
-                    <DataRow
-                      key={row.id}
-                      row={row}
-                      table={table}
-                      widths={widths}
-                      startEdgeId={startEdgeId}
-                      endEdgeId={endEdgeId}
-                    />
-                  ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
       </div>
+    ) : null;
 
-      {total === undefined ? null : (
-        <TableFooterBar
-          total={total}
-          page={page}
-          pageSize={pageSize}
-          pageSizes={pageSizes}
-          onPageChange={(next) => onPageChange?.(next)}
-          onPageSizeChange={(next) => onPageSizeChange?.(next)}
-        />
+  return (
+    // Under `contentFullWidth` (the default), toolbar + actions render in a compact full-bleed top strip (`-mx-4
+    // border-b px-4`) while the table itself sits 16px inset inside a rounded `Card` with `px-3 py-2` cells, continuous
+    // column dividers, and uniform `45px` (`h-11`) row height. Narrow mode keeps the toolbar inside the card header.
+    // min-w-0: when this layer is a flex item, the default `min-width: auto` stretches it to the content width and the
+    // overflow-x-auto inside does nothing: the table still pushes the whole page into a horizontal scrollbar.
+    <div
+      className={cn(
+        'flex min-w-0 flex-col gap-4',
+        fullBleed && toolbarBar && 'first:-mt-4',
       )}
-    </Card>
+    >
+      {fullBleed ? toolbarBar : null}
+
+      <Card className="min-w-0 gap-0 py-0">
+        {!fullBleed ? toolbarBar : null}
+
+        {bulkActions && selectedIds.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/60 px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-foreground text-xs tabular-nums">
+                {t('table.selectedCount', { count: selectedIds.length })}
+              </span>
+              {bulkActions(selectedIds, clearSelection)}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={clearSelection}
+            >
+              {t('table.clearSelection')}
+            </Button>
+          </div>
+        ) : null}
+
+        <div className="relative">
+          {state === 'ready' && query.fetchStatus === 'fetching' ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-primary/10"
+            >
+              <div className="h-full w-1/3 animate-[keel-progress-slide_1.1s_ease-in-out_infinite] bg-primary motion-reduce:w-full motion-reduce:animate-pulse" />
+            </div>
+          ) : null}
+          <div ref={scrollRef} className="min-w-0 overflow-x-auto">
+            {/* When the column widths sum to less than the container, the table fills it; otherwise a white strip
+                remains on the right, and the actions column pinned at the end stops left of it, looking "not pinned".
+                spreadWidths gives the extra width only to unpinned columns; `minWidth: 100%` covers only the moment
+                before the container width is measured. When filled there is no horizontal scroll anyway, so pinning not
+                taking effect does no harm. */}
+            <Table
+              aria-busy={
+                (state === 'ready' && query.fetchStatus === 'fetching') ||
+                undefined
+              }
+              // Cells use horizontal `px-3` (12px) × vertical `py-2` (8px) proportions with outer card edges `px-4` (16px).
+              className="**:data-[slot=table-head]:px-3 **:data-[slot=table-cell]:px-3 **:data-[slot=table-cell]:py-2 **:data-[slot=table-cell]:first:ps-4 **:data-[slot=table-head]:first:ps-4 **:data-[slot=table-cell]:last:pe-4 **:data-[slot=table-head]:last:pe-4"
+              style={{
+                width: canvasWidth,
+                minWidth: '100%',
+                tableLayout: 'fixed',
+              }}
+            >
+              <TableHeader>
+                {table.getHeaderGroups().map((group) => (
+                  <TableRow
+                    key={group.id}
+                    className="bg-muted/25 hover:bg-muted/25"
+                  >
+                    {group.headers.map((header, i) => {
+                      const isLast = i === group.headers.length - 1;
+                      const fit =
+                        header.column.columnDef.meta?.fitContent === true;
+                      return (
+                        <TableHead
+                          key={header.id}
+                          style={{
+                            width: widths[header.column.id] ?? header.getSize(),
+                            ...pinnedStyle(header.column.getIsPinned(), {
+                              start: header.column.getStart('start'),
+                              end: header.column.getAfter('end'),
+                            }),
+                          }}
+                          // Headers use the secondary text color: the hierarchy against the data comes from color, the
+                          // weight stays the component's default medium, so headers in narrow columns stay easy to read (as
+                          // in the reference shadcn admin).
+                          className={cn(
+                            'relative border-r border-border/60 font-medium text-muted-foreground text-xs last:border-r-0',
+                            header.column.getIsPinned() && PINNED_HEAD,
+                            header.column.id === startEdgeId &&
+                              PINNED_START_EDGE,
+                            header.column.id === endEdgeId && PINNED_END_EDGE,
+                          )}
+                        >
+                          {/* A text header longer than its column (a narrow default, or a column dragged narrow) is cut
+                              with an ellipsis instead of running into the next column, the full text in the hover title. A
+                              header that is a control (the select-all checkbox) or a fit-content column is left unclipped
+                              so focus rings are not cut and intrinsic width can be measured. */}
+                          {header.isPlaceholder ? null : fit ? (
+                            <span
+                              data-fit-content={header.column.id}
+                              className="inline-flex w-max items-center"
+                            >
+                              <table.FlexRender header={header} />
+                            </span>
+                          ) : typeof header.column.columnDef.header ===
+                            'string' ? (
+                            <span
+                              className="block truncate"
+                              title={header.column.columnDef.header}
+                            >
+                              <table.FlexRender header={header} />
+                            </span>
+                          ) : (
+                            <table.FlexRender header={header} />
+                          )}
+                          {/* Continuous vertical column dividers come from border-r; only resizable non-last columns add
+                              an interactive handle on top. */}
+                          {isLast || fit ? null : (
+                            <ResizeHandle
+                              label={
+                                typeof header.column.columnDef.header ===
+                                'string'
+                                  ? t('table.resizeColumnNamed', {
+                                      name: header.column.columnDef.header,
+                                    })
+                                  : t('table.resizeColumn')
+                              }
+                              width={header.getSize()}
+                              min={header.column.columnDef.minSize ?? 60}
+                              onPointerDown={header.getResizeHandler()}
+                              onStep={(delta) =>
+                                setSizing((prev) => ({
+                                  ...prev,
+                                  [header.column.id]: Math.max(
+                                    header.column.columnDef.minSize ?? 60,
+                                    header.getSize() + delta,
+                                  ),
+                                }))
+                              }
+                              onReset={() =>
+                                setSizing(
+                                  ({ [header.column.id]: _, ...rest }) => rest,
+                                )
+                              }
+                            />
+                          )}
+                        </TableHead>
+                      );
+                    })}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody
+                className={cn(
+                  state === 'ready' &&
+                    query.fetchStatus === 'fetching' &&
+                    'opacity-65 transition-opacity duration-150',
+                )}
+              >
+                {state === 'failed' ? (
+                  <TableRow>
+                    {/* When the table is wider than the container, a cell spanning all columns centres its content in the
+                        middle of the whole table, scrolled out of view. Pinned to the left edge with the measured container
+                        width, the content lands in the visible part. */}
+                    <TableCell colSpan={columnCount} className="p-0">
+                      <div
+                        className="sticky left-0"
+                        style={viewport ? { width: viewport } : undefined}
+                      >
+                        <LoadFailed onRetry={() => retryFailed(loads)} />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : state === 'loading' ? (
+                  <SkeletonRows columns={columnCount} pageSize={pageSize} />
+                ) : table.getRowModel().rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={columnCount} className="p-0">
+                      <div
+                        className="sticky left-0 flex min-h-32 items-center justify-center py-8 text-muted-foreground"
+                        style={viewport ? { width: viewport } : undefined}
+                      >
+                        {empty ??
+                          (hasActiveFilters ? (
+                            <Empty className="min-h-32 gap-2.5 border-0 p-0 py-8">
+                              <EmptyHeader className="gap-1.5">
+                                <EmptyMedia variant="icon" className="mb-0">
+                                  <SearchXIcon />
+                                </EmptyMedia>
+                                <EmptyDescription>
+                                  {t('table.emptyFiltered')}
+                                </EmptyDescription>
+                              </EmptyHeader>
+                              {onResetFilters ? (
+                                <EmptyContent>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={onResetFilters}
+                                  >
+                                    {t('table.resetFilters')}
+                                  </Button>
+                                </EmptyContent>
+                              ) : null}
+                            </Empty>
+                          ) : (
+                            <Empty className="min-h-32 gap-2.5 border-0 p-0 py-8">
+                              <EmptyHeader className="gap-1.5">
+                                <EmptyMedia variant="icon" className="mb-0">
+                                  <InboxIcon />
+                                </EmptyMedia>
+                                <EmptyDescription>
+                                  {t('table.empty')}
+                                </EmptyDescription>
+                              </EmptyHeader>
+                            </Empty>
+                          ))}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  table
+                    .getRowModel()
+                    .rows.map((row) => (
+                      <DataRow
+                        key={row.id}
+                        row={row}
+                        table={table}
+                        widths={widths}
+                        startEdgeId={startEdgeId}
+                        endEdgeId={endEdgeId}
+                      />
+                    ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+
+        {total === undefined ? null : (
+          <TableFooterBar
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            pageSizes={pageSizes}
+            onPageChange={(next) => onPageChange?.(next)}
+            onPageSizeChange={(next) => onPageSizeChange?.(next)}
+          />
+        )}
+      </Card>
+    </div>
   );
 }
 
@@ -847,7 +788,7 @@ function DataRow<T extends RowData>({
   endEdgeId?: string;
 }) {
   return (
-    <TableRow>
+    <TableRow className="h-11">
       {row.getAllCells().map((cell) => {
         const fit = cell.column.columnDef.meta?.fitContent === true;
         return (
@@ -861,10 +802,8 @@ function DataRow<T extends RowData>({
               }),
             }}
             className={cn(
+              'border-r border-border/60 last:border-r-0',
               !fit && 'truncate',
-              fit &&
-                cell.column.getIsPinned() === 'end' &&
-                'px-(--card-spacing)',
               cell.column.getIsPinned() && PINNED_CELL,
               cell.column.id === startEdgeId && PINNED_START_EDGE,
               cell.column.id === endEdgeId && PINNED_END_EDGE,
@@ -938,7 +877,7 @@ function ResizeHandle({
       // area lies entirely within this column and does not cross the column boundary: when the right neighbour is a
       // pinned column it is a sticky stacking context and would cover the half reaching into it (no dragging, no
       // double-click); when this column is itself pinned, it cannot escape its own stacking context either.
-      className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none border-transparent focus-visible:outline-2 focus-visible:outline-ring"
+      className="group/resize absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none border-transparent focus-visible:outline-2 focus-visible:outline-ring"
       onPointerDown={onPointerDown}
       onMouseDown={onPointerDown}
       onDoubleClick={onReset}
@@ -956,7 +895,7 @@ function ResizeHandle({
         }
       }}
     >
-      <span className="pointer-events-none absolute top-1 right-0 bottom-1 w-px bg-border" />
+      <span className="pointer-events-none absolute inset-y-0 right-0 w-0.5 bg-transparent transition-colors group-hover/resize:bg-primary/40 group-focus-visible/resize:bg-primary" />
     </button>
   );
 }
@@ -973,7 +912,7 @@ function SkeletonRows({
     <>
       {Array.from({ length: rows }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: skeleton rows have no identity, the index is all there is
-        <TableRow key={i}>
+        <TableRow key={i} className="h-11">
           {Array.from({ length: columns }, (_, j) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: as above
             <TableCell key={j}>
@@ -1012,7 +951,7 @@ function TableFooterBar({
   const { t } = useTranslation();
   const pages = pageCount(total, pageSize);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t px-(--card-spacing) py-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs">
       <span className="text-muted-foreground tabular-nums">
         {t('table.total', { count: total })}
       </span>
@@ -1043,6 +982,9 @@ function TableFooterBar({
         </Select>
         {pages > 1 ? (
           <Pager page={page} pages={pages} onPageChange={onPageChange} />
+        ) : null}
+        {pages > PAGE_WINDOW_SIZE ? (
+          <PageJump page={page} pages={pages} onPageChange={onPageChange} />
         ) : null}
       </div>
     </div>
@@ -1167,6 +1109,68 @@ function Pager({
 }
 
 /**
+ * Direct page-jump input rendered alongside `Pager` when total pages exceed the 5-page window. Pressing Enter submits
+ * the parsed page clamped to `1..pages`; unsubmitted drafts clear on blur, Escape, or page change.
+ */
+function PageJump({
+  page,
+  pages,
+  onPageChange,
+}: {
+  page: number;
+  pages: number;
+  onPageChange: (page: number) => void;
+}) {
+  const { t } = useTranslation();
+  const current = Math.min(Math.max(1, page), pages);
+  const [draft, setDraft] = useState('');
+  const [seenPage, setSeenPage] = useState(current);
+  if (current !== seenPage) {
+    setSeenPage(current);
+    setDraft('');
+  }
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [prefix = '', suffix = ''] = t('table.jumpTo', { input: '\0' })
+    .split('\0')
+    .map((s) => s.trim());
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const target = parsePageJump(draft, pages);
+    setDraft('');
+    inputRef.current?.blur();
+    if (target !== undefined && target !== current) onPageChange(target);
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="hidden items-center gap-1.5 text-muted-foreground sm:flex"
+    >
+      {prefix ? <span className="whitespace-nowrap">{prefix}</span> : null}
+      <Input
+        ref={inputRef}
+        type="text"
+        inputMode="numeric"
+        value={draft}
+        placeholder={String(current)}
+        aria-label={t('table.jumpToPage')}
+        className="h-8 w-14 px-2 text-center tabular-nums"
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setDraft('');
+            inputRef.current?.blur();
+          }
+        }}
+        onBlur={() => setDraft('')}
+      />
+      {suffix ? <span className="whitespace-nowrap">{suffix}</span> : null}
+    </form>
+  );
+}
+
+/**
  * Names columns missing size in development mode. This is exactly the warning the underlying library lacks: without a
  * width, pinning silently fails and columns collapse to 0 under the fixed layout. The fallback width keeps the page
  * from
@@ -1230,4 +1234,104 @@ function applyMeasuredFitWidths(
   const next = measureFitColumnWidths(root, fitIds);
   if (!next) return;
   setMeasuredWidths((prev) => (sameColumnWidths(prev, next) ? prev : next));
+}
+
+/** Observes viewport width, horizontal scroll edges, font load, and content changes affecting fit-content columns. */
+function useTableDomMeasurements({
+  fitColumnIds,
+  setMeasuredWidths,
+  measureDeps,
+}: {
+  fitColumnIds: readonly string[];
+  setMeasuredWidths: Dispatch<SetStateAction<Record<string, number>>>;
+  measureDeps: readonly unknown[];
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const fitColumnIdsRef = useRef(fitColumnIds);
+  fitColumnIdsRef.current = fitColumnIds;
+  const [viewport, setViewport] = useState(0);
+  const [scrollEdge, setScrollEdge] = useState({ start: false, end: false });
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const scroller =
+      el.querySelector<HTMLElement>('[data-slot="table-container"]') ?? el;
+    const tableEl = el.querySelector('table');
+    const thead = el.querySelector('thead');
+    let rafId = 0;
+    let wasVisible = el.clientWidth > 0;
+    let lastHeaderHeight = thead?.offsetHeight ?? 0;
+
+    const updateScroll = () => {
+      const next = scrollEdges(
+        scroller.scrollLeft,
+        scroller.clientWidth,
+        scroller.scrollWidth,
+      );
+      setScrollEdge((prev) =>
+        prev.start === next.start && prev.end === next.end ? prev : next,
+      );
+    };
+    const updateLayout = () => {
+      setViewport(el.clientWidth);
+      updateScroll();
+      const ids = fitColumnIdsRef.current;
+      if (ids.length > 0) {
+        const visible = el.clientWidth > 0;
+        const headerHeight = thead?.offsetHeight ?? 0;
+        const becameVisible = !wasVisible && visible;
+        const densityChanged = visible && headerHeight !== lastHeaderHeight;
+        wasVisible = visible;
+        lastHeaderHeight = headerHeight;
+        if (becameVisible || densityChanged) {
+          applyMeasuredFitWidths(el, ids, setMeasuredWidths);
+        }
+      }
+    };
+    const onScroll = () => {
+      if (rafId !== 0) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        updateScroll();
+      });
+    };
+    updateLayout();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    const observer = new ResizeObserver(updateLayout);
+    for (const node of new Set([el, scroller, tableEl, thead])) {
+      if (node) observer.observe(node);
+    }
+    let cancelled = false;
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(() => {
+        const ids = fitColumnIdsRef.current;
+        if (!cancelled && ids.length > 0) {
+          applyMeasuredFitWidths(el, ids, setMeasuredWidths);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+      scroller.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, [setMeasuredWidths]);
+
+  // Measure fit-content columns synchronously before paint only when content-affecting inputs change, avoiding DOM
+  // reads on checkbox selection, modal opens, window resize, horizontal scroll, or the post-measurement re-render.
+  const lastMeasureDeps = useRef<readonly unknown[] | undefined>(undefined);
+  useLayoutEffect(() => {
+    const prev = lastMeasureDeps.current;
+    if (prev && measureDeps.every((d, i) => Object.is(d, prev[i]))) return;
+    lastMeasureDeps.current = measureDeps;
+    if (fitColumnIds.length === 0) {
+      setMeasuredWidths((p) => (Object.keys(p).length === 0 ? p : {}));
+      return;
+    }
+    applyMeasuredFitWidths(scrollRef.current, fitColumnIds, setMeasuredWidths);
+  });
+
+  return { scrollRef, viewport, scrollEdge };
 }

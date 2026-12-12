@@ -265,7 +265,7 @@ export function StatusBadge({
   children: ReactNode;
 }) {
   return (
-    <Badge variant="outline" className={TONE[tone]}>
+    <Badge variant="outline" className={cn('rounded-md', TONE[tone])}>
       {children}
     </Badge>
   );

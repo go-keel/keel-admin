@@ -1,5 +1,6 @@
 import { useRouterState } from '@tanstack/react-router';
 import {
+  type CSSProperties,
   createContext,
   type ReactNode,
   useCallback,
@@ -8,42 +9,35 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { useNavMode } from '@/hooks/use-nav-mode';
+import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { usePageAccess } from '@/hooks/use-page-access';
 import { useProfile } from '@/hooks/use-profile';
 import { favoritePaths } from '@/lib/favorites';
 import {
   buildMenu,
-  findActiveGroup,
+  findPageContext,
   INITIAL_NAV_SHELL_STATE,
   type MenuGroup,
+  type PageNavContext,
   reconcileNavRoute,
-  resolveActiveGroup,
-  selectNavGroup,
   setNavFolderOpen,
   setNavGroupOpen,
 } from '@/lib/nav-model';
+import { readPreference, writePreference } from '@/lib/preference';
 import { currentPageOf } from '@/lib/route-meta';
-import {
-  getSidebarOpen,
-  type NavMode,
-  setSidebarOpen as persistSidebarOpen,
-} from '@/lib/sidebar';
+import { cn } from '@/lib/utils';
 import { nav } from '@/nav';
 
+export const SIDEBAR_PANEL_ID = 'keel-sidebar-panel';
+
+export const NAV_FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar';
+
+const SIDEBAR_OPEN_KEY = 'keel_sidebar_open';
+
 type ShellNavContextValue = {
-  navMode: NavMode;
-  sidebarOpen: boolean;
-  toggleSidebar: () => void;
-  mobileOpen: boolean;
-  setMobileOpen: (open: boolean) => void;
-  isMobile: boolean;
   groups: MenuGroup[];
-  activeGroup: MenuGroup | undefined;
-  viewedGroup: MenuGroup | undefined;
-  selectGroup: (groupKey: string | null) => void;
-  pinGroup: (groupKey: string) => void;
+  pageContext: PageNavContext | undefined;
   isFolderOpen: (id: string, defaultOpen?: boolean) => boolean;
   setFolderOpen: (id: string, open: boolean) => void;
   isGroupOpen: (key: string) => boolean;
@@ -59,88 +53,56 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 };
 
+const SIDEBAR_STYLE = {
+  '--sidebar-width': 'var(--keel-sidebar-width, 240px)',
+  '--sidebar-width-icon': 'var(--keel-sidebar-collapsed-width, 3rem)',
+} as CSSProperties;
+
 /**
- * Coordinates the desktop dual/single sidebar shell and mobile drawer: filtered navigation domains from `nav.ts`,
- * active vs viewed domain state, persistent collapse preference, session-remembered folder/group expansion, `[`
- * shortcut handling, and responsive drawer cleanup.
+ * Coordinates the shadcn `SidebarProvider` with Keel's route-filtered navigation domains from `nav.ts`, `localStorage`
+ * collapse preference, active page breadcrumb context, session-remembered folder/group expansion, and `[` shortcut.
  */
-export function ShellNavProvider({ children }: { children: ReactNode }) {
+export function ShellNavProvider({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
   const profile = useProfile();
   const currentPage = useRouterState({
     select: (s) => currentPageOf(s.matches)?.path,
   });
   const favorites = favoritePaths(profile);
   const access = usePageAccess();
-  const isMobile = useIsMobile();
-  const navMode = useNavMode();
 
   const groups = useMemo(
     () => buildMenu(nav, { access, currentPage, favorites }),
     [access, currentPage, favorites],
   );
-
-  const [sidebarOpen, setSidebarState] = useState(getSidebarOpen);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [navState, setNavState] = useState(() =>
-    reconcileNavRoute(INITIAL_NAV_SHELL_STATE, groups, currentPage),
+  const pageContext = useMemo(
+    () => findPageContext(groups, currentPage),
+    [groups, currentPage],
   );
 
-  // Follow route transitions centrally so auto-expand and domain override cleanup apply regardless of which sidebar
-  // mode or mobile drawer is currently mounted.
+  // Expanded by default: someone arriving for the first time should see the menu first.
+  const [sidebarOpen, setSidebarState] = useState(
+    () => readPreference(SIDEBAR_OPEN_KEY) !== 'false',
+  );
+  const [navState, setNavState] = useState(() =>
+    reconcileNavRoute(INITIAL_NAV_SHELL_STATE, groups),
+  );
+
+  // Follow route transitions centrally so auto-expand applies across both desktop sidebar and mobile drawer.
   const [prevPage, setPrevPage] = useState(currentPage);
   if (currentPage !== prevPage) {
     setPrevPage(currentPage);
-    setNavState((prev) => reconcileNavRoute(prev, groups, currentPage));
+    setNavState((prev) => reconcileNavRoute(prev, groups));
   }
 
-  // Close the mobile drawer whenever navigation lands on another page or the viewport crosses into desktop width.
-  useEffect(() => {
-    void currentPage;
-    setMobileOpen(false);
-  }, [currentPage]);
-
-  useEffect(() => {
-    if (!isMobile) setMobileOpen(false);
-  }, [isMobile]);
-
-  const toggleSidebar = useCallback(() => {
-    setSidebarState((prev) => {
-      const next = !prev;
-      persistSidebarOpen(next);
-      return next;
-    });
-  }, []);
-
-  const activeGroup = useMemo(() => resolveActiveGroup(groups), [groups]);
-
-  const viewedGroup = useMemo(
-    () => findActiveGroup(groups, navState.selectedGroupKey),
-    [groups, navState.selectedGroupKey],
-  );
-
-  const canToggleSidebar = groups.length > 0;
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== '[') return;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      if (isMobile || !canToggleSidebar) return;
-      event.preventDefault();
-      toggleSidebar();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isMobile, canToggleSidebar, toggleSidebar]);
-
-  const selectGroup = useCallback((groupKey: string | null) => {
-    setNavState((prev) => selectNavGroup(prev, groupKey));
-  }, []);
-
-  const pinGroup = useCallback((groupKey: string) => {
-    setNavState((prev) => selectNavGroup(prev, groupKey));
-    setSidebarState(true);
-    persistSidebarOpen(true);
+  const handleSidebarOpenChange = useCallback((next: boolean) => {
+    setSidebarState(next);
+    writePreference(SIDEBAR_OPEN_KEY, String(next));
   }, []);
 
   const isFolderOpen = useCallback(
@@ -163,33 +125,16 @@ export function ShellNavProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     (): ShellNavContextValue => ({
-      navMode,
-      sidebarOpen,
-      toggleSidebar,
-      mobileOpen,
-      setMobileOpen,
-      isMobile,
       groups,
-      activeGroup,
-      viewedGroup,
-      selectGroup,
-      pinGroup,
+      pageContext,
       isFolderOpen,
       setFolderOpen,
       isGroupOpen,
       setGroupOpen,
     }),
     [
-      navMode,
-      sidebarOpen,
-      toggleSidebar,
-      mobileOpen,
-      isMobile,
       groups,
-      activeGroup,
-      viewedGroup,
-      selectGroup,
-      pinGroup,
+      pageContext,
       isFolderOpen,
       setFolderOpen,
       isGroupOpen,
@@ -198,10 +143,44 @@ export function ShellNavProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ShellNavContext.Provider value={value}>
-      {children}
-    </ShellNavContext.Provider>
+    <SidebarProvider
+      open={sidebarOpen}
+      onOpenChange={handleSidebarOpenChange}
+      style={SIDEBAR_STYLE}
+      className={cn('text-foreground', className)}
+    >
+      <ShellNavEffects canToggle={groups.length > 0} />
+      <ShellNavContext.Provider value={value}>
+        {children}
+      </ShellNavContext.Provider>
+    </SidebarProvider>
   );
+}
+
+function ShellNavEffects({ canToggle }: { canToggle: boolean }) {
+  const { isMobile, toggleSidebar, setOpenMobile } = useSidebar();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  // Close the mobile sheet drawer whenever navigation lands on another route.
+  useEffect(() => {
+    void pathname;
+    setOpenMobile(false);
+  }, [pathname, setOpenMobile]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '[') return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+      if (isMobile || !canToggle) return;
+      event.preventDefault();
+      toggleSidebar();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobile, canToggle, toggleSidebar]);
+
+  return null;
 }
 
 export function useShellNav(): ShellNavContextValue {

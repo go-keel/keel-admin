@@ -11,10 +11,8 @@ export default {
   },
   nav: {
     overview: 'Overview',
-    overviewRail: 'Overview',
-    // Example: delete after forking (ops, opsRail and notices)
+    // Example: delete after forking (ops and notices)
     ops: 'Operations',
-    opsRail: 'Ops',
     notices: 'Community announcements',
   },
   // Example: delete after forking (the whole notices object)

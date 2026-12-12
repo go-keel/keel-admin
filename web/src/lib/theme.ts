@@ -18,7 +18,7 @@ export type ColorMode = 'light' | 'dark' | 'system';
 const MODE_KEY = 'keel_color_mode';
 const PRESET_KEY = 'keel_theme_preset';
 
-const DEFAULT_PRESET: ThemePresetId = themePresets[0]?.id ?? 'admiralty';
+const DEFAULT_PRESET: ThemePresetId = themePresets[0]?.id ?? 'neutral';
 
 const isColorMode = (value: unknown): value is ColorMode =>
   value === 'light' || value === 'dark' || value === 'system';

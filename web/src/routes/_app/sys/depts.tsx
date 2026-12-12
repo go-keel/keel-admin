@@ -69,7 +69,6 @@ function DeptsPage() {
       <DataTable<DeptRow>
         tableKey="sys.depts"
         actions={createAction}
-        emptyAction={createAction}
         columns={columns}
         query={query}
         // Tree tables **do not pin the hierarchy column**: the name must be read with its indentation, and pinning it

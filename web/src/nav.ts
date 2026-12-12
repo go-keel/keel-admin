@@ -35,9 +35,8 @@ export type NavLeaf = {
 
 /**
  * A parent used only for grouping: not a page itself; forms the fixed three-level hierarchy (`NavGroup` ->
- * `NavFolder[]` -> `NavLeaf[]`), rendered as a fixed-expanded section in dual-rail Column 2 and a collapsible folder in
- * single-column/mobile trees. Nesting stops here, children have no children. Rules and reasons in `docs/admin/pages.md`,
- * "Sidebar menu".
+ * `NavFolder[]` -> `NavLeaf[]`), rendered as a collapsible folder in the sidebar and mobile drawer. Nesting stops here,
+ * children have no children. Rules and reasons in `docs/admin/pages.md`, "Sidebar menu".
  */
 export type NavFolder = {
   /** i18n key of the display name: it has no route, so there is no staticData.titleKey */
@@ -49,38 +48,24 @@ export type NavFolder = {
 };
 
 export type NavGroup = {
-  /** i18n key of the group heading (single-column/mobile) and secondary panel title (dual-rail); omitting it
-   * renders the group flat with no heading in single-column/mobile views */
+  /** i18n key of the group heading; omitting it renders the group flat with no heading */
   labelKey?: string;
-  /** Short 2–4 character i18n key shown beneath the icon in the dual-rail primary rail; falls back to labelKey */
-  railLabelKey?: string;
-  /** Icon drawn in the dual-rail primary rail; falls back to the first accessible item icon or a generic folder */
-  icon?: LucideIcon;
-  /** Clicking the label collapses the group in single-column and mobile views when collapsible is true; ignored in
-   * dual-rail mode */
+  /** Clicking the label collapses the group when collapsible is true */
   collapsible?: boolean;
   /** Either direct pages (Level 2) or grouping folders (Level 3); never mixed inside one group. */
   items: (NavLeaf & { children?: never })[] | NavFolder[];
 };
 
 export const nav: NavGroup[] = [
-  // Overview domain holds `/` (and any dashboard/landing pages a derived repo adds) as a formal Level 1 domain,
-  // keeping both columns consistent in dual-rail mode while letting a single-page domain navigate directly on rail
-  // click.
-  //
   // The landing page has one kernel rule: the logo and the error pages' "Back to home" all point to `/`, so it gets no
   // favorites star; the logo is its permanent entry. This follows the path, not the group it is in.
   {
     labelKey: 'app:nav.overview',
-    railLabelKey: 'app:nav.overviewRail',
-    icon: LayoutGridIcon,
     items: [{ path: '/', icon: LayoutGridIcon }],
   },
   // Example: delete after forking (the whole group). Level 3 business group (`NavGroup -> NavFolder -> NavLeaf[]`).
   {
     labelKey: 'app:nav.ops',
-    railLabelKey: 'app:nav.opsRail',
-    icon: MegaphoneIcon,
     items: [
       {
         labelKey: 'app:nav.notices',

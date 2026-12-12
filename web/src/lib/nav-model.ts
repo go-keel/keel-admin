@@ -1,10 +1,8 @@
 import {
   Building2Icon,
-  FolderIcon,
   LogInIcon,
   type LucideIcon,
   ScrollTextIcon,
-  SettingsIcon,
   ShieldIcon,
   StarIcon,
   UsersIcon,
@@ -36,8 +34,6 @@ export const FAVORITES_KEY = 'fav';
  */
 const SYS_GROUP: NavGroup = {
   labelKey: 'nav.system',
-  railLabelKey: 'nav.systemRail',
-  icon: SettingsIcon,
   items: [
     { path: '/sys/users', icon: UsersIcon },
     { path: '/sys/roles', icon: ShieldIcon },
@@ -85,14 +81,10 @@ export type MenuGroup = {
   key: string;
   /** Omitted = this group shows no group name (flat) */
   labelKey?: string;
-  /** Short label key for the 68px primary rail (falls back to labelKey or single-page titleKey) */
-  railLabelKey?: string;
-  /** Icon displayed on the 68px primary rail */
-  icon: LucideIcon;
   /** True when any page inside this group matches the active route */
   active: boolean;
-  /** Non-empty only for non-favorites domains containing a single direct page (clicking the rail navigates directly). */
-  singlePagePath?: NavLeaf['path'];
+  /** True for non-favorites groups declared with a single direct page (omits redundant group breadcrumb prefix). */
+  singlePage: boolean;
   /** Collapsing needs a clickable handle, and the handle is the label: a group without a label cannot collapse */
   collapsible: boolean;
   items: MenuItem[];
@@ -147,9 +139,8 @@ export function buildMenu(
     out.push({
       key: FAVORITES_KEY,
       labelKey: 'nav.favorites',
-      railLabelKey: 'nav.favoritesRail',
-      icon: StarIcon,
       active: isGroupActive(favoriteItems),
+      singlePage: false,
       collapsible: false,
       items: favoriteItems,
     });
@@ -184,17 +175,12 @@ export function buildMenu(
       group.items[0] !== undefined &&
       !('labelKey' in group.items[0]);
     const singlePage =
-      declaredSinglePage && items.length === 1 && items[0]?.kind === 'page'
-        ? items[0]
-        : undefined;
+      declaredSinglePage && items.length === 1 && items[0]?.kind === 'page';
     out.push({
       key: groupKey,
       labelKey: group.labelKey,
-      railLabelKey:
-        group.railLabelKey ?? group.labelKey ?? firstItemLabelKey(items),
-      icon: resolveGroupIcon(group.icon, items),
       active: isGroupActive(items),
-      singlePagePath: singlePage?.path,
+      singlePage,
       collapsible: Boolean(group.labelKey && group.collapsible),
       items,
     });
@@ -202,74 +188,70 @@ export function buildMenu(
   return out;
 }
 
-/** True when any page inside the group (direct page or folder child) matches `pagePath`. */
-export function groupContainsPage(
-  group: MenuGroup,
-  pagePath: string | undefined,
-): boolean {
-  if (!pagePath) return false;
-  return group.items.some((item) =>
-    item.kind === 'page'
-      ? item.path === pagePath
-      : item.children.some((child) => child.path === pagePath),
-  );
-}
-
-/** Picks the active owning domain: prefers a non-favorites domain so favorited pages keep their own domain highlighted. */
-export function resolveActiveGroup(
-  groups: readonly MenuGroup[],
-): MenuGroup | undefined {
-  return (
-    groups.find((g) => g.key !== FAVORITES_KEY && g.active) ??
-    groups.find((g) => g.active)
-  );
-}
+export type PageNavContext = {
+  icon: LucideIcon;
+  /** Omitted for single-page domains (such as Overview -> /) and unlabeled groups. */
+  groupLabelKey?: string;
+  /** Present when the page lives inside a 3-level NavFolder. */
+  folderLabelKey?: string;
+};
 
 /**
- * Picks which top-level domain the secondary panel displays: an explicit user selection wins while present; otherwise
- * prefer the active non-favorites domain, then any active domain, then the first domain.
+ * Resolves the active page's icon and breadcrumb hierarchy from the built menu. Searches non-favorites groups first
+ * so favorited pages show their owning domain context, falling back to favorites for unlisted favorited routes.
  */
-export function findActiveGroup(
+export function findPageContext(
   groups: readonly MenuGroup[],
-  selectedGroupKey?: string | null,
-): MenuGroup | undefined {
-  if (selectedGroupKey) {
-    const selected = groups.find((g) => g.key === selectedGroupKey);
-    if (selected) return selected;
+  pagePath: string | undefined,
+): PageNavContext | undefined {
+  if (!pagePath) return undefined;
+  const ordered = [
+    ...groups.filter((g) => g.key !== FAVORITES_KEY),
+    ...groups.filter((g) => g.key === FAVORITES_KEY),
+  ];
+  for (const group of ordered) {
+    const groupLabelKey =
+      group.key !== FAVORITES_KEY && !group.singlePage
+        ? group.labelKey
+        : undefined;
+    for (const item of group.items) {
+      if (item.kind === 'page') {
+        if (item.path === pagePath) {
+          return { icon: item.icon, groupLabelKey };
+        }
+        continue;
+      }
+      const child = item.children.find((c) => c.path === pagePath);
+      if (child) {
+        return {
+          icon: child.icon,
+          groupLabelKey,
+          folderLabelKey: item.labelKey,
+        };
+      }
+    }
   }
-  return resolveActiveGroup(groups) ?? groups[0];
+  return undefined;
 }
 
 export type NavShellState = {
-  selectedGroupKey: string | null;
   folderOpen: Record<string, boolean>;
   groupOpen: Record<string, boolean>;
 };
 
 export const INITIAL_NAV_SHELL_STATE: NavShellState = {
-  selectedGroupKey: null,
   folderOpen: {},
   groupOpen: {},
 };
 
 /**
- * Reconciles navigation shell state on a route change: clears an explicit dual-rail domain override once navigation
- * leaves that domain, and auto-expands any folder or collapsible group containing the destination page regardless of
- * which sidebar mode or drawer is currently mounted.
+ * Reconciles navigation shell state on a route change: auto-expands any folder or collapsible group containing the
+ * destination page across both desktop sidebar and mobile drawer.
  */
 export function reconcileNavRoute(
   state: NavShellState,
   groups: readonly MenuGroup[],
-  currentPage: string | undefined,
 ): NavShellState {
-  let selectedGroupKey = state.selectedGroupKey;
-  if (selectedGroupKey) {
-    const selected = groups.find((g) => g.key === selectedGroupKey);
-    if (!selected || !groupContainsPage(selected, currentPage)) {
-      selectedGroupKey = null;
-    }
-  }
-
   let nextFolderOpen: Record<string, boolean> | undefined;
   let nextGroupOpen: Record<string, boolean> | undefined;
 
@@ -294,27 +276,14 @@ export function reconcileNavRoute(
     }
   }
 
-  if (
-    selectedGroupKey === state.selectedGroupKey &&
-    !nextFolderOpen &&
-    !nextGroupOpen
-  ) {
+  if (!nextFolderOpen && !nextGroupOpen) {
     return state;
   }
   return {
-    selectedGroupKey,
     folderOpen: nextFolderOpen ?? state.folderOpen,
     groupOpen: nextGroupOpen ?? state.groupOpen,
   };
 }
-
-export const selectNavGroup = (
-  state: NavShellState,
-  selectedGroupKey: string | null,
-): NavShellState =>
-  state.selectedGroupKey === selectedGroupKey
-    ? state
-    : { ...state, selectedGroupKey };
 
 export const setNavFolderOpen = (
   state: NavShellState,
@@ -336,25 +305,6 @@ export const setNavGroupOpen = (
 
 const isGroupActive = (items: readonly MenuItem[]): boolean =>
   items.some((item) => (item.kind === 'page' ? item.active : item.inside));
-
-const firstItemLabelKey = (items: readonly MenuItem[]): string | undefined => {
-  const first = items[0];
-  if (!first) return undefined;
-  return first.kind === 'page' ? first.titleKey : first.labelKey;
-};
-
-const resolveGroupIcon = (
-  explicit: LucideIcon | undefined,
-  items: readonly MenuItem[],
-): LucideIcon => {
-  if (explicit) return explicit;
-  const firstItemIcon = items.find((item) => item.icon)?.icon;
-  if (firstItemIcon) return firstItemIcon;
-  const firstChildIcon = items
-    .flatMap((item) => (item.kind === 'folder' ? item.children : []))
-    .find((child) => child.icon)?.icon;
-  return firstChildIcon ?? FolderIcon;
-};
 
 /** Menu items always show the page name: the list holds only pages, never sub-views. */
 const toPage = (leaf: NavLeaf, ctx: MenuContext): MenuPage => ({

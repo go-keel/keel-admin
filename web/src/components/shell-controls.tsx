@@ -1,11 +1,9 @@
 import {
-  Columns2Icon,
+  CheckIcon,
   GlobeIcon,
   LanguagesIcon,
-  MonitorIcon,
   MoonIcon,
   PaletteIcon,
-  PanelLeftIcon,
   SunIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -21,13 +19,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { useNavMode } from '@/hooks/use-nav-mode';
-import { useColorMode, useIsDark, useThemePreset } from '@/hooks/use-theme';
+import { useIsDark, useThemePreset } from '@/hooks/use-theme';
 import { useTimeZone } from '@/hooks/use-timezone';
 import { changeLocale, tDynamic } from '@/lib/i18n';
 import {
@@ -36,24 +37,79 @@ import {
   SUPPORTED_LOCALES,
   type SupportedLocale,
 } from '@/lib/locale';
-import { type NavMode, setNavMode } from '@/lib/sidebar';
-import { type ColorMode, setColorMode, setThemePreset } from '@/lib/theme';
+import { setColorMode, setThemePreset } from '@/lib/theme';
 import {
   formatTimeZoneOffset,
   listTimeZones,
   setTimeZone,
 } from '@/lib/timezone';
+import { cn } from '@/lib/utils';
 import { shell, themePresets } from '@/shell';
 
 const HEADER_CONTROL_CLASS =
   'size-8 rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground';
 
 /**
- * Shell controls in the header. The tri-state is handled uniformly here: only auto renders; hidden and fixed both
- * render nothing, and they differ in how the value is resolved (see shell.ts). Time zone and language share one
- * dropdown; color mode, appearance preset, and desktop navigation layout share one Appearance dropdown (with
- * `ColorModeToggle` retained as a standalone toggle for `/login` and `/403`).
+ * Shell controls in the header. The tri-state is handled uniformly here: only `auto` renders; `hidden` and `fixed`
+ * both render nothing, differing in how the value is resolved (see `shell.ts`). Time zone and language share one
+ * dropdown; appearance presets use a popover so options can be previewed continuously; color mode uses a direct
+ * one-click `ColorModeToggle` (also mounted on `/login` and `/403`).
  */
+export function HeaderPopover({
+  open: controlledOpen,
+  onOpenChange: onControlledOpenChange,
+  label,
+  tooltip,
+  icon,
+  buttonClassName,
+  contentClassName,
+  children,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  label: string;
+  tooltip?: string;
+  icon: React.ReactNode;
+  buttonClassName?: string;
+  contentClassName?: string;
+  children: React.ReactNode;
+}) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    onControlledOpenChange?.(next);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip open={!open && tipOpen} onOpenChange={setTipOpen}>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={label}
+                  className={cn(HEADER_CONTROL_CLASS, buttonClassName)}
+                />
+              }
+            />
+          }
+        >
+          {icon}
+        </TooltipTrigger>
+        <TooltipContent>{tooltip ?? label}</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" className={contentClassName}>
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function ShellMenu({
   label,
   tooltip,
@@ -202,153 +258,68 @@ export function RegionMenu() {
   );
 }
 
-function ColorModeSection() {
-  const { t } = useTranslation();
-  const mode = useColorMode();
-  return (
-    <RadioSection
-      label={t('mode.label')}
-      value={mode}
-      onValueChange={(value) => setColorMode(value as ColorMode)}
-    >
-      <DropdownMenuRadioItem
-        value="system"
-        className="rounded-md py-1.5 pr-8 pl-2"
-      >
-        <MonitorIcon className="size-3.5 text-muted-foreground" />
-        <span>{t('mode.system')}</span>
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem
-        value="light"
-        className="rounded-md py-1.5 pr-8 pl-2"
-      >
-        <SunIcon className="size-3.5 text-muted-foreground" />
-        <span>{t('mode.light')}</span>
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem
-        value="dark"
-        className="rounded-md py-1.5 pr-8 pl-2"
-      >
-        <MoonIcon className="size-3.5 text-muted-foreground" />
-        <span>{t('mode.dark')}</span>
-      </DropdownMenuRadioItem>
-    </RadioSection>
-  );
-}
-
-function ThemePresetSection() {
+/** Header theme preset popover: stays open on selection so presets can be compared continuously. */
+export function ThemePresetMenu() {
   const { t } = useTranslation();
   const preset = useThemePreset();
-  return (
-    <RadioSection
-      label={t('preset.label')}
-      value={preset}
-      onValueChange={setThemePreset}
-    >
-      {themePresets.map((item) => (
-        <DropdownMenuRadioItem
-          key={item.id}
-          value={item.id}
-          className="rounded-md py-1.5 pr-8 pl-2"
-        >
-          {item.swatch ? (
-            <span
-              aria-hidden="true"
-              className="grid size-3.5 shrink-0 grid-cols-[5px_1fr] overflow-hidden rounded-[3px] ring-1 ring-border"
-            >
-              <span style={{ backgroundColor: item.swatch[0] }} />
-              <span
-                className="flex items-center justify-center"
-                style={{ backgroundColor: item.swatch[2] }}
-              >
-                <span
-                  className="size-1.5 rounded-full"
-                  style={{ backgroundColor: item.swatch[1] }}
-                />
-              </span>
-            </span>
-          ) : null}
-          <span>{item.label}</span>
-        </DropdownMenuRadioItem>
-      ))}
-    </RadioSection>
-  );
-}
+  if (shell.themePreset.state !== 'auto') return null;
 
-function NavModeSection() {
-  const { t } = useTranslation();
-  const navMode = useNavMode();
-  return (
-    <RadioSection
-      label={t('navMode.label')}
-      value={navMode}
-      onValueChange={(value) => setNavMode(value as NavMode)}
-    >
-      <DropdownMenuRadioItem
-        value="single"
-        className="rounded-md py-1.5 pr-8 pl-2"
-      >
-        <PanelLeftIcon className="size-3.5 text-muted-foreground" />
-        <span>{t('navMode.single')}</span>
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem
-        value="dual"
-        className="rounded-md py-1.5 pr-8 pl-2"
-      >
-        <Columns2Icon className="size-3.5 text-muted-foreground" />
-        <span>{t('navMode.dual')}</span>
-      </DropdownMenuRadioItem>
-    </RadioSection>
-  );
-}
-
-/** Header appearance menu: color mode, theme presets, and desktop navigation layout (hidden below md where mobile
- * uses a unified drawer). */
-export function AppearanceMenu() {
-  const { t } = useTranslation();
-  const isMobile = useIsMobile();
-  const preset = useThemePreset();
-  const showColorMode = shell.colorMode.state === 'auto';
-  const showPreset = shell.themePreset.state === 'auto';
-  const showNavMode = shell.navMode.state === 'auto' && !isMobile;
-  const count =
-    Number(showColorMode) + Number(showPreset) + Number(showNavMode);
-  if (count === 0) return null;
-
-  const label =
-    count > 1
-      ? t('appearance.label')
-      : showColorMode
-        ? t('mode.label')
-        : showPreset
-          ? t('preset.label')
-          : t('navMode.label');
-  const presetLabel = showPreset
-    ? themePresets.find((item) => item.id === preset)?.label
-    : undefined;
+  const label = t('preset.label');
+  const presetLabel = themePresets.find((item) => item.id === preset)?.label;
   const tooltip = presetLabel ? `${label} · ${presetLabel}` : label;
 
   return (
-    <ShellMenu
+    <HeaderPopover
       label={label}
       tooltip={tooltip}
       icon={<PaletteIcon className="size-4" />}
-      contentClassName="min-w-48 p-1.5"
+      contentClassName="w-52 p-2.5"
     >
-      {showColorMode ? <ColorModeSection /> : null}
-      {showColorMode && (showPreset || showNavMode) ? (
-        <DropdownMenuSeparator />
-      ) : null}
-      {showPreset ? <ThemePresetSection /> : null}
-      {showPreset && showNavMode ? <DropdownMenuSeparator /> : null}
-      {showNavMode ? <NavModeSection /> : null}
-    </ShellMenu>
+      <div className="flex flex-col gap-1.5">
+        <span className="px-1 font-medium text-muted-foreground text-xs">
+          {label}
+        </span>
+        <div className="flex flex-col gap-1">
+          {themePresets.map((item) => {
+            const active = preset === item.id;
+            return (
+              <Button
+                key={item.id}
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={active}
+                onClick={() => setThemePreset(item.id)}
+                className={cn(
+                  'h-8 justify-start gap-2 rounded-md px-2 text-xs',
+                  active
+                    ? 'bg-accent font-medium text-foreground hover:bg-accent'
+                    : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                )}
+              >
+                {item.swatch ? (
+                  <span
+                    aria-hidden="true"
+                    className="size-3 shrink-0 rounded-full ring-1 ring-foreground/15"
+                    style={{ backgroundColor: item.swatch }}
+                  />
+                ) : null}
+                <span className="truncate">{item.label}</span>
+                {active ? (
+                  <CheckIcon className="ml-auto size-3.5 shrink-0 text-foreground" />
+                ) : null}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+    </HeaderPopover>
   );
 }
 
 /**
- * Standalone color mode toggle for `/login` and `/403`: one button that switches to the other mode. The icon shows
- * the current mode; the tooltip says what clicking does.
+ * One-click color mode toggle used in `AppHeader`, `/login`, and `/403`: switches directly between light and dark.
+ * The icon shows the current resolved mode; the tooltip says what clicking does.
  *
  * Until chosen it still follows the system (`resolveColorMode` falls back to `system`), and the button shows the mode
  * the system resolves to; the first click fixes it and it no longer follows.
@@ -367,11 +338,16 @@ export function ColorModeToggle() {
             variant="ghost"
             size="icon"
             aria-label={label}
+            className={HEADER_CONTROL_CLASS}
             onClick={() => setColorMode(dark ? 'light' : 'dark')}
           />
         }
       >
-        {dark ? <MoonIcon /> : <SunIcon />}
+        {dark ? (
+          <MoonIcon className="size-4" />
+        ) : (
+          <SunIcon className="size-4" />
+        )}
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>

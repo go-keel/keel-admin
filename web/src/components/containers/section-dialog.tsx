@@ -120,7 +120,7 @@ export function SectionDialog({
         )}
       >
         <KeepLastOpen open={open}>
-          <DialogHeader className="border-b p-4 pr-12">
+          <DialogHeader className="border-b px-5 py-4 pr-12">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription className={cn(!description && 'sr-only')}>
               {description ?? title}
@@ -130,7 +130,7 @@ export function SectionDialog({
             <SectionNav sections={sections} active={active} onSelect={leave} />
             <div
               key={current?.id}
-              className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4"
             >
               <SectionStateContext.Provider value={stateValue}>
                 {current?.content}

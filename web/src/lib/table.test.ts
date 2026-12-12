@@ -2,38 +2,42 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTIONS_COLUMN_ID,
   columnIdOf,
-  columnWidthDefsOf,
   FALLBACK_COLUMN_WIDTH,
-  inlineCount,
+  initialTableWidthState,
   isFitContentColumn,
-  mergeEffectiveSizing,
   nextBatchOffset,
   PAGE_SIZES,
+  PAGE_WINDOW_SIZE,
   pageCount,
   pageWindow,
-  parseColumnWidths,
-  pinnedEdgeColumns,
-  rememberColumnWidths,
-  resolveColumnPinning,
-  restoreColumnWidths,
+  parsePageJump,
+  resolveRenderedColumnWidths,
+  resolveTableColumnLayout,
   sameColumnWidths,
   scrollEdges,
-  spreadWidths,
+  syncTableWidthKey,
   toOffsetParams,
   toTotal,
+  updateTableWidthMemory,
   widthFor,
 } from './table';
 
-describe('spreadWidths', () => {
-  const cols = [
-    { id: 'id', size: 80, pinned: true },
-    { id: 'name', size: 100, pinned: false },
-    { id: 'time', size: 300, pinned: false },
-    { id: 'actions', size: 120, pinned: true },
+describe('resolveRenderedColumnWidths', () => {
+  const leafCols = [
+    { id: '__select', size: 40, pinned: 'start' as const, fitContent: true },
+    { id: 'id', size: 80, pinned: 'start' as const, fitContent: false },
+    { id: 'name', size: 100, pinned: false as const, fitContent: false },
+    { id: 'time', size: 300, pinned: false as const, fitContent: false },
+    { id: 'actions', size: 120, pinned: 'end' as const, fitContent: true },
   ];
 
-  it('extra width goes in proportion to non-fixed columns only, fixed columns stay', () => {
-    expect(spreadWidths(cols, 1000)).toEqual({
+  it('gives extra viewport width proportionally to flexible columns only while keeping fixed columns intact', () => {
+    const { widths } = resolveRenderedColumnWidths(leafCols, 1040, {
+      start: false,
+      end: false,
+    });
+    expect(widths).toEqual({
+      __select: 40,
       id: 80,
       name: 200,
       time: 600,
@@ -41,13 +45,27 @@ describe('spreadWidths', () => {
     });
   });
 
-  it('returned as is when the container is not wider, leaving it to horizontal scrolling', () => {
-    expect(spreadWidths(cols, 400)).toEqual({
+  it('keeps declared widths when container is narrower and selects innermost pinned scroll-edge columns', () => {
+    const res = resolveRenderedColumnWidths(leafCols, 400, {
+      start: true,
+      end: true,
+    });
+    expect(res.widths).toEqual({
+      __select: 40,
       id: 80,
       name: 100,
       time: 300,
       actions: 120,
     });
+    expect(res.startEdgeId).toBe('id');
+    expect(res.endEdgeId).toBe('actions');
+
+    const noEdges = resolveRenderedColumnWidths(leafCols, 400, {
+      start: false,
+      end: false,
+    });
+    expect(noEdges.startEdgeId).toBeUndefined();
+    expect(noEdges.endEdgeId).toBeUndefined();
   });
 });
 
@@ -112,6 +130,31 @@ describe('pageWindow', () => {
     // pageCount guarantees pages >= 1, but the window itself must not break on 0 either.
     expect(pageWindow(1, 0)).toEqual([1]);
   });
+
+  it('uses PAGE_WINDOW_SIZE by default', () => {
+    expect(pageWindow(5, 12)).toHaveLength(PAGE_WINDOW_SIZE);
+  });
+});
+
+describe('parsePageJump', () => {
+  it('accepts valid in-range integer input', () => {
+    expect(parsePageJump('4', 10)).toBe(4);
+    expect(parsePageJump(' 4 ', 10)).toBe(4);
+  });
+
+  it('clamps out-of-range integers to 1..pages', () => {
+    expect(parsePageJump('0', 10)).toBe(1);
+    expect(parsePageJump('99', 10)).toBe(10);
+    expect(parsePageJump('999999999999999999999', 10)).toBe(10);
+  });
+
+  it('returns undefined for blank, non-digit, negative, or decimal input', () => {
+    expect(parsePageJump('', 10)).toBeUndefined();
+    expect(parsePageJump('   ', 10)).toBeUndefined();
+    expect(parsePageJump('abc', 10)).toBeUndefined();
+    expect(parsePageJump('-2', 10)).toBeUndefined();
+    expect(parsePageJump('2.5', 10)).toBeUndefined();
+  });
 });
 
 describe('PAGE_SIZES', () => {
@@ -151,65 +194,136 @@ describe('nextBatchOffset (next batch of an option set)', () => {
   });
 });
 
-describe('inlineCount (inline cells of the actions column)', () => {
-  it('everything inline without maxInline', () => {
-    expect(inlineCount(5)).toBe(5);
-  });
-
-  it('everything inline when it fits, no "⋯"', () => {
-    expect(inlineCount(3, 3)).toBe(3);
-  });
-
-  it('when it does not fit, the last cell goes to "⋯" and the total stays maxInline', () => {
-    expect(inlineCount(4, 3)).toBe(2);
-    expect(inlineCount(9, 3)).toBe(2);
-  });
-});
-
-describe('remembered column widths', () => {
+describe('table column-width memory & layout resolution', () => {
   const cols = [
     { id: 'id', size: 80, minSize: 60 },
     { id: 'name', size: 160, minSize: 60 },
-    { id: 'actions', size: 120, minSize: 100 },
+    { accessorKey: 'note' },
+    { id: ACTIONS_COLUMN_ID },
+    { id: 'status', size: 100, meta: { fitContent: true } },
+    { id: 'customActions', size: 120, minSize: 100 },
   ];
 
-  it('unrecognized stored content counts as never stored', () => {
-    expect(parseColumnWidths(null)).toEqual({});
-    expect(parseColumnWidths('not json')).toEqual({});
-    expect(parseColumnWidths('[1,2]')).toEqual({});
+  it('treats unrecognized or malformed storage as empty memory', () => {
+    const samples: (string | null)[] = [
+      null,
+      'not json',
+      '[1,2]',
+      '{"en-US":{"name":200,"id":"x","bad":-1},"zh-CN":3,"ja-JP":{}}',
+    ];
+    for (const raw of samples) {
+      const state = initialTableWidthState('sys.users', () => raw);
+      expect(state.storageKey).toBe('keel_column_widths:sys.users');
+      expect(state.touched).toBe(false);
+      if (raw === samples[3]) {
+        expect(state.memory).toEqual({ 'en-US': { name: 200 } });
+      } else {
+        expect(state.memory).toEqual({});
+      }
+    }
     expect(
-      parseColumnWidths(
-        '{"en-US":{"name":200,"id":"x","bad":-1},"zh-CN":3,"ja-JP":{}}',
-      ),
-    ).toEqual({ 'en-US': { name: 200 } });
-  });
-
-  it('takes only the widths dragged in the current language', () => {
-    const memory = { 'en-US': { name: 240 }, 'zh-CN': { id: 90 } };
-    expect(restoreColumnWidths(memory, 'zh-CN', cols)).toEqual({ id: 90 });
-    expect(restoreColumnWidths(memory, 'ja-JP', cols)).toEqual({});
-  });
-
-  it('drops columns that no longer exist and clamps narrower ones to the minimum', () => {
-    const memory = { 'en-US': { gone: 300, actions: 70 } };
-    expect(restoreColumnWidths(memory, 'en-US', cols)).toEqual({
-      actions: 100,
+      initialTableWidthState(undefined, () => '{"en-US":{"name":200}}'),
+    ).toEqual({
+      storageKey: undefined,
+      memory: {},
+      touched: false,
     });
   });
 
-  it('writing back touches only the current language and skips widths equal to the default', () => {
-    const memory = { 'zh-CN': { id: 90 } };
-    expect(
-      rememberColumnWidths(memory, 'en-US', { name: 240, id: 80 }, cols),
-    ).toEqual({ 'zh-CN': { id: 90 }, 'en-US': { name: 240 } });
+  it('reloads stored preferences and resets touched when tableKey changes, avoiding cross-table overwrites', () => {
+    const store = new Map<string, string>([
+      ['keel_column_widths:sys.users', '{"en-US":{"name":240}}'],
+      ['keel_column_widths:sys.roles', '{"en-US":{"name":190}}'],
+    ]);
+    const read = (k: string) => store.get(k) ?? null;
+
+    const initial = initialTableWidthState('sys.users', read);
+    const dragged = updateTableWidthMemory(initial, 'en-US', cols, (cur) => ({
+      ...cur,
+      name: 280,
+    }));
+    expect(dragged.touched).toBe(true);
+    expect(syncTableWidthKey(dragged, 'sys.users', read)).toBe(dragged);
+
+    const switched = syncTableWidthKey(dragged, 'sys.roles', read);
+    expect(switched.storageKey).toBe('keel_column_widths:sys.roles');
+    expect(switched.touched).toBe(false);
+    expect(switched.memory).toEqual({ 'en-US': { name: 190 } });
   });
 
-  it('writing back also clears missing columns, and removes the language entry when nothing was dragged in it', () => {
-    const memory = { 'en-US': { name: 240, gone: 300 } };
+  it('stores dragged widths per locale, drops defaults/deleted columns, and clamps restored widths to minSize', () => {
+    const seeded = initialTableWidthState(
+      'sys.users',
+      () => '{"en-US":{"gone":300,"customActions":70},"zh-CN":{"id":90}}',
+    );
+
+    // Restoring clamps customActions to minSize (100), drops deleted 'gone', and ignores other locales.
+    const layoutEn = resolveTableColumnLayout({
+      columns: cols,
+      widthMemory: seeded.memory,
+      locale: 'en-US',
+      measuredWidths: { actions: 96, name: 999 },
+      pinning: { start: ['id'], end: ['actions'] },
+      selectable: true,
+      selectColumnId: '__select',
+      isMobile: false,
+    });
+    expect(layoutEn.fitColumnIds).toEqual(['actions', 'status']);
+    expect(layoutEn.effectiveSizing).toEqual({
+      customActions: 100,
+      actions: 96,
+    });
+    expect(layoutEn.effectivePinning).toEqual({
+      start: ['__select', 'id'],
+      end: ['actions'],
+    });
+
+    const layoutZh = resolveTableColumnLayout({
+      columns: cols,
+      widthMemory: seeded.memory,
+      locale: 'zh-CN',
+      measuredWidths: {},
+      pinning: { start: ['id'], end: ['actions'] },
+      selectable: true,
+      selectColumnId: '__select',
+      isMobile: true,
+    });
+    expect(layoutZh.effectiveSizing).toEqual({ id: 90 });
+    expect(layoutZh.effectivePinning).toEqual({ start: [], end: [] });
+
+    // Writing back skips widths matching the default (id=80, note=FALLBACK_COLUMN_WIDTH) and drops missing columns.
+    const updated = updateTableWidthMemory(seeded, 'en-US', cols, () => ({
+      id: 80,
+      note: FALLBACK_COLUMN_WIDTH,
+      name: 240,
+      gone: 300,
+    }));
+    expect(updated.memory).toEqual({
+      'zh-CN': { id: 90 },
+      'en-US': { name: 240 },
+    });
+
+    const cleared = updateTableWidthMemory(updated, 'en-US', cols, () => ({}));
+    expect(cleared.memory).toEqual({ 'zh-CN': { id: 90 } });
+  });
+
+  it('detects fit-content columns and preserves explicit opt-outs', () => {
+    expect(isFitContentColumn({ id: ACTIONS_COLUMN_ID })).toBe(true);
+    expect(isFitContentColumn({ id: 'customActions', size: 120 })).toBe(false);
     expect(
-      rememberColumnWidths(memory, 'en-US', { name: 240, gone: 300 }, cols),
-    ).toEqual({ 'en-US': { name: 240 } });
-    expect(rememberColumnWidths(memory, 'en-US', {}, cols)).toEqual({});
+      isFitContentColumn({
+        id: ACTIONS_COLUMN_ID,
+        meta: { fitContent: false },
+      }),
+    ).toBe(false);
+    expect(
+      isFitContentColumn({
+        id: 'status',
+        size: 100,
+        meta: { fitContent: true },
+      }),
+    ).toBe(true);
+    expect(columnIdOf({ accessorKey: 'note' })).toBe('note');
   });
 });
 
@@ -245,73 +359,5 @@ describe('scrollEdges', () => {
   it('handles negative RTL scrollLeft offsets', () => {
     expect(scrollEdges(-150, 800, 1200)).toEqual({ start: true, end: true });
     expect(scrollEdges(-400, 800, 1200)).toEqual({ start: true, end: false });
-  });
-});
-
-describe('isFitContentColumn & columnWidthDefsOf', () => {
-  it('enables fitContent by default for unsized actions columns and excludes them from width memory defs', () => {
-    const cols = [
-      { id: 'id', size: 80 },
-      { accessorKey: 'name' },
-      { id: ACTIONS_COLUMN_ID },
-      { id: 'customActions', size: 120 },
-      { id: 'explicitOptOut', meta: { fitContent: false } },
-      { id: 'status', size: 100, meta: { fitContent: true } },
-    ];
-    expect(isFitContentColumn(cols[2]!)).toBe(true);
-    expect(isFitContentColumn(cols[3]!)).toBe(false);
-    expect(isFitContentColumn(cols[4]!)).toBe(false);
-    expect(isFitContentColumn(cols[5]!)).toBe(true);
-    expect(columnIdOf(cols[1]!)).toBe('name');
-
-    expect(columnWidthDefsOf(cols)).toEqual([
-      { id: 'id', size: 80, minSize: 60 },
-      { id: 'name', size: FALLBACK_COLUMN_WIDTH, minSize: 60 },
-      { id: 'customActions', size: 120, minSize: 60 },
-      { id: 'explicitOptOut', size: FALLBACK_COLUMN_WIDTH, minSize: 60 },
-    ]);
-  });
-});
-
-describe('mergeEffectiveSizing, resolveColumnPinning & pinnedEdgeColumns', () => {
-  it('overlays measured fit-content widths onto dragged column sizing', () => {
-    expect(
-      mergeEffectiveSizing({ name: 240 }, { actions: 96, status: 72 }, [
-        'actions',
-      ]),
-    ).toEqual({ name: 240, actions: 96 });
-  });
-
-  it('prepends selection column on desktop and releases pinning on mobile', () => {
-    expect(
-      resolveColumnPinning(
-        { start: ['id'], end: ['actions'] },
-        { selectable: true, selectColumnId: '__select', isMobile: false },
-      ),
-    ).toEqual({ start: ['__select', 'id'], end: ['actions'] });
-
-    expect(
-      resolveColumnPinning(
-        { start: ['id'], end: ['actions'] },
-        { selectable: true, selectColumnId: '__select', isMobile: true },
-      ),
-    ).toEqual({ start: [], end: [] });
-  });
-
-  it('picks the innermost pinned start and end columns when scroll edges are active', () => {
-    const cols = [
-      { id: '__select', pinned: 'start' as const },
-      { id: 'id', pinned: 'start' as const },
-      { id: 'name', pinned: false as const },
-      { id: 'actions', pinned: 'end' as const },
-    ];
-    expect(pinnedEdgeColumns(cols, { start: true, end: true })).toEqual({
-      startEdgeId: 'id',
-      endEdgeId: 'actions',
-    });
-    expect(pinnedEdgeColumns(cols, { start: false, end: false })).toEqual({
-      startEdgeId: undefined,
-      endEdgeId: undefined,
-    });
   });
 });

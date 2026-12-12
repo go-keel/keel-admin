@@ -462,7 +462,14 @@ export function UserDetail({
         data ? (
           <>
             {/* Same rule as the list: the super admin badge is shown only to root. */}
-            {me.isRoot && data.isRoot ? <Badge>{t('users.root')}</Badge> : null}
+            {me.isRoot && data.isRoot ? (
+              <Badge
+                variant="outline"
+                className="rounded-md border-foreground/20 bg-muted/60 font-medium text-foreground"
+              >
+                {t('users.root')}
+              </Badge>
+            ) : null}
             <StatusBadge tone={data.status === 1 ? 'ok' : 'danger'}>
               {data.status === 1 ? t('users.enabled') : t('users.disabled')}
             </StatusBadge>

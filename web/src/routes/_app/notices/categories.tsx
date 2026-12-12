@@ -57,7 +57,6 @@ function CategoriesPage() {
       <DataTable<NoticeCategoryListItem>
         tableKey="notices.categories"
         actions={createAction}
-        emptyAction={createAction}
         columns={columns}
         pinning={{ start: ['id'], end: ['actions'] }}
         {...list.table}

@@ -4,7 +4,7 @@ import {
   queryOptions,
 } from '@tanstack/react-query';
 import { z } from 'zod';
-import { DEFAULT_PAGE_SIZE, toOffsetParams } from './table';
+import { DEFAULT_PAGE_SIZE, toOffsetParams, toTotal } from './table';
 import {
   formatRange,
   parseRange,
@@ -329,3 +329,150 @@ export function defineList<F extends ListFields, T>(
 export type ListDef<F extends ListFields, T> = ReturnType<
   typeof defineList<F, T>
 >;
+
+/**
+ * **List state** (see GLOSSARY.md "List state"): the filter conditions a list page currently applies, its list key,
+ * page, page size, reopen/resubmit revision, and last observed total for the active key. Request parameters, paging,
+ * and the result set ID are computed from it alone, with no second copy.
+ *
+ * - A filter or URL change, or a new list key, goes back to page 1; page size stays across result sets, and changing
+ *   page size goes back to page 1.
+ * - Changing `listKey` clears `lastTotal` so another key's count never leaks while loading or failing, and increments
+ *   `revision` (clearing drafts and row selection) without incrementing `refetchTick` (preserving `staleTime`).
+ * - An explicit same-URL reopen increments both `revision` and `refetchTick` so the caller forces a refetch while
+ *   keeping `lastTotal` for the active key.
+ */
+export type ListState = {
+  /** The applied filter conditions, in the same shape as the URL (output of `validateSearch`). */
+  applied: ListSearch;
+  /** Current value of `keyedBy` (`''` when unkeyed or not known yet). */
+  listKey: string;
+  /** Incremented on reopen and listKey change so FilterBar discards unsubmitted drafts and resultSetKey shifts. */
+  revision: number;
+  /** Incremented only on explicit same-URL reopen so the caller forces a refetch without bypassing `staleTime`. */
+  refetchTick: number;
+  page: number;
+  pageSize: number;
+  /** Last observed total for the active `listKey`; cleared on `listKeyChanged`, retained across same-key errors. */
+  lastTotal: number | undefined;
+};
+
+export type ListEvent =
+  | { type: 'urlChanged'; search: ListSearch }
+  | { type: 'reopened' }
+  | { type: 'listKeyChanged'; listKey: string }
+  | { type: 'submitted'; search: ListSearch }
+  | { type: 'pageChanged'; page: number }
+  | { type: 'pageSizeChanged'; pageSize: number }
+  | { type: 'totalObserved'; total: number };
+
+const EMPTY_ROWS: never[] = [];
+
+const sameSearch = (a: ListSearch, b: ListSearch) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+export const initialListState = (
+  search: ListSearch,
+  listKey = '',
+): ListState => ({
+  applied: search,
+  listKey,
+  revision: 0,
+  refetchTick: 0,
+  page: 1,
+  pageSize: DEFAULT_PAGE_SIZE,
+  lastTotal: undefined,
+});
+
+/**
+ * Advances list state on one event. Returns the same object reference when nothing changed so callers can detect
+ * unchanged filter submissions and avoid redundant state updates.
+ */
+export function nextListState(state: ListState, event: ListEvent): ListState {
+  switch (event.type) {
+    case 'urlChanged':
+    case 'submitted':
+      if (sameSearch(event.search, state.applied)) return state;
+      return { ...state, applied: event.search, page: 1 };
+    case 'reopened':
+      return {
+        ...state,
+        revision: state.revision + 1,
+        refetchTick: state.refetchTick + 1,
+        page: 1,
+      };
+    case 'listKeyChanged':
+      if (event.listKey === state.listKey) return state;
+      return {
+        ...state,
+        listKey: event.listKey,
+        revision: state.revision + 1,
+        page: 1,
+        lastTotal: undefined,
+      };
+    case 'pageChanged':
+      return event.page === state.page ? state : { ...state, page: event.page };
+    case 'pageSizeChanged':
+      return event.pageSize === state.pageSize
+        ? state
+        : { ...state, pageSize: event.pageSize, page: 1 };
+    case 'totalObserved':
+      return event.total === state.lastTotal
+        ? state
+        : { ...state, lastTotal: event.total };
+  }
+}
+
+/**
+ * Result set ID (see GLOSSARY.md "Result set"): the batch of data selected by the current filters, list key, and
+ * reopen revision. Page and page size stay out so paging keeps the result set identity consistent with state rules.
+ */
+export const resultSetKey = (fields: ListFields, state: ListState): string =>
+  `${state.revision}:${state.listKey}:${JSON.stringify(toFilterValues(fields, state.applied))}`;
+
+export type ListQuerySnapshot<T> = {
+  data: ListResponse<T> | undefined;
+  isError: boolean;
+  isPending: boolean;
+  fetchStatus: 'fetching' | 'paused' | 'idle';
+  refetch: () => unknown;
+};
+
+/**
+ * Projects `(list, state, query)` into the derived props consumed by `FilterBar` and `DataTable`.
+ * Disabled unkeyed queries read as `fetching` so the table renders a skeleton rather than a false empty state.
+ */
+export function projectListView<F extends ListFields, T>(
+  list: Pick<ListDef<F, T>, 'fields' | 'keyedBy'>,
+  state: ListState,
+  query: ListQuerySnapshot<T>,
+) {
+  const waiting = list.keyedBy !== undefined && state.listKey === '';
+  const rows =
+    waiting || query.data === undefined
+      ? undefined
+      : (query.data.items ?? EMPTY_ROWS);
+  const observedTotal =
+    !waiting && query.data !== undefined
+      ? toTotal(query.data.total)
+      : undefined;
+  const total = observedTotal ?? state.lastTotal;
+  const values = toFilterValues(list.fields, state.applied);
+
+  return {
+    waiting,
+    rows,
+    values,
+    hasActiveFilters: Object.values(values).some((v) => v !== ''),
+    observedTotal,
+    total,
+    resultSetKey: resultSetKey(list.fields, state),
+    tableQuery: {
+      data: rows,
+      isError: query.isError,
+      isPending: query.isPending,
+      fetchStatus: waiting ? ('fetching' as const) : query.fetchStatus,
+      refetch: query.refetch,
+    },
+  };
+}

@@ -2,9 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildSearchSchema,
   defineList,
+  initialListState,
+  type ListEvent,
   type ListFields,
   type ListFilterValues,
+  type ListSearch,
+  type ListState,
+  nextListState,
+  projectListView,
   resetUrlPatch,
+  resultSetKey,
   toFilterValues,
   toRequestParams,
   toUrlPatch,
@@ -363,5 +370,188 @@ describe('intersectSelection (intersection of checked rows)', () => {
 
   it('empty current rows give an empty intersection', () => {
     expect(intersectSelection({ '1': true }, [])).toEqual([]);
+  });
+});
+
+describe('list state & lifecycle', () => {
+  const A: ListSearch = { keyword: 'a' };
+  const B: ListSearch = { keyword: 'b' };
+  const run = (state: ListState, ...events: ListEvent[]) =>
+    events.reduce(nextListState, state);
+
+  it('first open: conditions from the URL, page 1, default page size', () => {
+    expect(initialListState(A, 'brandA')).toEqual({
+      applied: A,
+      listKey: 'brandA',
+      revision: 0,
+      refetchTick: 0,
+      page: 1,
+      pageSize: DEFAULT_PAGE_SIZE,
+      lastTotal: undefined,
+    });
+  });
+
+  it('changing conditions goes back to page 1; switching away and back does not restore old page', () => {
+    const s = run(
+      initialListState(A),
+      { type: 'pageChanged', page: 3 },
+      { type: 'submitted', search: B },
+      { type: 'submitted', search: A },
+    );
+    expect(s.applied).toEqual(A);
+    expect(s.page).toBe(1);
+
+    const viaUrl = run(
+      initialListState(A),
+      { type: 'pageChanged', page: 3 },
+      { type: 'submitted', search: B },
+      { type: 'urlChanged', search: B },
+      { type: 'urlChanged', search: A },
+    );
+    expect(viaUrl.applied).toEqual(A);
+    expect(viaUrl.page).toBe(1);
+  });
+
+  it('page size survives a condition change; changing page size goes back to page 1', () => {
+    const sized = run(
+      initialListState(A),
+      { type: 'pageChanged', page: 3 },
+      { type: 'pageSizeChanged', pageSize: 50 },
+    );
+    expect(sized.page).toBe(1);
+    expect(run(sized, { type: 'submitted', search: B }).pageSize).toBe(50);
+  });
+
+  it('unchanged conditions or unchanged URL catchup return the same state reference', () => {
+    const s = run(
+      initialListState(A),
+      { type: 'submitted', search: B },
+      { type: 'pageChanged', page: 2 },
+    );
+    expect(nextListState(s, { type: 'submitted', search: { ...B } })).toBe(s);
+    expect(nextListState(s, { type: 'urlChanged', search: { ...B } })).toBe(s);
+  });
+
+  it('same URL reopened increments revision and refetchTick while keeping lastTotal for the active key', () => {
+    const s = run(
+      initialListState(A, 'brandA'),
+      { type: 'pageChanged', page: 3 },
+      { type: 'totalObserved', total: 42 },
+      { type: 'reopened' },
+    );
+    expect(s.page).toBe(1);
+    expect(s.revision).toBe(1);
+    expect(s.refetchTick).toBe(1);
+    expect(s.lastTotal).toBe(42);
+  });
+
+  it('changing listKey clears lastTotal, shifts revision and resets page without bumping refetchTick', () => {
+    const s = run(
+      initialListState(A, 'brandA'),
+      { type: 'pageChanged', page: 3 },
+      { type: 'totalObserved', total: 42 },
+      { type: 'listKeyChanged', listKey: 'brandB' },
+    );
+    expect(s.listKey).toBe('brandB');
+    expect(s.page).toBe(1);
+    expect(s.revision).toBe(1);
+    expect(s.refetchTick).toBe(0);
+    expect(s.lastTotal).toBeUndefined();
+    // Same listKey is a no-op so re-renders preserve state identity.
+    expect(
+      nextListState(s, { type: 'listKeyChanged', listKey: 'brandB' }),
+    ).toBe(s);
+  });
+
+  it('resultSetKey tracks filters, listKey, and reopen revision, ignoring paging and time zone', () => {
+    const fields: ListFields = {
+      keyword: { type: 'text' },
+      created: { type: 'dateRange' },
+    };
+    const key = (s: ListState) => resultSetKey(fields, s);
+    const base = initialListState(A, 'brandA');
+
+    expect(key(run(base, { type: 'pageChanged', page: 2 }))).toBe(key(base));
+    expect(key(run(base, { type: 'pageSizeChanged', pageSize: 50 }))).toBe(
+      key(base),
+    );
+    expect(key(run(base, { type: 'submitted', search: B }))).not.toBe(
+      key(base),
+    );
+    expect(key(run(base, { type: 'reopened' }))).not.toBe(key(base));
+    expect(
+      key(run(base, { type: 'listKeyChanged', listKey: 'brandB' })),
+    ).not.toBe(key(base));
+
+    const empty = initialListState({});
+    expect(key(empty)).toBe(key(initialListState({ keyword: undefined })));
+  });
+});
+
+describe('projectListView', () => {
+  const keyedList = {
+    fields: { keyword: { type: 'text' } } satisfies ListFields,
+    keyedBy: { get: () => '', subscribe: () => () => undefined },
+  };
+  const noopRefetch = () => undefined;
+
+  it('waiting for an unknown listKey forces fetching status and hides rows and total', () => {
+    const state = initialListState({}, '');
+    const view = projectListView(keyedList, state, {
+      data: { items: [{ id: '1' }], total: '12' },
+      isError: false,
+      isPending: false,
+      fetchStatus: 'idle',
+      refetch: noopRefetch,
+    });
+    expect(view.waiting).toBe(true);
+    expect(view.rows).toBeUndefined();
+    expect(view.total).toBeUndefined();
+    expect(view.tableQuery.fetchStatus).toBe('fetching');
+  });
+
+  it('retains lastTotal on same-key fetch error, and clears it after switching listKey', () => {
+    const withTotal = nextListState(initialListState({}, 'brandA'), {
+      type: 'totalObserved',
+      total: 88,
+    });
+    const failedSameKey = projectListView(keyedList, withTotal, {
+      data: undefined,
+      isError: true,
+      isPending: false,
+      fetchStatus: 'idle',
+      refetch: noopRefetch,
+    });
+    expect(failedSameKey.total).toBe(88);
+
+    const switched = nextListState(withTotal, {
+      type: 'listKeyChanged',
+      listKey: 'brandB',
+    });
+    const loadingNewKey = projectListView(keyedList, switched, {
+      data: undefined,
+      isError: false,
+      isPending: true,
+      fetchStatus: 'fetching',
+      refetch: noopRefetch,
+    });
+    expect(loadingNewKey.total).toBeUndefined();
+    expect(loadingNewKey.observedTotal).toBeUndefined();
+  });
+
+  it('reports hasActiveFilters accurately from applied conditions', () => {
+    const active = projectListView(
+      keyedList,
+      initialListState({ keyword: 'alice' }, 'brandA'),
+      {
+        data: { items: [], total: '0' },
+        isError: false,
+        isPending: false,
+        fetchStatus: 'idle',
+        refetch: noopRefetch,
+      },
+    );
+    expect(active.hasActiveFilters).toBe(true);
+    expect(active.total).toBe(0);
   });
 });

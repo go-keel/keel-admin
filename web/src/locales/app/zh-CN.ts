@@ -12,10 +12,8 @@ const zhCN: Translations<typeof appEnUS> = {
   },
   nav: {
     overview: '概览',
-    overviewRail: '概览',
-    // Example: delete after forking (ops, opsRail and notices)
+    // Example: delete after forking (ops and notices)
     ops: '运营管理',
-    opsRail: '运营',
     notices: '社区公告',
   },
   // Example: delete after forking (the whole notices object)

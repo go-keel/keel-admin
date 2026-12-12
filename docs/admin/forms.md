@@ -6,7 +6,8 @@
 Read this before writing a form, a confirmation, a dialog or drawer, a success message or a list page's URL state.
 The first half is the rules (which content goes in which container, how forms validate, whether to say something after
 success); the second half is the steps to follow. This page is a frontend convention of keel-admin and has no
-counterpart among the guides in `docs/guides/`. Live example: the kernel's `web/src/routes/_app/sys/-users.tsx` (one
+counterpart among the guides in `docs/guides/`. Visual tokens, spacing rhythm, and page archetypes are in
+`docs/admin/design-system.md`. Live example: the kernel's `web/src/routes/_app/sys/-users.tsx` (one
 form for create and edit, step-up, a composite control).
 
 **How the interface looks and behaves is a recommendation, not a requirement.** The rules below on which container to
@@ -70,10 +71,10 @@ edited cannot be shared as a link; a detail that must be shareable gets its own 
    the container**; the page supplies only a confirm function. While parameters the action collects are not filled in
    yet, grey out the confirm button with `confirmDisabled`; `FormDialog`, `SectionForm`, and `ActionDialog` all support
    `Cmd/Ctrl + Enter` to trigger the primary submit/confirm action when enabled.
-4. **Popovers** (Popover / Select) serve instant choices that change no resource data (time zone, language, color mode,
-   preset, layout), and reversible "tick a few, look, then decide" values (permission preview). In the header bar, color
-   mode sits inside `AppearanceMenu` (`light` / `dark` / `system`), while `/login` and `/403` render the standalone
-   `ColorModeToggle` button when enabled in `shell.ts`.
+4. **Popovers** (Popover / Select) serve instant choices that change no resource data (time zone, language, preset), and
+   reversible "tick a few, look, then decide" values (permission preview). `ThemePresetMenu` handles preset selection in
+   the header bar, while `ColorModeToggle` is the one-click light/dark button shared by the header bar, `/login`, and
+   `/403` when enabled in `shell.ts`.
 5. **Drawer** (`ResourceSheet`): viewing one row's information, plus related summaries that fit on one screen (when
    there are more, show only the first few plus "View all ↗"); each related summary is shown or hidden by its own view
    permission. Pass the record name as `title`, its secondary identifier as `description`, status/flag pills as

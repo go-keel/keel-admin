@@ -14,6 +14,13 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/components/ui/empty';
 import { usePageAccess } from '@/hooks/use-page-access';
 import { useProfile } from '@/hooks/use-profile';
 import { useBusinessTimeZone } from '@/hooks/use-timezone';
@@ -78,39 +85,36 @@ function HomePage() {
   const tzOffset = formatTimeZoneOffset(businessTz);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <section
         aria-label={t('workbench.account')}
-        className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <SummaryCell
-          icon={<UserIcon className="size-3.5 text-muted-foreground" />}
+        <SummaryCard
+          icon={<UserIcon className="size-4" />}
           label={t('workbench.account')}
           value={displayName}
           detail={usernameDetail}
         />
-        <SummaryCell
+        <SummaryCard
           icon={
             <ShieldCheckIcon
-              className={cn(
-                'size-3.5',
-                preview ? 'text-warning' : 'text-muted-foreground',
-              )}
+              className={cn('size-4', preview && 'text-warning')}
             />
           }
           label={t('workbench.access')}
           value={accessLabel}
-          className={cn(preview && 'bg-warning/10')}
+          className={cn(preview && 'bg-warning/5 ring-warning/40')}
         />
-        <SummaryCell
-          icon={<ClockIcon className="size-3.5 text-muted-foreground" />}
+        <SummaryCard
+          icon={<ClockIcon className="size-4" />}
           label={t('workbench.businessTimeZone')}
           value={businessTz}
           detail={tzOffset}
           monoDetail
         />
-        <SummaryCell
-          icon={<KeyRoundIcon className="size-3.5 text-muted-foreground" />}
+        <SummaryCard
+          icon={<KeyRoundIcon className="size-4" />}
           label={t('workbench.authenticator')}
           value={
             <span className="inline-flex items-center gap-2">
@@ -132,8 +136,8 @@ function HomePage() {
       </section>
 
       {entries.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
+        <section className="flex flex-col gap-2.5">
+          <h2 className="font-medium text-muted-foreground text-xs">
             {t('workbench.shortcuts')}
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -141,9 +145,9 @@ function HomePage() {
               <Link
                 key={path}
                 to={path}
-                className="group flex items-center gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="group flex items-center gap-3 rounded-xl bg-card px-3.5 py-3 ring-1 ring-foreground/10 transition-colors hover:bg-accent/40 hover:ring-foreground/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                   <Icon className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium text-sm text-foreground">
@@ -155,20 +159,22 @@ function HomePage() {
           </div>
         </section>
       ) : (
-        <div className="rounded-lg border border-dashed border-border bg-muted/30 p-8 text-center">
-          <p className="font-medium text-sm text-foreground">
-            {t('workbench.emptyShortcutsTitle')}
-          </p>
-          <p className="mt-1 text-muted-foreground text-sm">
-            {t('workbench.emptyShortcutsDesc')}
-          </p>
-        </div>
+        <Card>
+          <Empty className="border-0 py-6">
+            <EmptyHeader>
+              <EmptyTitle>{t('workbench.emptyShortcutsTitle')}</EmptyTitle>
+              <EmptyDescription>
+                {t('workbench.emptyShortcutsDesc')}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </Card>
       )}
     </div>
   );
 }
 
-function SummaryCell({
+function SummaryCard({
   icon,
   label,
   value,
@@ -184,26 +190,33 @@ function SummaryCell({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-col gap-1 bg-card px-4 py-3', className)}>
-      <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
-        {icon}
-        <span>{label}</span>
-      </div>
-      <div className="flex items-baseline gap-2">
-        <span className="truncate font-medium text-sm text-foreground">
-          {value}
+    <Card className={className}>
+      <CardContent className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="font-medium text-muted-foreground text-[13px]">
+            {label}
+          </div>
+          <div className="mt-1.5 truncate font-semibold text-xl tracking-tight text-foreground">
+            {value}
+          </div>
+          {detail ? (
+            <div
+              className={cn(
+                'mt-1 truncate text-muted-foreground text-xs',
+                monoDetail && 'font-mono tabular-nums',
+              )}
+            >
+              {detail}
+            </div>
+          ) : null}
+        </div>
+        <span
+          aria-hidden="true"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50 text-muted-foreground"
+        >
+          {icon}
         </span>
-        {detail ? (
-          <span
-            className={cn(
-              'shrink-0 text-muted-foreground text-xs',
-              monoDetail && 'font-mono tabular-nums',
-            )}
-          >
-            {detail}
-          </span>
-        ) : null}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

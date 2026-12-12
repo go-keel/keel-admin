@@ -151,7 +151,7 @@ export function RowActions({
   if (inline.length === 0 && folded.length === 0) return null;
 
   return (
-    <div className="inline-flex items-center gap-1">
+    <div className="-ms-1.5 inline-flex items-center gap-1">
       {inline.map((a) => (
         <InlineItem key={a.key} item={a} onPending={setPending} />
       ))}
@@ -359,7 +359,7 @@ function ActionButton({
   onPending: (a: RowAction) => void;
 }) {
   const className = cn(
-    'h-7 px-2 font-medium',
+    'h-7 px-1.5 font-medium',
     a.tone === 'destructive'
       ? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
       : a.tone === 'positive'
@@ -454,7 +454,10 @@ function ActionMenu({
             variant="ghost"
             size={label ? 'sm' : 'icon-sm'}
             aria-label={label ? undefined : t('table.moreActions')}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
+            className={cn(
+              'text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
+              label && 'px-1.5',
+            )}
           />
         }
       >

@@ -12,6 +12,7 @@ import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { ServerError } from '@/components/exception';
 import { ShellNavProvider } from '@/components/shell-nav-context';
+import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAvailableFeatures } from '@/hooks/use-available-features';
 import { useProfile } from '@/hooks/use-profile';
@@ -89,25 +90,31 @@ function AppShell() {
   const stays = useCurrentPageGate();
 
   return (
-    <ShellNavProvider>
-      {/* Fixed frame architecture: full-height left sidebar (`AppSidebar`) + right column stacking top bar
-          (`AppHeader`) over the content area (`main`). */}
-      <div className="flex min-h-dvh w-full bg-background text-foreground">
-        <AppSidebar />
-        {/* min-w-0 keeps the flex column bounded so wide tables scroll inside their own container rather than
-            widening the entire viewport. */}
-        <div className="flex min-w-0 flex-1 flex-col bg-background">
-          <AppHeader />
-          <main
-            className={cn(
-              'min-w-0 flex-1 p-4 md:p-6',
-              shell.layout.contentFullWidth || 'mx-auto w-full max-w-6xl',
-            )}
-          >
-            {stays ? <Outlet /> : null}
-          </main>
+    <ShellNavProvider
+      className={
+        shell.layout.stickyHeader ? 'h-dvh overflow-hidden' : 'min-h-dvh'
+      }
+    >
+      {/* Fixed inset frame powered by shadcn SidebarProvider (`bg-sidebar` outer backdrop + flush-top `SidebarInset`
+          rounded workspace column stacking `AppHeader` above page content). */}
+      <AppSidebar />
+      <SidebarInset
+        className={cn(
+          'min-h-0 min-w-0 bg-background md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-tl-[1.5rem] md:peer-data-[variant=inset]:border-t md:peer-data-[variant=inset]:border-l md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0',
+          shell.layout.stickyHeader ? 'overflow-hidden' : 'overflow-x-clip',
+        )}
+      >
+        <AppHeader />
+        <div
+          className={cn(
+            'min-w-0 flex-1 p-4',
+            shell.layout.stickyHeader && 'overflow-x-hidden overflow-y-auto',
+            shell.layout.contentFullWidth || 'mx-auto w-full max-w-6xl',
+          )}
+        >
+          {stays ? <Outlet /> : null}
         </div>
-      </div>
+      </SidebarInset>
     </ShellNavProvider>
   );
 }
@@ -146,7 +153,7 @@ const notifyUnavailable = () =>
 
 function ShellSkeleton() {
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-4">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-64 w-full" />
     </div>

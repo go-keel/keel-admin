@@ -1,8 +1,9 @@
 import type { SupportedLocale } from './locale';
 
 /**
- * Pure conversions for list pages. The UI half is in components/data-table.tsx; they are separate because frontend
- * unit tests run pure logic only, and mixing them would pull the whole UI dependency chain into the test process.
+ * Pure conversions and column-layout engine for list pages. The UI half is in components/data-table.tsx; they are
+ * separate because frontend unit tests run pure logic only, and mixing them would pull the whole UI dependency chain
+ * into the test process.
  */
 
 /**
@@ -43,19 +44,47 @@ export const widthFor = (
  */
 export type ColumnWidthMemory = Record<string, Record<string, number>>;
 
-/** Column information needed to compute widths: the default width (`size` for the current language) and the minimum. */
-export type ColumnWidthDef = { id: string; size: number; minSize: number };
+export type TableWidthState = {
+  storageKey: string | undefined;
+  memory: ColumnWidthMemory;
+  touched: boolean;
+};
 
-/** localStorage key of a table with remembered widths; the page provides `tableKey`, unique across the system. */
-export const columnWidthStorageKey = (tableKey: string): string =>
-  `keel_column_widths:${tableKey}`;
+export const ACTIONS_COLUMN_ID = 'actions';
+
+export type TableColumnShape = {
+  id?: string;
+  accessorKey?: unknown;
+  size?: number;
+  minSize?: number;
+  meta?: { fitContent?: boolean };
+};
+
+export const columnIdOf = (c: TableColumnShape): string =>
+  c.id ?? String(c.accessorKey);
 
 /**
- * Reads the raw stored text. Storage is the user's browser: the content may be written by an older version or edited
- * by hand. Any unrecognized part is dropped as if never stored, without throwing: forgetting a width only falls back
- * to the default and must not break table rendering.
+ * Reports whether a column sizes itself from its rendered content rather than using a fixed/draggable width.
+ * Enabled automatically for `id: 'actions'` when `size` is omitted (unless `meta.fitContent === false`).
  */
-export const parseColumnWidths = (raw: string | null): ColumnWidthMemory => {
+export const isFitContentColumn = (c: TableColumnShape): boolean => {
+  if (c.meta?.fitContent !== undefined) return c.meta.fitContent;
+  return columnIdOf(c) === ACTIONS_COLUMN_ID && c.size === undefined;
+};
+
+type ColumnWidthDef = { id: string; size: number; minSize: number };
+
+const columnWidthStorageKey = (tableKey: string): string =>
+  `keel_column_widths:${tableKey}`;
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Parses stored JSON width preferences defensively: corrupted or legacy browser storage falls back to empty memory
+ * without breaking table rendering.
+ */
+const parseColumnWidths = (raw: string | null): ColumnWidthMemory => {
   if (!raw) return {};
   let data: unknown;
   try {
@@ -76,15 +105,18 @@ export const parseColumnWidths = (raw: string | null): ColumnWidthMemory => {
   return memory;
 };
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
+const columnWidthDefsOf = (
+  columns: readonly TableColumnShape[],
+): ColumnWidthDef[] =>
+  columns
+    .filter((c) => !isFitContentColumn(c))
+    .map((c) => ({
+      id: columnIdOf(c),
+      size: c.size ?? FALLBACK_COLUMN_WIDTH,
+      minSize: c.minSize ?? 60,
+    }));
 
-/**
- * The dragged widths the table uses in the current language (the table library's columnSizing state). A stored column
- * may no longer exist (removed in a redesign, or an actions column missing under other permissions), or may be narrower
- * than a minimum the page raised later: the former is dropped, the latter clamped to the minimum.
- */
-export const restoreColumnWidths = (
+const restoreColumnWidths = (
   memory: ColumnWidthMemory,
   locale: string,
   columns: readonly ColumnWidthDef[],
@@ -98,13 +130,7 @@ export const restoreColumnWidths = (
   );
 };
 
-/**
- * Writes the current language's dragged widths back to memory. Keeps only existing columns whose width differs from
- * the default: clicking a handle without moving it still commits "the current width", and without that filter the
- * column would be pinned to the default of that moment and miss later default changes by the page. Writing back also
- * clears columns that no longer exist.
- */
-export const rememberColumnWidths = (
+const rememberColumnWidths = (
   memory: ColumnWidthMemory,
   locale: string,
   sizing: Record<string, number>,
@@ -120,101 +146,136 @@ export const rememberColumnWidths = (
   return Object.keys(widths).length > 0 ? { ...rest, [locale]: widths } : rest;
 };
 
+/** Loads initial per-table column width preference state for `tableKey`. */
+export function initialTableWidthState(
+  tableKey: string | undefined,
+  read: (key: string) => string | null,
+): TableWidthState {
+  const storageKey =
+    tableKey === undefined ? undefined : columnWidthStorageKey(tableKey);
+  return {
+    storageKey,
+    memory: storageKey === undefined ? {} : parseColumnWidths(read(storageKey)),
+    touched: false,
+  };
+}
+
 /**
- * The width each column actually renders at. When the widths add up to less than the container, the extra goes
- * **only to non-fixed columns, in proportion**; fixed columns (pinned columns and fit-content columns such as the
- * selection, identity and actions columns) always keep their declared, measured or dragged width, unaffected by the
- * window or by other columns being dragged. Left to the browser, `table-layout: fixed` would spread it over every
- * column and the actions column would grow with the window. When the widths are enough, they are returned as is and
- * the container scrolls horizontally.
+ * Synchronizes width preference state when `tableKey` changes on a mounted table, reloading stored preferences for the
+ * new key and clearing `touched` so the previous table's widths never overwrite the new key's storage entry.
  */
-export const spreadWidths = (
-  columns: { id: string; size: number; pinned: boolean }[],
+export function syncTableWidthKey(
+  state: TableWidthState,
+  tableKey: string | undefined,
+  read: (key: string) => string | null,
+): TableWidthState {
+  const nextKey =
+    tableKey === undefined ? undefined : columnWidthStorageKey(tableKey);
+  if (nextKey === state.storageKey) return state;
+  return initialTableWidthState(tableKey, read);
+}
+
+/** Applies a drag/reset column sizing update for the current `locale`, pruning defaults and deleted columns. */
+export function updateTableWidthMemory(
+  state: TableWidthState,
+  locale: string,
+  columns: readonly TableColumnShape[],
+  updater: (current: Record<string, number>) => Record<string, number>,
+): TableWidthState {
+  const defs = columnWidthDefsOf(columns);
+  const current = restoreColumnWidths(state.memory, locale, defs);
+  const next = updater(current);
+  return {
+    ...state,
+    memory: rememberColumnWidths(state.memory, locale, next, defs),
+    touched: true,
+  };
+}
+
+/**
+ * Resolves effective column sizing (remembered per-locale widths overlaid with live fit-content measurements) and
+ * responsive column pinning (selection prepended on desktop, released below `768px`) in one pass.
+ */
+export function resolveTableColumnLayout(input: {
+  columns: readonly TableColumnShape[];
+  widthMemory: ColumnWidthMemory;
+  locale: string;
+  measuredWidths: Readonly<Record<string, number>>;
+  pinning: { start?: string[]; end?: string[] };
+  selectable: boolean;
+  selectColumnId: string;
+  isMobile: boolean;
+}): {
+  fitColumnIds: string[];
+  effectiveSizing: Record<string, number>;
+  effectivePinning: { start: string[]; end: string[] };
+} {
+  const defs = columnWidthDefsOf(input.columns);
+  const effectiveSizing = restoreColumnWidths(
+    input.widthMemory,
+    input.locale,
+    defs,
+  );
+  const fitColumnIds = input.columns.filter(isFitContentColumn).map(columnIdOf);
+  for (const id of fitColumnIds) {
+    const w = input.measuredWidths[id];
+    if (w !== undefined) effectiveSizing[id] = w;
+  }
+  const effectivePinning = input.isMobile
+    ? { start: [], end: [] }
+    : {
+        start: input.selectable
+          ? [input.selectColumnId, ...(input.pinning.start ?? [])]
+          : [...(input.pinning.start ?? [])],
+        end: [...(input.pinning.end ?? [])],
+      };
+  return { fitColumnIds, effectiveSizing, effectivePinning };
+}
+
+/**
+ * Resolves rendered column widths (distributing extra viewport space only across non-fixed columns) and innermost
+ * pinned start/end columns that should show scroll-edge borders/shadows.
+ */
+export function resolveRenderedColumnWidths(
+  leafColumns: readonly {
+    id: string;
+    size: number;
+    pinned: false | 'start' | 'end';
+    fitContent: boolean;
+  }[],
   viewport: number,
-): Record<string, number> => {
-  const total = columns.reduce((sum, c) => sum + c.size, 0);
-  const flexible = columns.reduce(
-    (sum, c) => (c.pinned ? sum : sum + c.size),
+  scrollEdge: { start: boolean; end: boolean },
+): {
+  widths: Record<string, number>;
+  startEdgeId: string | undefined;
+  endEdgeId: string | undefined;
+} {
+  const isFixed = (c: {
+    pinned: false | 'start' | 'end';
+    fitContent: boolean;
+  }) => c.pinned !== false || c.fitContent;
+  const total = leafColumns.reduce((sum, c) => sum + c.size, 0);
+  const flexible = leafColumns.reduce(
+    (sum, c) => (isFixed(c) ? sum : sum + c.size),
     0,
   );
   const extra = flexible > 0 ? Math.max(0, viewport - total) : 0;
-  return Object.fromEntries(
-    columns.map((c) => [
+  const widths = Object.fromEntries(
+    leafColumns.map((c) => [
       c.id,
-      c.pinned || extra === 0 ? c.size : c.size + (extra * c.size) / flexible,
+      isFixed(c) || extra === 0 ? c.size : c.size + (extra * c.size) / flexible,
     ]),
   );
-};
-
-/**
- * Page number → offset/limit. **The only conversion**: page numbers start at 1 and offsets at 0; an off-by-one on any
- * page shows up as "page two still shows page one's data", and separate copies are bound to get it wrong.
- */
-export const toOffsetParams = (
-  page: number,
-  pageSize: number,
-): { offset: number; limit: number } => ({
-  offset: Math.max(0, (Math.max(1, page) - 1) * pageSize),
-  limit: pageSize,
-});
-
-/**
- * total to number. **The only place**: it is int64 in proto and becomes a string over JSON; converting it with
- * Number() page by page, one missed place means "total is NaN, the pager is blank".
- */
-/**
- * Where the next batch of an option set starts: the number of items fetched so far; there is no next batch once
- * `total` is reached or the previous batch was empty. Stopping on an empty batch prevents spinning forever when the
- * server's total does not match the actual rows.
- */
-export const nextBatchOffset = (
-  pages: readonly { items: readonly unknown[] }[],
-  total: number,
-): number | undefined => {
-  const loaded = pages.reduce((n, p) => n + p.items.length, 0);
-  const last = pages.at(-1);
-  return last && last.items.length > 0 && loaded < total ? loaded : undefined;
-};
-
-export const toTotal = (total: string | number | undefined | null): number => {
-  const n = typeof total === 'string' ? Number(total) : (total ?? 0);
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};
-
-/**
- * Intersects checked IDs with the current row IDs. After a successful bulk delete, IDs of deleted rows still in
- * rowSelection disappear from the count and from the bulk bar's parameters through this step, without waiting for the
- * result set ID to change: same page, same filters, just fewer rows. Skipping it breaks as "wrong count, and the next
- * click sends deleted IDs to an all-or-nothing endpoint".
- */
-export const intersectSelection = (
-  selection: Record<string, boolean>,
-  rowIds: readonly string[],
-): string[] => {
-  const ids = new Set(rowIds);
-  return Object.keys(selection).filter((id) => selection[id] && ids.has(id));
-};
-
-/** Total items + page size → page count. An empty list counts as 1 page, so the pager never shows "page 1 of 0". */
-export const pageCount = (total: number, pageSize: number): number =>
-  Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
-
-/**
- * Which page numbers the pager shows. All of them when there are fewer pages than the window; otherwise the current
- * page is centred as far as possible and clamped at both ends: an edge window like `[8,9,10]` is more intuitive than
- * "always centred but out of range".
- *
- * Ellipses are not decided here: they depend only on whether the window touches 1 and pages, which the component
- * sees at a glance; putting them in the return value would mean inventing a "page or ellipsis" union type.
- */
-export const pageWindow = (page: number, pages: number, size = 5): number[] => {
-  const n = Math.min(size, Math.max(1, pages));
-  const start = Math.min(
-    Math.max(1, page - Math.floor(n / 2)),
-    Math.max(1, pages - n + 1),
-  );
-  return Array.from({ length: n }, (_, i) => start + i);
-};
+  return {
+    widths,
+    startEdgeId: scrollEdge.start
+      ? leafColumns.findLast((c) => c.pinned === 'start')?.id
+      : undefined,
+    endEdgeId: scrollEdge.end
+      ? leafColumns.find((c) => c.pinned === 'end')?.id
+      : undefined,
+  };
+}
 
 /** Returns true when two column-width maps have the same keys and identical numeric values. */
 export const sameColumnWidths = (
@@ -241,85 +302,95 @@ export const scrollEdges = (
   return { start: offset > 1, end: offset < max - 1 };
 };
 
-export { inlineCount } from './row-actions';
-
-export const ACTIONS_COLUMN_ID = 'actions';
-
-export type TableColumnShape = {
-  id?: string;
-  accessorKey?: unknown;
-  size?: number;
-  minSize?: number;
-  meta?: { fitContent?: boolean };
-};
-
-export const columnIdOf = (c: TableColumnShape): string =>
-  c.id ?? String(c.accessorKey);
+/**
+ * Page number → offset/limit. **The only conversion**: page numbers start at 1 and offsets at 0; an off-by-one on any
+ * page shows up as "page two still shows page one's data", and separate copies are bound to get it wrong.
+ */
+export const toOffsetParams = (
+  page: number,
+  pageSize: number,
+): { offset: number; limit: number } => ({
+  offset: Math.max(0, (Math.max(1, page) - 1) * pageSize),
+  limit: pageSize,
+});
 
 /**
- * Reports whether a column sizes itself from its rendered content rather than using a fixed/draggable width.
- * Enabled automatically for `id: 'actions'` when `size` is omitted (unless `meta.fitContent === false`).
+ * total to number. **The only place**: it is int64 in proto and becomes a string over JSON; converting it with
+ * Number() page by page, one missed place means "total is NaN, the pager is blank".
  */
-export const isFitContentColumn = (c: TableColumnShape): boolean => {
-  if (c.meta?.fitContent !== undefined) return c.meta.fitContent;
-  return columnIdOf(c) === ACTIONS_COLUMN_ID && c.size === undefined;
+export const toTotal = (total: string | number | undefined | null): number => {
+  const n = typeof total === 'string' ? Number(total) : (total ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-/** Column metadata needed by width memory; fit-content columns are excluded so they are never restored or saved. */
-export const columnWidthDefsOf = (
-  columns: readonly TableColumnShape[],
-): ColumnWidthDef[] =>
-  columns
-    .filter((c) => !isFitContentColumn(c))
-    .map((c) => ({
-      id: columnIdOf(c),
-      size: c.size ?? FALLBACK_COLUMN_WIDTH,
-      minSize: c.minSize ?? 60,
-    }));
-
-/** Overlays real-time measured fit-content widths on top of user-resized column sizing state. */
-export function mergeEffectiveSizing(
-  sizing: Readonly<Record<string, number>>,
-  measuredWidths: Readonly<Record<string, number>>,
-  fitColumnIds: readonly string[],
-): Record<string, number> {
-  if (fitColumnIds.length === 0) return { ...sizing };
-  const merged: Record<string, number> = { ...sizing };
-  for (const id of fitColumnIds) {
-    const w = measuredWidths[id];
-    if (w !== undefined) merged[id] = w;
-  }
-  return merged;
-}
+/**
+ * Where the next batch of an option set starts: the number of items fetched so far; there is no next batch once
+ * `total` is reached or the previous batch was empty. Stopping on an empty batch prevents spinning forever when the
+ * server's total does not match the actual rows.
+ */
+export const nextBatchOffset = (
+  pages: readonly { items: readonly unknown[] }[],
+  total: number,
+): number | undefined => {
+  const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+  const last = pages.at(-1);
+  return last && last.items.length > 0 && loaded < total ? loaded : undefined;
+};
 
 /**
- * Resolves effective column pinning: prepends the selection column to `start` when selectable, and releases all sticky
- * pinning on mobile viewports so narrow screens retain horizontal scrolling space.
+ * Intersects checked IDs with the current row IDs. After a successful bulk delete, IDs of deleted rows still in
+ * rowSelection disappear from the count and from the bulk bar's parameters through this step, without waiting for the
+ * result set ID to change: same page, same filters, just fewer rows. Skipping it breaks as "wrong count, and the next
+ * click sends deleted IDs to an all-or-nothing endpoint".
  */
-export function resolveColumnPinning(
-  pinning: { start?: string[]; end?: string[] },
-  opts: { selectable: boolean; selectColumnId: string; isMobile: boolean },
-): { start: string[]; end: string[] } {
-  if (opts.isMobile) return { start: [], end: [] };
-  return {
-    start: opts.selectable
-      ? [opts.selectColumnId, ...(pinning.start ?? [])]
-      : [...(pinning.start ?? [])],
-    end: [...(pinning.end ?? [])],
-  };
-}
+export const intersectSelection = (
+  selection: Record<string, boolean>,
+  rowIds: readonly string[],
+): string[] => {
+  const ids = new Set(rowIds);
+  return Object.keys(selection).filter((id) => selection[id] && ids.has(id));
+};
 
-/** Picks the innermost pinned start/end column IDs that should render scroll-edge borders/shadows. */
-export function pinnedEdgeColumns(
-  columns: readonly { id: string; pinned: false | 'start' | 'end' }[],
-  scrollEdge: { start: boolean; end: boolean },
-): { startEdgeId: string | undefined; endEdgeId: string | undefined } {
-  return {
-    startEdgeId: scrollEdge.start
-      ? columns.findLast((c) => c.pinned === 'start')?.id
-      : undefined,
-    endEdgeId: scrollEdge.end
-      ? columns.find((c) => c.pinned === 'end')?.id
-      : undefined,
-  };
-}
+/** Total items + page size → page count. An empty list counts as 1 page, so the pager never shows "page 1 of 0". */
+export const pageCount = (total: number, pageSize: number): number =>
+  Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
+
+export const PAGE_WINDOW_SIZE = 5;
+
+/**
+ * Which page numbers the pager shows. All of them when there are fewer pages than the window; otherwise the current
+ * page is centred as far as possible and clamped at both ends: an edge window like `[8,9,10]` is more intuitive than
+ * "always centred but out of range".
+ *
+ * Ellipses are not decided here: they depend only on whether the window touches 1 and pages, which the component
+ * sees at a glance; putting them in the return value would mean inventing a "page or ellipsis" union type.
+ */
+export const pageWindow = (
+  page: number,
+  pages: number,
+  size = PAGE_WINDOW_SIZE,
+): number[] => {
+  const n = Math.min(size, Math.max(1, pages));
+  const start = Math.min(
+    Math.max(1, page - Math.floor(n / 2)),
+    Math.max(1, pages - n + 1),
+  );
+  return Array.from({ length: n }, (_, i) => start + i);
+};
+
+/**
+ * Parses a raw page-jump input into a valid 1-based page clamped to `1..max(1, pages)`.
+ * Non-integer or blank input returns `undefined` so the caller can ignore empty/invalid submits.
+ */
+export const parsePageJump = (
+  raw: string,
+  pages: number,
+): number | undefined => {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return undefined;
+  const max = Math.max(1, pages);
+  const parsed = Number(trimmed);
+  if (parsed <= 1) return 1;
+  if (parsed >= max) return max;
+  return parsed;
+};

@@ -24,11 +24,11 @@ decided by a named bundle of CSS variables (an **appearance preset**).
 Two hard constraints come with it; without either, the re-skinnability headless brings is undermined by the
 template's own pages:
 
-1. **The default preset lives entirely in its preset CSS file** (`web/src/styles/presets/admiralty.css`); the template
+1. **The default preset lives entirely in its preset CSS file** (`web/src/styles/presets/neutral.css`); the template
    keeps all brand and surface palette choices inside preset CSS variables so changing the look never leaks into
    page files;
 2. **the template's own pages and shell components use only semantic tokens** (`bg-background`, `text-muted-foreground`,
-   `ring-rail-foreground/20`, and the like), never hardcoded colors.
+   `ring-foreground/10`, and the like), never hardcoded colors.
 
 ## Why both constraints are needed
 

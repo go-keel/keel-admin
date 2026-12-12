@@ -77,7 +77,6 @@ function RolesPage() {
           />
         }
         actions={createAction}
-        emptyAction={createAction}
         columns={columns}
         pinning={{ start: ['id'], end: ['actions'] }}
         {...list.table}

@@ -9,7 +9,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
-@import "./presets/admiralty.css";
+@import "./presets/neutral.css";
 @import "./presets/compact-slate.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -26,18 +26,14 @@
     "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Noto Sans CJK SC", sans-serif, "Apple Color Emoji",
     "Segoe UI Emoji";
-  /* Dimensions for the dual-rail shell (68px labeled navy rail + 224px secondary sub-nav) and 232px single sidebar collapsing to a 56px icon rail. */
-  --keel-rail-width: 68px;
-  --keel-subnav-width: 224px;
-  --keel-sidebar-width: 232px;
-  --keel-sidebar-collapsed-width: 56px;
+  /* Dimensions for shadcn Sidebar (240px expanded / 256px in English, 48px icon width -> 66px collapsed rail). */
+  --keel-sidebar-width: 240px;
+  --keel-sidebar-collapsed-width: 3rem;
 }
 
-/* English domain and submenu labels are wider than Chinese; widen dual-rail columns slightly to prevent truncation. */
+/* English submenu labels are slightly wider than Chinese; widen the sidebar slightly to match NexaCRM proportions. */
 :root:lang(en) {
-  --keel-rail-width: 76px;
-  --keel-subnav-width: 256px;
-  --keel-sidebar-width: 280px;
+  --keel-sidebar-width: 256px;
 }
 
 @theme inline {
@@ -47,11 +43,6 @@
   --color-keel-accent-solid: var(--keel-accent-solid);
   --color-keel-accent-foreground: var(--keel-accent-foreground);
   --color-keel-accent: var(--keel-accent);
-  --color-rail-border: var(--rail-border);
-  --color-rail-active-foreground: var(--rail-active-foreground);
-  --color-rail-active: var(--rail-active);
-  --color-rail-foreground: var(--rail-foreground);
-  --color-rail: var(--rail);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -239,27 +230,7 @@
   }
 }
 
-/* Purposeful Operate-mode transitions for sidebar disclosure, domain switches, and header confirmation. */
-@keyframes keel-panel-in {
-  from {
-    opacity: 0.65;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes keel-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
+/* Purposeful transitions for header confirmation and background table progress. */
 @keyframes keel-star-pop {
   0% {
     transform: scale(1);
@@ -285,14 +256,6 @@
   :root [data-keel-motion] {
     transition-property: opacity, color, background-color, border-color;
     transition-duration: 120ms;
-  }
-  @keyframes keel-panel-in {
-    from {
-      opacity: 0.7;
-    }
-    to {
-      opacity: 1;
-    }
   }
   @keyframes keel-star-pop {
     from,

@@ -3,6 +3,32 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-13 · 1
+
+**What changed.** Unified the admin design system (`docs/admin/design-system.md`) and migrated the shell,
+navigation, empty states, keyboard shortcut hints, and offline banner to official shadcn/ui primitives
+(`SidebarProvider` / inset `Sidebar` / `SidebarInset` / `SidebarTrigger`, `Breadcrumb`, `Empty`, `Kbd`, `Alert`).
+Removed the dual-rail navigation mode (`shell.navMode`, `use-nav-mode.ts`,
+`sidebar/{single-sidebar,mobile-drawer,dual-rail}.tsx`), moved `UserMenu` to the sidebar footer, split header
+appearance controls into `ThemePresetMenu` (solid dot `swatch?: string`) and one-click `ColorModeToggle`, and
+replaced the `admiralty` preset with `neutral` (`web/src/styles/presets/neutral.css`, default). Updated
+`DataTable` to a full-bleed `min-h-11` toolbar strip over a `16px`-inset `rounded-xl` `Card` with uniform `h-11`
+(`45px`) rows and continuous column dividers, removed `DataTable`'s `emptyAction` prop, and added a direct page-jump
+input (`PageJump`) shown automatically when `pages > 5`.
+
+**Why.** Aligns layout proportions, spacing, and visual hierarchy across the shell and tables, eliminates custom
+hand-rolled UI primitives where shadcn/ui provides official components, and gives derived repositories a single
+documented design-system specification.
+
+**How to apply.**
+
+1. Take the frontend kernel, `web/src/components/ui/`, `web/src/styles/`, and `docs/admin/` with `make sync-upstream`.
+2. In `web/src/shell.ts`, remove `navMode` (and its `NavMode` import), replace the `admiralty` preset entry with
+   `neutral` (or your own preset), and change any preset `swatch` tuple to a single color string (or omit it).
+3. Remove `emptyAction` props from any `<DataTable>` call sites in business pages (the primary create CTA belongs in
+   the top-right `actions` slot).
+4. Run `cd web && pnpm lint && pnpm test && pnpm build`.
+
 ## 2026-12-12 · 1
 
 **What changed.** `defineList` takes an optional `keyedBy: { get, subscribe }` (`ListKey` in `web/src/lib/list.ts`):
