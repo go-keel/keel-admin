@@ -44,19 +44,19 @@ export function UserMenu({ onOpenProfile }: { onOpenProfile: () => void }) {
         }
       >
         <Avatar className="size-8 shrink-0">
-          <AvatarFace name={name} src={profile.avatar} />
+          <AvatarFace name={name} src={profile.avatar} surface="sidebar" />
         </Avatar>
         <div className="grid min-w-0 flex-1 text-left leading-tight">
           <span className="truncate font-medium text-sm">{name}</span>
           {subtitle ? (
-            <span className="truncate text-muted-foreground text-xs">
+            <span className="truncate text-sidebar-foreground/65 text-xs">
               {subtitle}
             </span>
           ) : null}
         </div>
         <ChevronsUpDownIcon
           aria-hidden="true"
-          className="ml-auto size-4 shrink-0 text-muted-foreground opacity-70"
+          className="ml-auto size-4 shrink-0 text-sidebar-foreground/65"
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -109,11 +109,25 @@ export function UserMenu({ onOpenProfile }: { onOpenProfile: () => void }) {
   );
 }
 
-function AvatarFace({ name, src }: { name: string; src?: string }) {
+function AvatarFace({
+  name,
+  src,
+  surface = 'popover',
+}: {
+  name: string;
+  src?: string;
+  surface?: 'sidebar' | 'popover';
+}) {
   return (
     <>
       {src ? <AvatarImage src={src} alt="" /> : null}
-      <AvatarFallback className="bg-muted font-medium text-xs text-muted-foreground">
+      <AvatarFallback
+        className={
+          surface === 'sidebar'
+            ? 'bg-sidebar-accent font-medium text-sidebar-foreground text-xs'
+            : 'bg-muted font-medium text-muted-foreground text-xs'
+        }
+      >
         {name.slice(0, 1).toUpperCase() || <UserIcon />}
       </AvatarFallback>
     </>

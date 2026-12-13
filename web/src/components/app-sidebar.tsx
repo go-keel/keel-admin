@@ -61,7 +61,7 @@ export function AppSidebar() {
                   />
                 }
               >
-                <BrandLogo className="size-8 shrink-0 rounded-md object-contain ring-1 ring-border" />
+                <BrandLogo className="size-8 shrink-0 rounded-md object-contain ring-1 ring-sidebar-foreground/15" />
                 <span className="truncate font-semibold text-sm leading-tight tracking-tight text-sidebar-accent-foreground">
                   {title}
                 </span>

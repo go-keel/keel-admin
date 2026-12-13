@@ -77,9 +77,9 @@ function CollapsedRailFlyout({
         }
       >
         {icon}
-        <ChevronRightIcon
+        <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-0.5 bottom-0.5 size-2.5! opacity-55"
+          className="pointer-events-none absolute right-1 bottom-1 size-1 rounded-full bg-current opacity-55"
         />
       </PopoverTrigger>
       <PopoverContent
@@ -88,7 +88,7 @@ function CollapsedRailFlyout({
         sideOffset={10}
         className={cn('w-56', FLYOUT_SURFACE_CLASS)}
       >
-        <div className="flex h-9 items-center border-b border-sidebar-border px-3 text-xs font-semibold text-muted-foreground">
+        <div className="flex h-9 items-center border-b border-sidebar-border px-3 text-xs font-semibold text-sidebar-foreground/65">
           <span className="truncate">{label}</span>
         </div>
         {children}
@@ -305,7 +305,7 @@ export function GroupedNavTree() {
 
           return (
             <SidebarGroup key={group.key}>
-              <SidebarGroupLabel className="h-7 text-[11px] text-muted-foreground/70 group-data-[collapsible=icon]:pointer-events-none">
+              <SidebarGroupLabel className="h-7 text-[11px] text-sidebar-foreground/60 group-data-[collapsible=icon]:pointer-events-none">
                 {groupLabel}
               </SidebarGroupLabel>
               <SidebarGroupContent>
@@ -374,7 +374,7 @@ export function GroupedNavTree() {
                   render={
                     <SidebarGroupLabel
                       className={cn(
-                        'group/section text-[11px] text-muted-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground group-data-[collapsible=icon]:pointer-events-none',
+                        'group/section text-[11px] text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground group-data-[collapsible=icon]:pointer-events-none',
                         isMobile ? 'min-h-11 py-2' : 'h-7',
                         NAV_FOCUS_RING,
                       )}
@@ -412,7 +412,7 @@ export function GroupedNavTree() {
 
         return (
           <SidebarGroup key={group.key}>
-            <SidebarGroupLabel className="h-7 text-[11px] text-muted-foreground/70 group-data-[collapsible=icon]:pointer-events-none">
+            <SidebarGroupLabel className="h-7 text-[11px] text-sidebar-foreground/60 group-data-[collapsible=icon]:pointer-events-none">
               {groupLabel}
             </SidebarGroupLabel>
             <SidebarGroupContent>

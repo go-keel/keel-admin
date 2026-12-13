@@ -3,6 +3,23 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-14 · 1
+
+**What changed.** Sidebar chrome now uses `--sidebar*` tokens consistently across `AppSidebar` (`<BrandLogo>` ring),
+`UserMenu` trigger (`AvatarFallback`, subtitle, chevron), `GroupedNavTree` (group labels and flyout header), and
+`SortableFavorites` (drag handle); `UserMenu`'s `DropdownMenuContent` stays on `bg-popover`. In collapsed icon mode,
+`CollapsedRailFlyout` replaces the bottom-right chevron with a 4px dot indicator so it does not crowd the rounded
+corner or overlap the main icon.
+
+**Why.** Presets with a dark sidebar on a light workspace exposed main-surface tokens (`ring-border`, `bg-muted`,
+`text-muted-foreground`) on the sidebar, and the 10px chevron at `right-0.5 bottom-0.5` inside the 32px icon button
+appeared clipped against the rounded edge.
+
+**How to apply.**
+
+1. Take the frontend kernel with `make sync-upstream`.
+2. Remove any local CSS workarounds targeting sidebar logo ring or footer trigger colours.
+
 ## 2026-12-13 · 1
 
 **What changed.** Unified the admin design system (`docs/admin/design-system.md`) and migrated the shell,

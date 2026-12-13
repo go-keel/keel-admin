@@ -152,7 +152,7 @@ function SortableItem({
         data-slot="fav-drag-handle"
         aria-label={t('nav.dragHandle')}
         className={cn(
-          'cursor-grab rounded-sm text-muted-foreground transition-opacity duration-150 hover:bg-sidebar-accent dark:hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring active:cursor-grabbing',
+          'cursor-grab rounded-sm text-sidebar-foreground/65 transition-opacity duration-150 hover:bg-sidebar-accent dark:hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring active:cursor-grabbing',
           isDragging
             ? 'opacity-100'
             : 'opacity-0 group-hover/fav:opacity-75 group-focus-within/fav:opacity-75',
