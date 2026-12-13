@@ -96,11 +96,11 @@ function AppShell() {
       }
     >
       {/* Fixed inset frame powered by shadcn SidebarProvider (`bg-sidebar` outer backdrop + flush-top `SidebarInset`
-          rounded workspace column stacking `AppHeader` above page content). */}
+          workspace column stacking `AppHeader` above page content). */}
       <AppSidebar />
       <SidebarInset
         className={cn(
-          'min-h-0 min-w-0 bg-background md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-tl-[1.5rem] md:peer-data-[variant=inset]:border-t md:peer-data-[variant=inset]:border-l md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0',
+          'min-h-0 min-w-0 bg-background md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:border-l md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0',
           shell.layout.stickyHeader ? 'overflow-hidden' : 'overflow-x-clip',
         )}
       >

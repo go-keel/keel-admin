@@ -3,6 +3,19 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-14 · 2
+
+**What changed.** Removed the top-left `1.5rem` (`24px`) rounded corner and top hairline border from the desktop
+`SidebarInset` workspace frame (`web/src/routes/_app.tsx`, `web/src/components/app-header.tsx`); the workspace now sits
+flush with the viewport with a vertical `border-l border-border` divider beside the sidebar. Updated `docs/admin/`
+(`design-system.md`, `pages.md`, `shell.md`) to match.
+
+**Why.** The single rounded top-left corner left a small awkward gap against the flush top edge.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/` with `make sync-upstream`.
+
 ## 2026-12-14 · 1
 
 **What changed.** Sidebar chrome now uses `--sidebar*` tokens consistently across `AppSidebar` (`<BrandLogo>` ring),

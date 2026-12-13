@@ -32,7 +32,7 @@ heavy drop shadows:
 | Layer | Semantic token / classes | Purpose |
 |---|---|---|
 | Outer frame canvas | `bg-sidebar` | Desktop sidebar backdrop (`#F9F9F9` light / `#141414` dark in the default `neutral` preset) |
-| Inset workspace | `bg-background md:rounded-tl-[1.5rem] md:border-t md:border-l md:border-border` | Flush-top right column (`24px` top-left corner) framing the top header and scrollable page body (`#FFFFFF` light / `#171717` dark) |
+| Inset workspace | `bg-background md:border-l md:border-border` | Flush-top right column framing the top header and scrollable page body (`#FFFFFF` light / `#171717` dark) |
 | Top header chrome | `bg-muted/45 border-b border-border` | `48px` (`h-12`) utility and page-context bar (`px-4` left/right rail) |
 | Content card | `Card` (`bg-card rounded-xl ring-1 ring-foreground/10`) | KPI tiles (`16px` default card spacing), chart panels, settings sections, and `DataTable` grid card |
 | List toolbar strip | Full-bleed `-mx-4 border-b bg-background px-4 py-1.5` (`min-h-11`) | Sleek `44px` sub-header toolbar directly above the `16px`-inset `DataTable` `Card` |
@@ -98,7 +98,6 @@ identifiers.
 - **Unified border tokens**: `--border` and `--input` share the same neutral hairline (`#E5E5E7` light / `rgb(255 255 255 / 10%)`
   dark in `neutral.css`) so inputs, selects, cards, and table dividers sit at one visual weight.
 - **Corner radius scale** (derived from `--radius: 0.45rem`):
-  - Inset workspace frame: `md:rounded-tl-[1.5rem]` (`24px`)
   - Cards, `DialogContent`, `DataTable` card shell: `rounded-xl`
   - Inputs, buttons, active nav items, icon tiles: `rounded-lg` / `rounded-md`
   - `StatusBadge` and filter chips: `rounded-md`
@@ -118,7 +117,7 @@ identifiers.
   (`variant="inset"`, `collapsible="icon"`), and `SidebarInset`. `routes/_app.tsx` mounts `<AppSidebar />` (`64px`
   brand header via `SidebarHeader`, scrollable 3-level grouped tree via `SidebarContent` / `SidebarGroup` across
   `240px` / `256px` on `en`, and matching `64px` `SidebarFooter` wrapping `UserMenu`) beside the flush-top `SidebarInset`
-  workspace (`bg-background md:rounded-tl-[1.5rem] md:border-t md:border-l md:border-border`). Never replace this with
+  workspace (`bg-background md:border-l md:border-border`). Never replace this with
   a full-width top header above the sidebar or a multi-tab MDI shell.
 - **Unified sidebar trigger & breadcrumb header**: Desktop collapse/expand (`[`) and the `<768px` mobile drawer both
   trigger from shadcn's `SidebarTrigger` (`size-7`, tooltip with `Kbd`) in the top-left of `AppHeader`, followed by a

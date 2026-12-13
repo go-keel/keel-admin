@@ -64,7 +64,7 @@ The shell's four switches, time zone `timeZone`, language `locale`, color mode `
   `/login` and `/403` share the same `ColorModeToggle`.
 - The same file holds the layout switches (`stickyHeader` and `contentFullWidth`). **The page frame architecture is
   fixed as a shadcn `SidebarProvider` inset shell (`Sidebar variant="inset" collapsible="icon"` on `bg-sidebar` + Right
-  flush-top `SidebarInset` workspace `md:rounded-tl-[1.5rem] md:border-t md:border-l` with Top header bar + Bottom
+  flush-top `SidebarInset` workspace `md:border-l md:border-border` with Top header bar + Bottom
   content area)**: never place a full-width top header above the sidebar, move navigation into the header, or add a
   multi-tab shell. The left sidebar renders a `240px` (`256px` on `en`) 3-level grouped tree that collapses to an icon
   rail (`--keel-sidebar-collapsed-width: 3rem`, `48px` icon column), with `64px` brand header and `UserMenu` footer symmetry.

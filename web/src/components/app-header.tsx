@@ -31,7 +31,6 @@ import { canFavorite, favoritePaths, toggleFavorite } from '@/lib/favorites';
 import { tDynamic } from '@/lib/i18n';
 import { currentPageOf } from '@/lib/route-meta';
 import { cn } from '@/lib/utils';
-import { shell } from '@/shell';
 
 export function AppHeader() {
   // Subscribe to language changes: the page name goes through tDynamic with dynamic keys, which t cannot track
@@ -60,12 +59,7 @@ export function AppHeader() {
   ].filter((v): v is string => Boolean(v));
 
   return (
-    <header
-      className={cn(
-        'flex h-12 shrink-0 items-center gap-2 border-b border-border bg-muted/45 px-4',
-        !shell.layout.stickyHeader && 'md:rounded-tl-[1.5rem]',
-      )}
-    >
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-muted/45 px-4">
       <Tooltip>
         <TooltipTrigger
           render={

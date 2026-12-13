@@ -91,7 +91,7 @@ across domains while prohibiting mixing direct pages and folders inside the same
 
 - **Inset frame architecture**: Left shadcn `Sidebar` (`AppSidebar` with `variant="inset" collapsible="icon"`,
   `SidebarHeader`, scrollable `SidebarContent`, and `SidebarFooter` `UserMenu`) + Right flush-top `SidebarInset` workspace
-  (`AppHeader` top bar over scrollable content area, `md:rounded-tl-[1.5rem] md:border-t md:border-l md:border-border`).
+  (`AppHeader` top bar over scrollable content area, `md:border-l md:border-border`).
   A single shadcn `SidebarTrigger` (`size-7`, with `[` shortcut on desktop and `Kbd` tooltip) in the top-left of
   `AppHeader` opens the mobile `Sheet` drawer (`<768px`) or collapses the `240px` (`256px` on `en`) desktop sidebar into
   an icon rail (`--keel-sidebar-collapsed-width: 3rem`, where direct pages render `SidebarMenuButton` icon tooltips,
