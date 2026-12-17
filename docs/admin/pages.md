@@ -142,24 +142,30 @@ what they are working on now. Availability (`GLOSSARY.md`) answers that, beside 
 - **The context lives in the URL.** `contextParams` in `web/src/features.ts` (assembly seam) names the search parameters
   that carry what the operator works on, such as `['site']` or `['country', 'site']`; empty, the baseline, for an admin
   without this need. The shell keeps them on every navigation inside the admin and through `/403`, so each browser tab
-  has its own context, a reload keeps it, and a link opened in a new tab carries it. Never keep the selection in localStorage, which every
-  tab shares, nor in your own state beside the URL.
-- **The available features are a function of the context**: `availableFeatures(context)` in the same file returns the
-  feature names, or `null`, the baseline, for no restriction. The shell calls it on every navigation and render, so keep
-  it synchronous and pure: map the context with what you already have, typically your own configuration per site. A
-  missing or invalid value (a typed URL, an old bookmark, a site the user no longer sees) maps to your default. The
-  names are yours; the kernel compares strings only. Combine conditions ("A or B") into one name. If the set needs your
-  backend, fetch it before switching and read the stored result here.
-  A context with its own business time zone maps it the same way in `businessTimeZone(context)` (docs/admin/shell.md,
-  "Business time zone").
-- **A switch is one call**: `useSwitchContext()(next)` (`web/src/hooks/use-current-context.ts`) from your switcher in the
-  header's `HeaderStart` slot, typically `switchContext({ site })`. It is one navigation: the shell judges the current
-  page under the new context before rendering it and goes home if it is unavailable, so its queries never fetch for the
-  new context. Read it in your components with `useCurrentContext()` from the same file: the context and what it maps
-  to (`.context.site`, `.availableFeatures`, `.businessTimeZone`), never from a copy. Put it in your own queries' keys (for example
-  `['app', 'orders', site, …]`) instead of resetting them on a switch: the new key fetches fresh data and the old
-  context's data is never shown. A paged list does it through its list definition's `keyedBy` (docs/admin/forms.md
-  "List page URL and pagination").
+  has its own context, a reload keeps it, and a link opened in a new tab carries it. Never keep the selection in
+  localStorage, which every tab shares, nor in your own state beside the URL.
+- **What the context maps from is context data, loaded with the profile**: when the mapping needs your backend
+  (typically the sites the signed-in user may see, each with its features and zone), set `loadContextData` and its
+  type `ContextData` in the same file. The shell fetches it once per sign-in beside the profile and before judging any
+  page, keeps it until logout, and fails the whole screen with a retry if it cannot be loaded, as for the profile.
+  Need several sources: load them together in that one function. Refresh it with
+  `queryClient.invalidateQueries(contextDataQuery)` (`web/src/lib/context.ts`). `null`, the baseline, when the mapping
+  needs no backend.
+- **The available features are a function of the context and its data**: `availableFeatures(context, data)` in the
+  same file returns the feature names, or `null`, the baseline, for no restriction. The shell calls it on every
+  navigation and render, so keep it synchronous and pure; `data` is `undefined` outside the signed-in shell. A missing
+  or invalid value (a typed URL, an old bookmark, a site the user no longer sees, the previous user's choice) maps to
+  your default. The names are yours; the kernel compares strings only. Combine conditions ("A or B") into one name. A
+  context with its own business time zone maps it the same way in `businessTimeZone(context, data)`
+  (docs/admin/shell.md, "Business time zone").
+- **A switch is one call**: `useSwitchContext()(next)` (`web/src/hooks/use-current-context.ts`) from your switcher in
+  the header's `HeaderStart` slot, typically `switchContext({ site })`. It is one navigation: the shell judges the
+  current page under the new context before rendering it and goes home if it is unavailable, so its queries never fetch
+  for the new context. Read it in your components with `useCurrentContext()` from the same file: the context, its data
+  and what they map to (`.context.site`, `.data`, `.availableFeatures`, `.businessTimeZone`), never from a copy. Put it
+  in your own queries' keys (for example `['app', 'orders', site, …]`) instead of resetting them on a switch: the new
+  key fetches fresh data and the old context's data is never shown. A paged list does it through its list definition's
+  `keyedBy` (docs/admin/forms.md "List page URL and pagination").
 - **Unavailable means hidden and not entered**: the menu, "My Favorites", sub-view tabs (`subViewTabs`) and the
   workbench shortcuts leave the page out; favorites are only hidden, never removed, and come back as they were. Entering
   an unavailable page (a bookmark, a typed URL, or the features changing while on it) goes to the home page `/` with a

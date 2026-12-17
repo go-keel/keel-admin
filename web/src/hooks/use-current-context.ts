@@ -1,11 +1,22 @@
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import type { Context } from '@/features';
-import { type CurrentContext, contextOf } from '@/lib/context';
+import {
+  type CurrentContext,
+  contextDataQuery,
+  contextOf,
+} from '@/lib/context';
 
-/** The current context and what it maps to (lib/context.ts), re-rendering when the context in the URL changes. */
-export const useCurrentContext = (): CurrentContext =>
-  useRouterState({ select: (s) => contextOf(s.location.search) });
+/**
+ * The current context, its context data and what they map to (lib/context.ts), re-rendering when the context in the
+ * URL or the data changes. It only reads the data the shell loaded (never fetches it), so it also works outside the
+ * shell, where the data is `undefined`.
+ */
+export const useCurrentContext = (): CurrentContext => {
+  const { data } = useQuery({ ...contextDataQuery, enabled: false });
+  return useRouterState({ select: (s) => contextOf(s.location.search, data) });
+};
 
 /**
  * Switches the context in this tab: one navigation to the current page with the new context parameters. The shell

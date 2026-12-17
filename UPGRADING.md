@@ -3,6 +3,29 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-17 · 5
+
+**What changed.** `web/src/features.ts` gains context data: `loadContextData` (and its type `ContextData`), fetched by
+the shell once per sign-in beside the profile, before any page is judged, and kept until logout (`contextDataQuery` in
+`web/src/lib/context.ts`). `availableFeatures(context, data)` and `businessTimeZone(context, data)` receive it, and
+`useCurrentContext()` returns it as `.data`. The kernel's cache of what a context maps to is per context data, so data
+that arrives or changes, or the next user's sign-in, is mapped afresh. Failing to load it fails the whole screen with a
+retry, as the profile does. `GLOSSARY.md` defines **Context data**; `docs/admin/pages.md` "Page availability" and
+`errors.md` describe it.
+
+**Why.** A mapping that needs the backend (the sites a user may see) ran before its data arrived, and the kernel kept
+that first answer for the tab: menus did not narrow, or a bookmark to a site's page went home. Signing in as another
+user in the same tab reused the previous user's answers.
+
+**How to apply.**
+
+1. Take the frontend kernel, `GLOSSARY.md` and `docs/admin/` with `make sync-upstream`.
+2. In `web/src/features.ts`, keep the upstream shape: add `ContextData` (`never` and `loadContextData = null` when your
+   mapping needs no backend) and give `availableFeatures` and `businessTimeZone` the `data` parameter.
+3. If your mapping fetched its own list after sign-in (a query your switcher waited for, a module-level store), move
+   that fetch into `loadContextData` and read the list from `data` or `useCurrentContext().data`; delete the code that
+   waited for it or recomputed the available features when it arrived.
+
 ## 2026-12-17 · 4
 
 **What changed.** The business time zone is per request: `sys.business_time_zone` is the default, and a browser tab

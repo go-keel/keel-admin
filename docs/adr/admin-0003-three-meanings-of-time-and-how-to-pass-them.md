@@ -45,7 +45,7 @@ Five accompanying rules:
    the page);
 4. **the business time zone has a configured default that the context may override per tab**: the server's
    `sys.business_time_zone` is required, and startup fails if it is missing or not recognized. An admin whose context
-   (`GLOSSARY.md`; a site, a country) has its own zone maps it in `businessTimeZone(context)` (`web/src/features.ts`);
+   (`GLOSSARY.md`; a site, a country) has its own zone maps it in `businessTimeZone(context, data)` (`web/src/features.ts`);
    each browser tab then uses its context's zone and sends it with every request in the `X-Business-Time-Zone`
    header, and the server converts that request's business days in it (`timefmt.BusinessZone(ctx)`), using the default
    when the header is absent or not a known zone. In the frontend the tab's business time zone labels fixed filters,

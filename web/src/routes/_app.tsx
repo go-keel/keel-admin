@@ -14,10 +14,11 @@ import { ServerError } from '@/components/exception';
 import { ShellNavProvider } from '@/components/shell-nav-context';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { type ContextData, loadContextData } from '@/features';
 import { useCurrentContext } from '@/hooks/use-current-context';
 import { useProfile } from '@/hooks/use-profile';
 import { isSessionKilled } from '@/lib/api';
-import { contextOf, contextSearch } from '@/lib/context';
+import { contextDataQuery, contextOf, contextSearch } from '@/lib/context';
 import type { Profile } from '@/lib/perm';
 import { profileQueryOptions, systemInfoQueryOptions } from '@/lib/query';
 import { gateTarget } from '@/lib/route-meta';
@@ -46,11 +47,6 @@ import { shell } from '@/shell';
 export const Route = createFileRoute('/_app')({
   ...contextSearch,
   beforeLoad: async ({ context, location, matches, preload }) => {
-    // Before any page below loads: reads outside React and every request (lib/api.ts) use the new context's business
-    // time zone from the first fetch on. A preload is not a navigation and changes nothing.
-    if (!preload) {
-      syncBusinessTimeZone(contextOf(location.search).businessTimeZone);
-    }
     // The identity does not hold (one of the session-invalid reasons): sign in again and come back.
     const toLoginOrRethrow = (error: unknown): never => {
       if (isSessionKilled(error)) {
@@ -59,12 +55,19 @@ export const Route = createFileRoute('/_app')({
       throw error;
     };
     let profile: Profile;
+    let data: ContextData | undefined;
     try {
-      const [p, systemInfo] = await Promise.all([
+      // The derived repo's context data (web/src/features.ts) comes with the profile, so the gate below judges pages
+      // with it, never with a guess made before it arrived.
+      const [p, systemInfo, d] = await Promise.all([
         context.queryClient.ensureQueryData(profileQueryOptions),
         context.queryClient.ensureQueryData(systemInfoQueryOptions),
+        loadContextData
+          ? context.queryClient.ensureQueryData(contextDataQuery)
+          : undefined,
       ]);
       profile = p;
+      data = d;
       // Seed the server default business time zone; calling it again is a no-op and never overwrites the one the
       // URL's context maps to.
       if (systemInfo.businessTimeZone) {
@@ -74,9 +77,13 @@ export const Route = createFileRoute('/_app')({
       toLoginOrRethrow(error);
       throw error;
     }
+    const current = contextOf(location.search, data);
+    // Before any page below loads: reads outside React and every request (lib/api.ts) use the new context's business
+    // time zone from the first fetch on. A preload is not a navigation and changes nothing.
+    if (!preload) syncBusinessTimeZone(current.businessTimeZone);
     const target = gateTarget(
       profile,
-      contextOf(location.search).availableFeatures,
+      current.availableFeatures,
       location.pathname,
       matches.map((match) => match.staticData),
     );
@@ -90,7 +97,7 @@ export const Route = createFileRoute('/_app')({
     if (target) {
       throw redirect({
         to: target,
-        search: contextOf(location.search).context,
+        search: current.context,
       });
     }
   },

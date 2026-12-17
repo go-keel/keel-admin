@@ -35,8 +35,8 @@ must not be mixed up: **deploy time** (`sys.*` in `configs/app.yaml`, effective 
 the display time zone, so deploying for another region changes only this one value, with no frontend rebuild.
 
 - **A context may override it per tab.** An admin whose context (`GLOSSARY.md`; a site, a country) has its own zone
-  maps it in `businessTimeZone(context)` in `web/src/features.ts` (assembly seam; `undefined` keeps the default). It
-  follows the URL like the available features (docs/admin/pages.md, "Page availability"): a switch changes the zone in
+  maps it in `businessTimeZone(context, data)` in `web/src/features.ts` (assembly seam; `undefined` keeps the
+  default). It follows the URL like the available features (docs/admin/pages.md, "Page availability"): a switch changes the zone in
   the same render as the page, and two tabs may each work in their own.
 - **The tab's zone travels with every request** in the `X-Business-Time-Zone` header (sent only when the context
   names one). The kernel puts the request's zone into the context, the header's when it is a known zone, else the

@@ -426,6 +426,11 @@ What the operator works on now, such as a site, a tenant or a country, carried i
 switcher.
 _Avoid_: scope (data scope is a permission term), workspace
 
+**Context data**:
+What the signed-in user's contexts map from, such as the sites they may see with each one's features and zone, loaded
+once per sign-in beside the profile (`loadContextData` in `web/src/features.ts`) and kept until logout.
+_Avoid_: bootstrap data, preload
+
 **Browser tab**:
 A tab at the top of the browser window. Write it in full, as in "open in a new browser tab".
 _Avoid_: writing just "tab" or "new tab" for it
