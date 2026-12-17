@@ -3,6 +3,28 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-17 · 4
+
+**What changed.** The business time zone is per request: `sys.business_time_zone` is the default, and a browser tab
+whose context maps to its own zone (`businessTimeZone(context)` in `web/src/features.ts`) sends it with every request
+in the `X-Business-Time-Zone` header. The kernel puts the request's zone into the context (`internal/core/middleware`,
+link `business-zone`; also inside `kernel.RequirePrincipal` for raw routes), and handlers read it with
+`timefmt.BusinessZone(ctx)` (`internal/core/timefmt`). ADR admin-0003 rule 4, `GLOSSARY.md` "Business time zone",
+`docs/admin/shell.md`, `api-endpoint.md`, `assembly.md` and `raw-http.md` describe it. The notice example converts
+with the request's zone, so `NewNoticeService` no longer takes a zone.
+
+**Why.** A switch already changed the business time zone in the frontend, but the server still converted business
+days in the configured zone, so a filter labelled with a site's zone was cut at another zone's midnight.
+
+**How to apply.**
+
+1. Take the kernel, `GLOSSARY.md`, `docs/admin/` and `docs/adr/` with `make sync-upstream`, then run `make all`.
+2. In your handlers, convert business days with `timefmt.ParseDateRange(from, to, timefmt.BusinessZone(ctx))` (raw
+   routes behind `kernel.RequirePrincipal`: `timefmt.BusinessZone(r.Context())`), and drop the `kernel.BusinessZone`
+   you passed into services for it. Keep `kernel.BusinessZone` only for work outside a request (tasks, cron jobs).
+3. If you deleted the notice example, nothing else changes; otherwise update its `NewNoticeService` call in
+   `cmd/<app>/di.go`.
+
 ## 2026-12-17 · 3
 
 **What changed.** The context a header switcher selects (a site, a tenant) now lives in the URL, and the available

@@ -158,7 +158,7 @@ YAML, HTML or JSON: `app.name`, `app.domain` and the database names in the two `
 the session cookie name `cookie_name` (`keel_session`) in `configs/config.yaml`, the `<title>` in `web/index.html`, and
 `name` and `description` in `web/package.json` still carry keel-admin's own name; also replace `web/public/logo.svg` (Keel's icon; the new SVG needs a `<title>` or `role="img"` with an `aria-label`, or
 `pnpm lint` reports `lint/a11y/noSvgWithoutTitle`),
-and set `sys.business_time_zone` in `configs/app.yaml` to the IANA time zone your business counts days in. Database
+and set `sys.business_time_zone` in `configs/app.yaml` to the IANA time zone your business counts days in by default. Database
 names go into database connections and the application name into logs and traces; left unchanged, your service still
 calls itself keel-admin at runtime; miss the dev example, and a local override copied from it changes the database names
 back. The title and introduction of `GLOSSARY.md` outside the segments still describe the template; rewrite them for

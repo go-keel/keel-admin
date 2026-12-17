@@ -36,11 +36,11 @@ message Sys {
   Lockout lockout = 5;
   // Required, so the rule on aes_key runs even when the otp node is missing.
   Otp     otp     = 6 [(buf.validate.field).required = true];
-  // Business time zone: the time zone in which a business "day" is counted, an IANA name (such as Asia/Shanghai).
-  // Required: splitting business days by UTC when it is missing would shift filters and totals by hours without any
-  // error. An unrecognized name fails startup too (sys.business-zone-invalid). The server converts business days to
-  // instants by it, and after login sends it to the frontend through /v1/sys/meta/system-info to label filters (see
-  // ADR admin-0003).
+  // Default business time zone: the time zone in which a business "day" is counted, an IANA name (such as
+  // Asia/Shanghai). Required: splitting business days by UTC when it is missing would shift filters and totals by hours
+  // without any error. An unrecognized name fails startup too (sys.business-zone-invalid). A request converts business
+  // days in it unless its browser tab's context names another zone (X-Business-Time-Zone); after login it is sent to
+  // the frontend through /v1/sys/meta/system-info (see ADR admin-0003).
   string business_time_zone = 7 [(buf.validate.field).required = true];
 }
 

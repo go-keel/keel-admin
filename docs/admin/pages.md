@@ -204,8 +204,8 @@ two: the hidden file input (choosing an avatar image) and the table's column-wid
   `docs/admin/api-endpoint.md` "Passing time: meaning first"): a date is `YYYY-MM-DD`, an instant is a UTC RFC3339
   string, a time of day is `HH:mm` (`HH:mm:ss` with seconds), and a range is `{ from, to }`; a time range's end is
   already pushed one second later to make it half-open, so the page does no conversion. **`zone="business"` reads,
-  writes and labels in the business time zone from system settings and does not follow the header switch**; without
-  it, instant controls use the header's display time zone, date controls are calendar dates (no time zone label) and
+  writes and labels in the tab's business time zone (docs/admin/shell.md) and does not follow the header
+  switch**; without it, instant controls use the header's display time zone, date controls are calendar dates (no time zone label) and
   time-of-day controls show no label. Put a fixed width directly in `className`.
 - **One-time code inputs always use the kernel's `OtpInput`** (`OtpField` already contains it): browsers and
   1Password recognise a code field by its `autocomplete="one-time-code"`, and it accepts only 6 digits; a hand-written
@@ -256,7 +256,7 @@ same digits are different instants in different time zones, and the header dropd
 Repeating the suffix on every row of a column is redundant, but without it, a screenshot sent to a colleague, or your
 own view the next day, cannot tell whose midnight it is. By default it follows the header's display time zone; an
 instant that only makes sense in the business time zone (a send time scheduled in the business time zone, a business
-day's cutoff) gets `zone="business"`, which pins it to the business time zone from system settings regardless of the
-header switch. **Switching the display time zone does not refetch data**: the server always returns UTC, so the change
+day's cutoff) gets `zone="business"`, which pins it to the tab's business time zone (docs/admin/shell.md) regardless
+of the header switch. **Switching the display time zone does not refetch data**: the server always returns UTC, so the change
 is only a re-render. How time is passed (instant / business day / calendar date) is in `docs/admin/api-endpoint.md`
 "Passing time: meaning first".

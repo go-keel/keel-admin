@@ -94,11 +94,11 @@ type Sys struct {
 	Lockout      *Lockout `protobuf:"bytes,5,opt,name=lockout,proto3" json:"lockout,omitempty"`
 	// Required, so the rule on aes_key runs even when the otp node is missing.
 	Otp *Otp `protobuf:"bytes,6,opt,name=otp,proto3" json:"otp,omitempty"`
-	// Business time zone: the time zone in which a business "day" is counted, an IANA name (such as Asia/Shanghai).
-	// Required: splitting business days by UTC when it is missing would shift filters and totals by hours without any
-	// error. An unrecognized name fails startup too (sys.business-zone-invalid). The server converts business days to
-	// instants by it, and after login sends it to the frontend through /v1/sys/meta/system-info to label filters (see
-	// ADR admin-0003).
+	// Default business time zone: the time zone in which a business "day" is counted, an IANA name (such as
+	// Asia/Shanghai). Required: splitting business days by UTC when it is missing would shift filters and totals by hours
+	// without any error. An unrecognized name fails startup too (sys.business-zone-invalid). A request converts business
+	// days in it unless its browser tab's context names another zone (X-Business-Time-Zone); after login it is sent to
+	// the frontend through /v1/sys/meta/system-info (see ADR admin-0003).
 	BusinessTimeZone string `protobuf:"bytes,7,opt,name=business_time_zone,json=businessTimeZone,proto3" json:"business_time_zone,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache

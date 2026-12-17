@@ -76,7 +76,7 @@ func wireApp(bootstrap *kconfig.Dynamic[conf.Bootstrap]) (*keel.App, func(), err
 	// writes sys_* tables directly).
 	noticeRepo := ndata.NewNoticeRepo(ndata.NewData(bizDB))
 	noticeUseCase := nbiz.NewNoticeUseCase(noticeRepo, kernel.Scope, kernel.GrantRevoker)
-	noticeService := nsvc.NewNoticeService(noticeUseCase, kernel.RefRepo, kernel.BusinessZone)
+	noticeService := nsvc.NewNoticeService(noticeUseCase, kernel.RefRepo)
 	noticeCategoryService := nsvc.NewNoticeCategoryService(noticeUseCase)
 
 	// The business area as the kernel sees it: the business domains and every module's declarations, HTTP services

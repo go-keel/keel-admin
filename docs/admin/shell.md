@@ -28,16 +28,24 @@ must not be mixed up: **deploy time** (`sys.*` in `configs/app.yaml`, effective 
 - Both brand paths are under `/v1/`: the server's raw routes all go under `/v1/`, and the root belongs to the SPA
   (`docs/admin/raw-http.md`).
 
-## Business time zone (deploy time)
+## Business time zone (deploy time, per tab)
 
-`sys.business_time_zone` (an IANA name) is the time zone a business day is counted in, and it is **required**. The
-server converts business days to instants with it and, after login, sends it to the frontend through
-`/v1/sys/meta/system-info` to label pinned filters. It is also the last fallback for the display time zone, so
-deploying for another region changes only this one value, with no frontend rebuild. An admin whose context
-(`GLOSSARY.md`; a country, a site) has its own business time zone maps it in `businessTimeZone(context)` in
-`web/src/features.ts` (assembly seam; `undefined` keeps the server's). It follows the URL like the available features
-(docs/admin/pages.md, "Page availability"): a switch changes the zone in the same render as the page, per tab. The three meanings of time
-are in `GLOSSARY.md` and `docs/adr/admin-0003-three-meanings-of-time-and-how-to-pass-them.md`.
+`sys.business_time_zone` (an IANA name) is the **default** time zone a business day is counted in, and it is
+**required**; after login the frontend gets it through `/v1/sys/meta/system-info`. It is also the last fallback for
+the display time zone, so deploying for another region changes only this one value, with no frontend rebuild.
+
+- **A context may override it per tab.** An admin whose context (`GLOSSARY.md`; a site, a country) has its own zone
+  maps it in `businessTimeZone(context)` in `web/src/features.ts` (assembly seam; `undefined` keeps the default). It
+  follows the URL like the available features (docs/admin/pages.md, "Page availability"): a switch changes the zone in
+  the same render as the page, and two tabs may each work in their own.
+- **The tab's zone travels with every request** in the `X-Business-Time-Zone` header (sent only when the context
+  names one). The kernel puts the request's zone into the context, the header's when it is a known zone, else the
+  default, and the server converts business days with `timefmt.BusinessZone(ctx)` (docs/admin/api-endpoint.md). Never
+  set the header yourself, and never convert with a zone fixed at startup: work outside a request (a task, a cron job)
+  uses `kernel.BusinessZone`, the default.
+
+The three meanings of time are in `GLOSSARY.md` and
+`docs/adr/admin-0003-three-meanings-of-time-and-how-to-pass-them.md`.
 
 ## Shell switches: four tri-state axes (build time, `web/src/shell.ts`)
 

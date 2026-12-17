@@ -4,7 +4,6 @@ package service
 
 import (
 	"context"
-	"time"
 
 	v1 "github.com/go-keel/keel-admin/admin_api/admin_app/v1"
 	"github.com/go-keel/keel-admin/internal/biz"
@@ -19,13 +18,11 @@ type NoticeService struct {
 	v1.UnsafeNoticeServiceServer
 	uc    *biz.NoticeUseCase
 	names NameResolver
-	// Business time zone: business-day filters on the creation time convert to instants by it (ADR admin-0003).
-	businessZone *time.Location
 }
 
 // NewNoticeService builds the notice service handler.
-func NewNoticeService(uc *biz.NoticeUseCase, names NameResolver, businessZone *time.Location) *NoticeService {
-	return &NoticeService{uc: uc, names: names, businessZone: businessZone}
+func NewNoticeService(uc *biz.NoticeUseCase, names NameResolver) *NoticeService {
+	return &NoticeService{uc: uc, names: names}
 }
 
 func (s *NoticeService) ListNotice(ctx context.Context, req *v1.ListNoticeRequest) (*v1.ListNoticeReply, error) {
@@ -33,7 +30,8 @@ func (s *NoticeService) ListNotice(ctx context.Context, req *v1.ListNoticeReques
 	if err != nil {
 		return nil, err
 	}
-	from, to, err := timefmt.ParseDateRange(req.GetCreatedFromDate(), req.GetCreatedToDate(), s.businessZone)
+	// Business days on the creation time convert in the request's business time zone (ADR admin-0003).
+	from, to, err := timefmt.ParseDateRange(req.GetCreatedFromDate(), req.GetCreatedToDate(), timefmt.BusinessZone(ctx))
 	if err != nil {
 		return nil, err
 	}

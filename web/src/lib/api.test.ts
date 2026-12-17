@@ -84,6 +84,19 @@ describe('header injection', () => {
     expect(off.get('X-Preview-Roles')).toBeNull();
   });
 
+  it("sends the context's business time zone only when the context has one", async () => {
+    const { syncBusinessTimeZone } = await import('./timezone');
+    const none = new Headers();
+    applyRequestHeaders(none);
+    expect(none.get('X-Business-Time-Zone')).toBeNull(); // the server's default applies
+
+    syncBusinessTimeZone('Asia/Bangkok');
+    const set = new Headers();
+    applyRequestHeaders(set);
+    expect(set.get('X-Business-Time-Zone')).toBe('Asia/Bangkok');
+    syncBusinessTimeZone(undefined);
+  });
+
   it('never injects Authorization: the session token is in an httpOnly cookie', () => {
     const headers = new Headers();
     applyRequestHeaders(headers);

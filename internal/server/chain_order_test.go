@@ -75,7 +75,7 @@ func (fakeAuditRecorder) Record(context.Context, audit.Entry) {}
 // buildTestChain runs the kernel's insertion with the use cases replaced by test doubles.
 func buildTestChain(resolver amw.PrincipalResolver) *mw.Chain {
 	chain := mw.Default(nil)
-	insertKernelMiddleware(chain, resolver, fakeStepUp{}, fakeAuditRecorder{}, sentinel.NewGroup())
+	insertKernelMiddleware(chain, resolver, fakeStepUp{}, fakeAuditRecorder{}, time.UTC, sentinel.NewGroup())
 	return chain
 }
 

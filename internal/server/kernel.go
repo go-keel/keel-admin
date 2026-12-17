@@ -31,7 +31,9 @@ type Kernel struct {
 	Scope perm.ScopeResolver
 	// GrantRevoker clears the explicit grants of a deleted business instance (perm.GrantRevoker).
 	GrantRevoker perm.GrantRevoker
-	// BusinessZone is sys.business_time_zone, loaded.
+	// BusinessZone is sys.business_time_zone, loaded: the default business time zone. A handler uses the request's,
+	// timefmt.BusinessZone(ctx), which a browser tab may set to its context's zone; this one is for work outside a
+	// request (tasks, cron jobs).
 	BusinessZone *time.Location
 	// Brand is sys.brand.
 	Brand *conf.Brand
@@ -121,26 +123,28 @@ func NewKernel(config *kconfig.Config, sysConf *conf.Sys, adminDB *kdb.DB, redis
 }
 
 // Middleware puts the kernel's links into a chain built by mw.Default: principal (verified claims → principal),
-// authz (permission-code bindings and step-up) and audit right after the validate slot, so after the authentication
-// slot; locale right after metadata; sentinel (biz errors → typed API errors: the kernel's mappings, then each
-// module's Errors) last. Your own middleware goes in afterwards, before or after the named links "principal", "authz"
-// and "audit".
+// authz (permission-code bindings and step-up), audit and business-zone (the request's business time zone,
+// timefmt.BusinessZone) right after the validate slot, so after the authentication slot; locale right after metadata;
+// sentinel (biz errors → typed API errors: the kernel's mappings, then each module's Errors) last. Your own middleware
+// goes in afterwards, before or after the named links "principal", "authz", "audit" and "business-zone".
 func (k *Kernel) Middleware(chain *mw.Chain, business Business) {
-	insertKernelMiddleware(chain, k.authUC, k.otpUC, k.audit, business.errorSentinel())
+	insertKernelMiddleware(chain, k.authUC, k.otpUC, k.audit, k.BusinessZone, business.errorSentinel())
 }
 
 // RequirePrincipal wraps a raw route registered with sc.RequireLogin() so its handler reads the principal with
-// perm.Current, as a contract endpoint does (amw.RequirePrincipal). di.go passes it to the business area's
-// stream register: docs/admin/raw-http.md.
+// perm.Current and the request's business time zone with timefmt.BusinessZone, as a contract endpoint does
+// (amw.RequirePrincipal, amw.BusinessZoneHTTP). di.go passes it to the business area's stream register:
+// docs/admin/raw-http.md.
 func (k *Kernel) RequirePrincipal(h http.Handler) http.Handler {
-	return amw.RequirePrincipal(k.authUC)(h)
+	return amw.RequirePrincipal(k.authUC)(amw.BusinessZoneHTTP(k.BusinessZone)(h))
 }
 
 // insertKernelMiddleware takes interfaces, so the chain order test runs the real insertion with test doubles.
-func insertKernelMiddleware(chain *mw.Chain, resolver amw.PrincipalResolver, stepUp amw.StepUpVerifier, rec audit.Recorder, sg *sentinel.Group) {
+func insertKernelMiddleware(chain *mw.Chain, resolver amw.PrincipalResolver, stepUp amw.StepUpVerifier, rec audit.Recorder, zone *time.Location, sg *sentinel.Group) {
 	chain.InsertAfter(mw.SlotValidate, amw.Principal(resolver), "principal")
 	chain.InsertAfter("principal", amw.Authz(stepUp), "authz")
 	chain.InsertAfter("authz", amw.Audit(rec), "audit")
+	chain.InsertAfter("audit", amw.BusinessZone(zone), "business-zone")
 	mw.WithLocale(chain, i18n.NewBundle())
 	mw.WithSentinel(chain, sg)
 }

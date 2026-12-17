@@ -313,9 +313,9 @@ is fetched.
 _Avoid_: calling it the "display time zone"
 
 **Business time zone**:
-The time zone in which a business "day" is counted; one value for the whole system, configured on the server and sent
-after login, independent of who is logged in. It also serves as the default display time zone when the browser's
-location is not recognized.
+The time zone in which a business "day" is counted: a default configured on the server (`sys.business_time_zone`),
+which the current context (a site, a country) may override per browser tab; the tab sends it with each request. It
+also serves as the default display time zone when the browser's location is not recognized.
 _Avoid_: system time zone, server time zone (that is the time zone of a machine or database connection, not a
 business rule)
 
@@ -422,7 +422,8 @@ _Avoid_: context, capabilities
 
 **Context**:
 What the operator works on now, such as a site, a tenant or a country, carried in the URL's context parameters
-(`contextParams` in `web/src/features.ts`) so each browser tab has its own. Chosen in the derived repo's header switcher.
+(`contextParams` in `web/src/features.ts`) so each browser tab has its own. Chosen in the derived repo's header
+switcher.
 _Avoid_: scope (data scope is a permission term), workspace
 
 **Browser tab**:

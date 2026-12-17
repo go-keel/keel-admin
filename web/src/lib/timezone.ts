@@ -94,8 +94,9 @@ export const setDefaultBusinessTimeZone = (zone: TimeZoneId) => {
 
 /**
  * Called by the authenticated shell (routes/_app.tsx) with the current context's business time zone (lib/context.ts,
- * already accepted) whenever it changes, so reads outside React (`getBusinessTimeZone`, the display time zone's
- * fallback) follow the context too; components read it from the context in render. Derived repos never call it: they
+ * already accepted) on every navigation, before the pages below load, so reads outside React (`getBusinessTimeZone`,
+ * the display time zone's fallback) and every request (lib/api.ts) follow the context too; components read it from the
+ * context in render. Derived repos never call it: they
  * switch the context (`useSwitchContext`).
  */
 export const syncBusinessTimeZone = (zone: TimeZoneId | undefined) => {
@@ -104,6 +105,13 @@ export const syncBusinessTimeZone = (zone: TimeZoneId | undefined) => {
   derivedTimeZone = undefined;
   for (const listener of listeners) listener();
 };
+
+/**
+ * The business time zone the current context maps to, or `undefined` when it maps to none and the server's default
+ * applies. Sent with every request (lib/api.ts) so the server converts business days the same way.
+ */
+export const getContextBusinessTimeZone = (): TimeZoneId | undefined =>
+  businessTimeZoneOverride;
 
 /** The server's business time zone alone, or UTC; `useBusinessTimeZone` uses it when the context maps to none. */
 export const getServerBusinessTimeZone = (): TimeZoneId =>

@@ -21,7 +21,8 @@ request with no principal never reaches the handler; the wrapper answers it as t
 the same structured error format (`401 UNAUTHENTICATED`, `401 SESSION_EXPIRED`, `500`, and `403` for the OTP binding
 flow's bind-scope token). Never resolve the principal another way: a second copy of the rule drifts from the kernel's.
 Raw routes run the chain's locale link, so these answers, like the handler's own text, follow the request's
-language.
+language. The same wrapper gives the handler the request's business time zone, `timefmt.BusinessZone(r.Context())`,
+for a download filtered by business days.
 
 A raw route writes no audit record, and the kernel gives it no way to: the audit log records write operations, and
 management writes always go through contract endpoints, so a raw route (a download, a stream) has nothing to record.

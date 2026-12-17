@@ -81,9 +81,11 @@ Decide what a time value means before deciding how to pass it (terms in `GLOSSAR
   `<field>_to_at`. The UI shows both ends as inclusive; the conversion is done once in `web/src/lib/time-range.ts`,
   never in a page.
 - **A business day** and **a calendar date** are passed only as `YYYY-MM-DD`. A range includes both ends, with
-  parameters named `<field>_from_date` / `<field>_to_date`. A business day is converted by the server using
-  `sys.business_time_zone`.
-- Parse with `ParseInstantRange` / `ParseDateRange` from `internal/core/timefmt`. The backend never converts an
+  parameters named `<field>_from_date` / `<field>_to_date`. A business day is converted by the server in the request's
+  business time zone, `timefmt.BusinessZone(ctx)`: the configured `sys.business_time_zone`, unless the browser tab's
+  context names another (docs/admin/shell.md, "Business time zone").
+- Parse with `ParseInstantRange` / `ParseDateRange(from, to, timefmt.BusinessZone(ctx))` from `internal/core/timefmt`;
+  never pass a zone the handler was built with. The backend never converts an
   instant to a display time zone ahead of time: the display time zone is the viewer's choice in the header.
 - The process, the database connection and the session time zone are always UTC.
 - Switching the display time zone does not refetch data.

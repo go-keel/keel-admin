@@ -5,6 +5,7 @@ import type { ErrorReason } from '@/generated/error-reason';
 import type { paths } from '@/generated/openapi';
 import { getLocale } from './locale';
 import { getPreview } from './preview';
+import { getContextBusinessTimeZone } from './timezone';
 
 /**
  * Error-handling convention for endpoints (the keel / kratos standard response).
@@ -112,6 +113,10 @@ export function applyRequestHeaders(headers: Headers): void {
   // permission view. The backend ignores this header from non-root users, so it opens no escalation path.
   const preview = getPreview();
   if (preview) headers.set('X-Preview-Roles', preview.ids);
+  // The business time zone of this tab's context, so the server converts business days in it; without one the server
+  // uses its configured default (ADR admin-0003).
+  const zone = getContextBusinessTimeZone();
+  if (zone) headers.set('X-Business-Time-Zone', zone);
 }
 
 /**

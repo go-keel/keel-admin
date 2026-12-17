@@ -6,7 +6,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -46,6 +46,11 @@ import { shell } from '@/shell';
 export const Route = createFileRoute('/_app')({
   ...contextSearch,
   beforeLoad: async ({ context, location, matches, preload }) => {
+    // Before any page below loads: reads outside React and every request (lib/api.ts) use the new context's business
+    // time zone from the first fetch on. A preload is not a navigation and changes nothing.
+    if (!preload) {
+      syncBusinessTimeZone(contextOf(location.search).businessTimeZone);
+    }
     // The identity does not hold (one of the session-invalid reasons): sign in again and come back.
     const toLoginOrRethrow = (error: unknown): never => {
       if (isSessionKilled(error)) {
@@ -101,10 +106,6 @@ function AppShell() {
     reloadIfUpdatePending(pathname);
   }, [pathname]);
   const stays = useCurrentPageGate();
-  // Components follow the URL's business time zone in render (useBusinessTimeZone); this keeps reads outside React in
-  // step before the browser paints.
-  const zone = useCurrentContext().businessTimeZone;
-  useLayoutEffect(() => syncBusinessTimeZone(zone), [zone]);
 
   return (
     <ShellNavProvider
