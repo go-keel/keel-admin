@@ -36,24 +36,35 @@ let selectedTimeZone: TimeZoneId | undefined;
 let derivedTimeZone: TimeZoneId | undefined;
 // The server-supplied business time zone (configs/app.yaml sys.business_time_zone); written by routes/_app.tsx.
 let defaultBusinessTimeZone: TimeZoneId | undefined;
-// Optional runtime override written by a derived repo (e.g. when switching country, site or tenant).
+// The business time zone of the URL's context, kept in step by the shell (syncBusinessTimeZone).
 let businessTimeZoneOverride: TimeZoneId | undefined;
 
 const effectiveBusinessTimeZone = (): TimeZoneId | undefined =>
   businessTimeZoneOverride ?? defaultBusinessTimeZone;
 
-const adoptBusinessTimeZone = (zone: TimeZoneId): boolean => {
+const rejectedBusinessTimeZones = new Set<TimeZoneId>();
+
+/**
+ * The business time zone if Intl accepts it, else `undefined` (warned once per zone). An accepted zone not in the
+ * dropdown is added, otherwise the current value shows blank there; a registered one keeps the display name and
+ * abbreviation the derived repo gave it.
+ */
+export const acceptBusinessTimeZone = (
+  zone: TimeZoneId,
+): TimeZoneId | undefined => {
+  if (registry.has(zone)) return zone;
+  if (rejectedBusinessTimeZones.has(zone)) return undefined;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });
   } catch {
+    rejectedBusinessTimeZones.add(zone);
     console.warn(
       `[timezone] business time zone ${zone} is not accepted by Intl; the display time zone does not follow it`,
     );
-    return false;
+    return undefined;
   }
-  if (!registry.has(zone))
-    registry.set(zone, { id: zone, fallbackLabel: zone });
-  return true;
+  registry.set(zone, { id: zone, fallbackLabel: zone });
+  return zone;
 };
 
 // Registers extra IANA time zones; id must be a time zone the browser's Intl supports. Derived repos call this in
@@ -69,42 +80,37 @@ export const registerTimeZones = (...definitions: TimeZoneDefinition[]) => {
 
 /**
  * Called by the authenticated shell (routes/_app.tsx) when the server's `sys.business_time_zone` arrives. Sets the
- * fallback business time zone without overwriting a runtime value set by a derived repo via `setBusinessTimeZone`.
+ * fallback business time zone without overwriting the one the URL's context maps to.
  * If the zone is not in the dropdown it is added, otherwise the current value shows blank in the dropdown; a
  * registered one is not overwritten, so the display name and abbreviation the derived repo gave it are kept.
  */
 export const setDefaultBusinessTimeZone = (zone: TimeZoneId) => {
   if (zone === defaultBusinessTimeZone) return;
-  if (!adoptBusinessTimeZone(zone)) return;
+  if (!acceptBusinessTimeZone(zone)) return;
   defaultBusinessTimeZone = zone;
   derivedTimeZone = undefined;
   for (const listener of listeners) listener();
 };
 
 /**
- * Sets or clears the runtime business time zone. Derived repos with a context switcher (country, site, tenant) call
- * this when the active context changes so `zone="business"` components follow it; passing `undefined` clears the
- * override and falls back to the server's `sys.business_time_zone`. When nobody has chosen a display time zone and
- * the browser time zone is not recognised, the display time zone falls back to the active business time zone instead
- * of UTC. If the zone is not in the dropdown it is added without overwriting a registered entry.
+ * Called by the authenticated shell (routes/_app.tsx) with the current context's business time zone (lib/context.ts,
+ * already accepted) whenever it changes, so reads outside React (`getBusinessTimeZone`, the display time zone's
+ * fallback) follow the context too; components read it from the context in render. Derived repos never call it: they
+ * switch the context (`useSwitchContext`).
  */
-export const setBusinessTimeZone = (zone: TimeZoneId | undefined) => {
-  if (zone === undefined) {
-    if (businessTimeZoneOverride === undefined) return;
-    businessTimeZoneOverride = undefined;
-    derivedTimeZone = undefined;
-    for (const listener of listeners) listener();
-    return;
-  }
+export const syncBusinessTimeZone = (zone: TimeZoneId | undefined) => {
   if (zone === businessTimeZoneOverride) return;
-  if (!adoptBusinessTimeZone(zone)) return;
   businessTimeZoneOverride = zone;
   derivedTimeZone = undefined;
   for (const listener of listeners) listener();
 };
 
+/** The server's business time zone alone, or UTC; `useBusinessTimeZone` uses it when the context maps to none. */
+export const getServerBusinessTimeZone = (): TimeZoneId =>
+  defaultBusinessTimeZone ?? 'UTC';
+
 /**
- * Active business time zone: the derived repo's runtime override (`setBusinessTimeZone`), falling back to the
+ * Active business time zone: the one the URL's context maps to (`syncBusinessTimeZone`), falling back to the
  * server-supplied default (`setDefaultBusinessTimeZone`), or UTC when neither has been written or accepted by Intl.
  * Components read it through `useBusinessTimeZone`: a synchronous read that never suspends. It is not read from the
  * query cache; that copy only serves the shell's own fetching.

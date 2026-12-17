@@ -1,6 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { PermCode } from '@/generated/perm-code';
-import type { AvailableFeatures } from './availability';
+import type { AvailableFeatures } from './context';
 import { has, type Profile } from './perm';
 
 /**
@@ -16,7 +16,7 @@ declare module '@tanstack/react-router' {
     perm?: PermCode;
     /** root-only route (RootOnly in the backend Bindings, no permission code applies) */
     root?: boolean;
-    /** Feature this layer needs among the available features (lib/availability.ts); omitted = always available */
+    /** Feature this layer needs among the available features (lib/context.ts); omitted = always available */
     requires?: string;
   }
 }
@@ -48,7 +48,7 @@ export const canEnter = (
 
 /**
  * Whether every layer's `requires` is among the available features; `null` features = no restriction. Independent of
- * permission and of root: a feature the current brand lacks is lacking for root too.
+ * permission and of root: a feature the current context lacks is lacking for root too.
  */
 export const isAvailable = (
   features: AvailableFeatures,

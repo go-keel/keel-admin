@@ -213,7 +213,7 @@ export type ListResponse<T> = {
 
 /**
  * The **list key** (see GLOSSARY.md "List key"): a value outside the URL that selects which data a list shows, such as
- * the brand chosen in the derived repo's header switcher. The derived repo owns the value; the list only puts it in the
+ * the site chosen in the derived repo's header switcher. The derived repo owns the value; the list only puts it in the
  * query key and hands it to `fetch`. One object gives both the read and the change notice, so the route's prefetch and
  * the page always read the same value (`useList` reads it with React's `useSyncExternalStore`).
  *
@@ -288,7 +288,7 @@ export function defineList<F extends ListFields, T>(
           key,
         ),
       // While filters or the page change the old rows stay until new ones arrive; rows of another list key never do,
-      // so a switch never shows the previous brand's data as the new one's.
+      // so a switch never shows the previous site's data as the new one's.
       placeholderData: (previous, previousQuery) =>
         !keyedBy || previousQuery?.queryKey[queryKey.length] === key
           ? keepPreviousData(previous)

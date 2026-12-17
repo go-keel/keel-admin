@@ -278,7 +278,7 @@ describe('list key (keyedBy) of defineList', () => {
 
   it('the value follows the prefix in the query key and is passed to fetch; it defaults to get()', async () => {
     const fetch = vi.fn(async () => ({ items: [], total: 0 }));
-    const key = makeKey('brandA');
+    const key = makeKey('siteA');
     const list = defineList({
       queryKey: ['t', 'keyed'],
       keyedBy: key,
@@ -286,22 +286,22 @@ describe('list key (keyedBy) of defineList', () => {
       fetch,
     });
     const opts = list.queryOptions({}, 1, 20);
-    expect(opts.queryKey).toEqual(['t', 'keyed', 'brandA', {}, 1, 20]);
+    expect(opts.queryKey).toEqual(['t', 'keyed', 'siteA', {}, 1, 20]);
     await (opts.queryFn as () => unknown)();
-    expect(fetch).toHaveBeenCalledWith(expect.anything(), 'brandA');
-    expect(list.queryOptions({}, 1, 20, 'brandB').queryKey[2]).toBe('brandB');
+    expect(fetch).toHaveBeenCalledWith(expect.anything(), 'siteA');
+    expect(list.queryOptions({}, 1, 20, 'siteB').queryKey[2]).toBe('siteB');
   });
 
   it('old rows stay as a placeholder for the same value only, never across a switch', () => {
     const list = defineList({
       queryKey: ['t', 'keyed'],
-      keyedBy: makeKey('brandA'),
+      keyedBy: makeKey('siteA'),
       fields: {},
       fetch: async () => ({ items: [], total: 0 }),
     });
-    const opts = list.queryOptions({}, 2, 20, 'brandB');
-    expect(placeholder(opts, ['t', 'keyed', 'brandB', {}, 1, 20])).toBe('rows');
-    expect(placeholder(opts, ['t', 'keyed', 'brandA', {}, 2, 20])).toBe(
+    const opts = list.queryOptions({}, 2, 20, 'siteB');
+    expect(placeholder(opts, ['t', 'keyed', 'siteB', {}, 1, 20])).toBe('rows');
+    expect(placeholder(opts, ['t', 'keyed', 'siteA', {}, 2, 20])).toBe(
       undefined,
     );
   });
@@ -323,12 +323,12 @@ describe('list key (keyedBy) of defineList', () => {
     await list.route.loader(args);
     expect(fetch).not.toHaveBeenCalled();
 
-    key.set('brandA');
+    key.set('siteA');
     expect('enabled' in list.queryOptions({}, 1, 20)).toBe(false);
     await list.route.loader(args);
     expect(fetch).toHaveBeenCalledWith(
       expect.objectContaining({ offset: 0, limit: DEFAULT_PAGE_SIZE }),
-      'brandA',
+      'siteA',
     );
   });
 });
@@ -380,9 +380,9 @@ describe('list state & lifecycle', () => {
     events.reduce(nextListState, state);
 
   it('first open: conditions from the URL, page 1, default page size', () => {
-    expect(initialListState(A, 'brandA')).toEqual({
+    expect(initialListState(A, 'siteA')).toEqual({
       applied: A,
-      listKey: 'brandA',
+      listKey: 'siteA',
       revision: 0,
       refetchTick: 0,
       page: 1,
@@ -434,7 +434,7 @@ describe('list state & lifecycle', () => {
 
   it('same URL reopened increments revision and refetchTick while keeping lastTotal for the active key', () => {
     const s = run(
-      initialListState(A, 'brandA'),
+      initialListState(A, 'siteA'),
       { type: 'pageChanged', page: 3 },
       { type: 'totalObserved', total: 42 },
       { type: 'reopened' },
@@ -447,20 +447,20 @@ describe('list state & lifecycle', () => {
 
   it('changing listKey clears lastTotal, shifts revision and resets page without bumping refetchTick', () => {
     const s = run(
-      initialListState(A, 'brandA'),
+      initialListState(A, 'siteA'),
       { type: 'pageChanged', page: 3 },
       { type: 'totalObserved', total: 42 },
-      { type: 'listKeyChanged', listKey: 'brandB' },
+      { type: 'listKeyChanged', listKey: 'siteB' },
     );
-    expect(s.listKey).toBe('brandB');
+    expect(s.listKey).toBe('siteB');
     expect(s.page).toBe(1);
     expect(s.revision).toBe(1);
     expect(s.refetchTick).toBe(0);
     expect(s.lastTotal).toBeUndefined();
     // Same listKey is a no-op so re-renders preserve state identity.
-    expect(
-      nextListState(s, { type: 'listKeyChanged', listKey: 'brandB' }),
-    ).toBe(s);
+    expect(nextListState(s, { type: 'listKeyChanged', listKey: 'siteB' })).toBe(
+      s,
+    );
   });
 
   it('resultSetKey tracks filters, listKey, and reopen revision, ignoring paging and time zone', () => {
@@ -469,7 +469,7 @@ describe('list state & lifecycle', () => {
       created: { type: 'dateRange' },
     };
     const key = (s: ListState) => resultSetKey(fields, s);
-    const base = initialListState(A, 'brandA');
+    const base = initialListState(A, 'siteA');
 
     expect(key(run(base, { type: 'pageChanged', page: 2 }))).toBe(key(base));
     expect(key(run(base, { type: 'pageSizeChanged', pageSize: 50 }))).toBe(
@@ -480,7 +480,7 @@ describe('list state & lifecycle', () => {
     );
     expect(key(run(base, { type: 'reopened' }))).not.toBe(key(base));
     expect(
-      key(run(base, { type: 'listKeyChanged', listKey: 'brandB' })),
+      key(run(base, { type: 'listKeyChanged', listKey: 'siteB' })),
     ).not.toBe(key(base));
 
     const empty = initialListState({});
@@ -511,7 +511,7 @@ describe('projectListView', () => {
   });
 
   it('retains lastTotal on same-key fetch error, and clears it after switching listKey', () => {
-    const withTotal = nextListState(initialListState({}, 'brandA'), {
+    const withTotal = nextListState(initialListState({}, 'siteA'), {
       type: 'totalObserved',
       total: 88,
     });
@@ -526,7 +526,7 @@ describe('projectListView', () => {
 
     const switched = nextListState(withTotal, {
       type: 'listKeyChanged',
-      listKey: 'brandB',
+      listKey: 'siteB',
     });
     const loadingNewKey = projectListView(keyedList, switched, {
       data: undefined,
@@ -542,7 +542,7 @@ describe('projectListView', () => {
   it('reports hasActiveFilters accurately from applied conditions', () => {
     const active = projectListView(
       keyedList,
-      initialListState({ keyword: 'alice' }, 'brandA'),
+      initialListState({ keyword: 'alice' }, 'siteA'),
       {
         data: { items: [], total: '0' },
         isError: false,

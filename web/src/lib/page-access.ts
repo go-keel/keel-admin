@@ -1,4 +1,4 @@
-import type { AvailableFeatures } from './availability';
+import type { AvailableFeatures } from './context';
 import type { Profile } from './perm';
 import { canOpen, type RouteLayers } from './route-meta';
 

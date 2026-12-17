@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { useCurrentContext } from '@/hooks/use-current-context';
 import {
-  getBusinessTimeZone,
+  getServerBusinessTimeZone,
   getTimeZone,
   subscribeTimeZone,
   type TimeZoneId,
@@ -10,17 +11,19 @@ export const useTimeZone = (): TimeZoneId =>
   useSyncExternalStore(subscribeTimeZone, getTimeZone, getTimeZone);
 
 /**
- * Business time zone: seeded from the server when entering the auth shell (routes/_app.tsx) and optionally updated at
- * runtime by a derived repo via `setBusinessTimeZone`. Read synchronously from the module, not by suspending on the
- * query cache: components that show times often appear only in tooltips and dialogs, so the cached copy is rarely
- * read, and once evicted while idle, the next read would suspend the whole page.
+ * Business time zone: the one the URL's context maps to (web/src/features.ts), else the server's, seeded when entering
+ * the auth shell (routes/_app.tsx). Read from the URL in the same render as the page, so a context switch never shows
+ * a page with the new context in the old zone. Not read by suspending on the query cache: components that show times
+ * often appear only in tooltips and dialogs, and once the cached copy is evicted the next read would suspend the page.
  */
-export const useBusinessTimeZone = (): TimeZoneId =>
-  useSyncExternalStore(
+export const useBusinessTimeZone = (): TimeZoneId => {
+  const server = useSyncExternalStore(
     subscribeTimeZone,
-    getBusinessTimeZone,
-    getBusinessTimeZone,
+    getServerBusinessTimeZone,
+    getServerBusinessTimeZone,
   );
+  return useCurrentContext().businessTimeZone ?? server;
+};
 
 /** Which time zone to read, write and display in: `display` is the header's display time zone (default), `business` is
  * the business time zone. */

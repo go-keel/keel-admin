@@ -132,36 +132,43 @@ upstream (`AGENTS.md`, "Ask before acting", point 6).
 
 ## Page availability
 
-Use it when one admin serves several things whose features differ, such as brands on different business systems, or
-one code base deployed both for many brands and for one: a page the user is permitted to open may still not apply to
+Use it when one admin serves several things whose features differ, such as sites on different business systems, or
+one code base deployed both for many sites and for one: a page the user is permitted to open may still not apply to
 what they are working on now. Availability (`GLOSSARY.md`) answers that, beside permission and independent of it.
 
 - **A page declares the feature it needs in its `staticData.requires`** (one string per layer, beside `perm`; a sub-view
   layer may declare its own, and every layer must hold). The condition sits on the page, never on a menu item, folder
   or group: a folder or group whose pages are all hidden disappears as it does for permission.
-- **The derived repo states the available features; the kernel only reads them.** At startup the shell takes
-  `initialAvailableFeatures()` from `web/src/features.ts` (assembly seam): a synchronous function returning the feature
-  names, or `null`, the baseline, for no restriction (an admin without this need changes nothing). Synchronous on
-  purpose, so a bookmark is judged at once: compute it from what you already have, typically your own configuration for
-  the brand last selected in your switcher in the header's `HeaderStart` slot. The names are yours; the kernel compares
-  strings only. Combine conditions ("A or B") into one name before setting it.
-- **A switch is one call, made where you change your own state**: `setAvailableFeatures(set)`
-  (`web/src/lib/availability.ts`) in the same handler that changes the brand, so both land in one render. If the new set
-  needs your backend, fetch it first and then change the brand and the set together. Nothing to wait for afterwards:
-  the shell decides the current page in that same render, and a page unavailable under the new set is not rendered
-  again, so its queries never fetch for the new context. Put the context in your own queries' keys (for example
-  `['app', 'orders', brand, …]`) instead of resetting them on a switch: the new key fetches fresh data and the old
+- **The context lives in the URL.** `contextParams` in `web/src/features.ts` (assembly seam) names the search parameters
+  that carry what the operator works on, such as `['site']` or `['country', 'site']`; empty, the baseline, for an admin
+  without this need. The shell keeps them on every navigation inside the admin and through `/403`, so each browser tab
+  has its own context, a reload keeps it, and a link opened in a new tab carries it. Never keep the selection in localStorage, which every
+  tab shares, nor in your own state beside the URL.
+- **The available features are a function of the context**: `availableFeatures(context)` in the same file returns the
+  feature names, or `null`, the baseline, for no restriction. The shell calls it on every navigation and render, so keep
+  it synchronous and pure: map the context with what you already have, typically your own configuration per site. A
+  missing or invalid value (a typed URL, an old bookmark, a site the user no longer sees) maps to your default. The
+  names are yours; the kernel compares strings only. Combine conditions ("A or B") into one name. If the set needs your
+  backend, fetch it before switching and read the stored result here.
+  A context with its own business time zone maps it the same way in `businessTimeZone(context)` (docs/admin/shell.md,
+  "Business time zone").
+- **A switch is one call**: `useSwitchContext()(next)` (`web/src/hooks/use-current-context.ts`) from your switcher in the
+  header's `HeaderStart` slot, typically `switchContext({ site })`. It is one navigation: the shell judges the current
+  page under the new context before rendering it and goes home if it is unavailable, so its queries never fetch for the
+  new context. Read it in your components with `useCurrentContext()` from the same file: the context and what it maps
+  to (`.context.site`, `.availableFeatures`, `.businessTimeZone`), never from a copy. Put it in your own queries' keys (for example
+  `['app', 'orders', site, …]`) instead of resetting them on a switch: the new key fetches fresh data and the old
   context's data is never shown. A paged list does it through its list definition's `keyedBy` (docs/admin/forms.md
   "List page URL and pagination").
 - **Unavailable means hidden and not entered**: the menu, "My Favorites", sub-view tabs (`subViewTabs`) and the
   workbench shortcuts leave the page out; favorites are only hidden, never removed, and come back as they were. Entering
   an unavailable page (a bookmark, a typed URL, or the features changing while on it) goes to the home page `/` with a
   short notice, not to `/403`: being unpermitted and being unavailable are different answers. Root is no exception: a
-  feature the current brand lacks is lacking for root too.
+  feature the current site lacks is lacking for root too.
 - **The home page must not declare `requires`**: it is where unavailable pages land, so the gate never sends it away;
   a `requires` there would only hide its menu entry.
 - **Display only, never a security boundary**: the backend still rejects calls by permission code, data scope and its
-  own checks. Different grants per brand (read-only on one, maintain on another) are data scope
+  own checks. Different grants per site (read-only on one, maintain on another) are data scope
   (`docs/admin/permission-model/scenarios.md`, S11); fold the result into the available features for display.
 - **Every list of entries to pages asks one question**: `const access = usePageAccess();` at the component's top level
   (it is a hook: never inside the `map` / `flatMap` callback), then `access.canOpen(path)` per entry (permitted and

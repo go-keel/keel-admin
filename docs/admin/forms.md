@@ -356,7 +356,7 @@ to write it: see "Confirming an action" below.
   whose data changes slowly and whose request is heavy may add `staleTime` (milliseconds): within that time the same
   data is reused without a new request; without it, every use refetches in the background. Queries that are not lists
   set the same option in their own `queryOptions`.
-- A list whose data depends on a value outside the URL, such as the brand chosen in your header switcher, adds
+- A list whose data depends on a value outside the URL, such as the site chosen in your header switcher, adds
   `keyedBy: { get, subscribe }` (`ListKey` in `web/src/lib/list.ts`), defined once beside that value and shared by
   every list that depends on it. `get` returns the value as a string, synchronously (`''` while not known: the list
   waits); `subscribe` registers a listener called whenever it may change, covering every source it derives from. The

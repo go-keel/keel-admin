@@ -3,6 +3,38 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-17 · 3
+
+**What changed.** The context a header switcher selects (a site, a tenant) now lives in the URL, and the available
+features are computed from it:
+
+- `web/src/features.ts` (assembly seam) declares `contextParams`, the search parameters that carry the context, and
+  `availableFeatures(context)` in place of `initialAvailableFeatures()`. The shell keeps the parameters on every
+  navigation inside the admin and through `/403` (`web/src/routes/_app.tsx`, `web/src/routes/403.tsx`).
+- `businessTimeZone(context)` in the same file maps the context to its business time zone; `setBusinessTimeZone` is
+  removed (`web/src/lib/timezone.ts`).
+- `setAvailableFeatures`, `getAvailableFeatures` and `subscribeAvailableFeatures` are removed. A switcher calls
+  `useSwitchContext()` and components read the context with `useCurrentContext()`
+  (`web/src/hooks/use-current-context.ts`); `web/src/lib/availability.ts` becomes `web/src/lib/context.ts`. `GLOSSARY.md`
+  defines **Context**.
+
+**Why.** Each browser tab needs its own context that survives a reload and goes along to a tab opened from a link.
+Storage cannot do both reliably, the URL does. A switch is now one navigation, so the shell judges the page under the
+new context before rendering it, and the business time zone changes in that same render, with no ordering between
+your state, the available features and the zone.
+
+**How to apply.**
+
+1. Take the frontend kernel, `GLOSSARY.md` and `docs/admin/` with `make sync-upstream`.
+2. In `web/src/features.ts`, keep the upstream shape: list your parameters in `contextParams` (`['site'] as const`)
+   and replace `initialAvailableFeatures()` with `availableFeatures(context)`, mapping a missing or invalid value to
+   your default. Add `businessTimeZone(context)` if your context has its own zone (else return `undefined`). An admin
+   without a switcher keeps `[]`, `null` and `undefined`. Import `AvailableFeatures` from `@/lib/context`.
+3. In your switcher, replace your own state, `setAvailableFeatures` and `setBusinessTimeZone` with
+   `useSwitchContext()({ site })`; read the current value with `useCurrentContext().context`. Delete the code that
+   stored the selection (sessionStorage, localStorage) and that applied a `?site=` link once.
+4. Follow `docs/admin/pages.md` "Page availability".
+
 ## 2026-12-17 · 2
 
 **What changed.** Three fixes in the frontend kernel:

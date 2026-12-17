@@ -6,7 +6,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { toast } from 'sonner';
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -14,14 +14,17 @@ import { ServerError } from '@/components/exception';
 import { ShellNavProvider } from '@/components/shell-nav-context';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAvailableFeatures } from '@/hooks/use-available-features';
+import { useCurrentContext } from '@/hooks/use-current-context';
 import { useProfile } from '@/hooks/use-profile';
 import { isSessionKilled } from '@/lib/api';
-import { getAvailableFeatures } from '@/lib/availability';
+import { contextOf, contextSearch } from '@/lib/context';
 import type { Profile } from '@/lib/perm';
 import { profileQueryOptions, systemInfoQueryOptions } from '@/lib/query';
 import { gateTarget } from '@/lib/route-meta';
-import { setDefaultBusinessTimeZone } from '@/lib/timezone';
+import {
+  setDefaultBusinessTimeZone,
+  syncBusinessTimeZone,
+} from '@/lib/timezone';
 import { reloadIfUpdatePending } from '@/lib/update';
 import { cn } from '@/lib/utils';
 import { shell } from '@/shell';
@@ -34,11 +37,14 @@ import { shell } from '@/shell';
  *      cannot be drawn nor permissions checked; this is the only place a failed request may fail the whole screen
  *      (docs/admin/errors.md, "A failed fetch affects only its block");
  *   2. Entry gate (`gateTarget`): the staticData of every route level the target URL matches is checked (the page level
- *      and the sub-view each check their own code) against the profile and the available features (lib/availability.ts,
- *      read synchronously); unpermitted goes to /403, permitted but unavailable to the home page with a short notice,
- *      and no loader sends anything. After entry the same rule runs at render (`useCurrentPageGate`).
+ *      and the sub-view each check their own code) against the profile and the available features of the URL's context
+ *      (lib/context.ts, read synchronously); unpermitted goes to /403, permitted but unavailable to the home page with
+ *      a short notice, and no loader sends anything. After entry the same rule runs at render (`useCurrentPageGate`).
+ * The context parameters (web/src/features.ts) are declared here and kept on every navigation below, so a tab keeps
+ * its context and links (opened in a new tab included) carry it.
  */
 export const Route = createFileRoute('/_app')({
+  ...contextSearch,
   beforeLoad: async ({ context, location, matches, preload }) => {
     // The identity does not hold (one of the session-invalid reasons): sign in again and come back.
     const toLoginOrRethrow = (error: unknown): never => {
@@ -54,8 +60,8 @@ export const Route = createFileRoute('/_app')({
         context.queryClient.ensureQueryData(systemInfoQueryOptions),
       ]);
       profile = p;
-      // Seed the server default business time zone; calling it again is a no-op and never overwrites a runtime value
-      // set by a derived repo via setBusinessTimeZone.
+      // Seed the server default business time zone; calling it again is a no-op and never overwrites the one the
+      // URL's context maps to.
       if (systemInfo.businessTimeZone) {
         setDefaultBusinessTimeZone(systemInfo.businessTimeZone);
       }
@@ -65,7 +71,7 @@ export const Route = createFileRoute('/_app')({
     }
     const target = gateTarget(
       profile,
-      getAvailableFeatures(),
+      contextOf(location.search).availableFeatures,
       location.pathname,
       matches.map((match) => match.staticData),
     );
@@ -74,7 +80,14 @@ export const Route = createFileRoute('/_app')({
       // replace: going Back would only land here again.
       throw redirect({ to: '/', replace: true });
     }
-    if (target) throw redirect({ to: target });
+    // /403 is outside the shell, where the context parameters are not kept: carry them, so leaving it keeps the
+    // context.
+    if (target) {
+      throw redirect({
+        to: target,
+        search: contextOf(location.search).context,
+      });
+    }
   },
   component: AppShell,
   pendingComponent: ShellSkeleton,
@@ -88,6 +101,10 @@ function AppShell() {
     reloadIfUpdatePending(pathname);
   }, [pathname]);
   const stays = useCurrentPageGate();
+  // Components follow the URL's business time zone in render (useBusinessTimeZone); this keeps reads outside React in
+  // step before the browser paints.
+  const zone = useCurrentContext().businessTimeZone;
+  useLayoutEffect(() => syncBusinessTimeZone(zone), [zone]);
 
   return (
     <ShellNavProvider
@@ -121,14 +138,14 @@ function AppShell() {
 
 /**
  * After entry the shell decides the current page again on every render, by the same rule as beforeLoad: when the
- * profile (refetched when the tab regains focus, permission-model/frontend.md §14) or the available features (set by
- * the derived repo on a switch) change so that the page may not stay, the shell stops rendering it in that same render,
- * then leaves for /403 or the home page. The page never renders under the new state, so its queries never fetch for
- * it. Not router.invalidate(): re-running beforeLoad would first re-run the leaving page's loaders.
+ * profile (refetched when the tab regains focus, permission-model/frontend.md §14) or the available features (the
+ * URL's context changes on a switch) change so that the page may not stay, the shell stops rendering it in that same
+ * render, then leaves for /403 or the home page. The page never renders under the new state, so its queries never
+ * fetch for it. Not router.invalidate(): re-running beforeLoad would first re-run the leaving page's loaders.
  */
 function useCurrentPageGate(): boolean {
   const profile = useProfile();
-  const features = useAvailableFeatures();
+  const { context, availableFeatures: features } = useCurrentContext();
   const router = useRouter();
   const matches = useRouterState({ select: (s) => s.matches });
   const target = gateTarget(
@@ -142,9 +159,9 @@ function useCurrentPageGate(): boolean {
       notifyUnavailable();
       void router.navigate({ to: '/', replace: true });
     } else if (target) {
-      void router.navigate({ to: target });
+      void router.navigate({ to: target, search: context });
     }
-  }, [target, router]);
+  }, [target, router, context]);
   return target === undefined;
 }
 

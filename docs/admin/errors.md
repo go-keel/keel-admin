@@ -93,7 +93,7 @@ retry; the rest of the page keeps showing and keeps working.** The trade-offs ar
   exception.
 - **The kernel's suspending reads only read data the shell prefetched and never evicts (`gcTime` infinite)**
   (`useProfile`): once the cache is evicted, the next read suspends the whole page. Other values the shell brings in
-  are written into a module and read synchronously (the business time zone through `setBusinessTimeZone` /
+  are written into a module and read synchronously (the business time zone through `setDefaultBusinessTimeZone` /
   `useBusinessTimeZone`).
 - **Only two whole-page failures remain**: frontend code throwing while rendering, and the authenticated shell
   failing to fetch the profile (for reasons other than an invalid session), which shows a full-screen "something went

@@ -23,7 +23,7 @@ export const favoritePaths = (profile: Profile | undefined): string[] =>
 
 /**
  * Filtering before render: items whose route was deleted (layersOf returns undefined), that lack permission or that
- * are unavailable (lib/availability.ts) are not shown. Only the display is filtered: the stored list is untouched, so an
+ * are unavailable (lib/context.ts) are not shown. Only the display is filtered: the stored list is untouched, so an
  * item comes back as it was once the page is permitted and available again.
  *
  * This step is required, not a safety net: the server deliberately does not check whether a favorited path exists

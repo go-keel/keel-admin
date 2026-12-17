@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { PermCode } from '@/generated/perm-code';
 import type { NavGroup, NavLeaf } from '@/nav';
-import type { AvailableFeatures } from './availability';
+import type { AvailableFeatures } from './context';
 import {
   buildMenu,
   FAVORITES_KEY,

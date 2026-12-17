@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { useAvailableFeatures } from '@/hooks/use-available-features';
+import { useCurrentContext } from '@/hooks/use-current-context';
 import { useProfile } from '@/hooks/use-profile';
 import { type PageAccess, pageAccess } from '@/lib/page-access';
 import { routeLayersOf } from '@/lib/route-meta';
@@ -11,7 +11,7 @@ import { routeLayersOf } from '@/lib/route-meta';
  */
 export const usePageAccess = (): PageAccess => {
   const profile = useProfile();
-  const features = useAvailableFeatures();
+  const features = useCurrentContext().availableFeatures;
   const router = useRouter();
   return useMemo(
     () => pageAccess(profile, features, (path) => routeLayersOf(router, path)),

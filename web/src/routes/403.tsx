@@ -5,6 +5,7 @@ import { Forbidden } from '@/components/exception';
 import { PreviewExit } from '@/components/preview-menu';
 import { ColorModeToggle, LocaleMenu } from '@/components/shell-controls';
 import { Button } from '@/components/ui/button';
+import { contextSearch } from '@/lib/context';
 import { getPreview } from '@/lib/preview';
 import { logout } from '@/lib/session';
 
@@ -14,6 +15,8 @@ import { logout } from '@/lib/session';
  * to get 403. "The page lets you in, then gets 403 while loading" is exactly the mismatch to avoid.
  */
 export const Route = createFileRoute('/403')({
+  // The shell sends the context parameters along (lib/context.ts); keeping them here lets leaving keep the context.
+  validateSearch: contextSearch.validateSearch,
   component: ForbiddenPage,
 });
 
@@ -36,10 +39,11 @@ function ForbiddenPage() {
       }
     >
       {preview ? (
-        // Reloading /403 would show "forbidden" to root with all its permissions back: go home instead.
+        // Reloading /403 would show "forbidden" to root with all its permissions back: go home instead, in the same
+        // context (only the context parameters reach /403).
         <PreviewExit
           roles={preview.names}
-          after={() => window.location.assign('/')}
+          after={() => window.location.assign(`/${window.location.search}`)}
         />
       ) : (
         <Button

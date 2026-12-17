@@ -297,7 +297,7 @@ anew. Request parameters, the page number and the result set are all derived fro
 _Avoid_: pagination state (it governs more than the page number)
 
 **List key**:
-A value outside the URL that selects which data a paged list shows, such as the brand chosen in the header; the derived
+A value outside the URL that selects which data a paged list shows, such as the site chosen in the header; the derived
 repo owns it, the list definition declares it (`keyedBy`). An empty value means not known yet, and the list waits.
 _Avoid_: context, scope (a permission term), partition
 
@@ -416,9 +416,14 @@ Independent of permission, and not a security boundary.
 _Avoid_: capability (Keel uses it as a plain word), permission, enabled
 
 **Available features**:
-The features the derived repo states as usable right now, such as those of the brand currently selected; `null` means
-no restriction.
+The features usable in the current context, as the derived repo maps it (`availableFeatures` in `web/src/features.ts`);
+`null` means no restriction.
 _Avoid_: context, capabilities
+
+**Context**:
+What the operator works on now, such as a site, a tenant or a country, carried in the URL's context parameters
+(`contextParams` in `web/src/features.ts`) so each browser tab has its own. Chosen in the derived repo's header switcher.
+_Avoid_: scope (data scope is a permission term), workspace
 
 **Browser tab**:
 A tab at the top of the browser window. Write it in full, as in "open in a new browser tab".

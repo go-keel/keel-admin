@@ -85,23 +85,29 @@ describe('time zone tri-state', () => {
 describe('display time zone when nobody has chosen', () => {
   it('uses the browser time zone when it is registered; the business time zone does not override it', async () => {
     browserIn('Asia/Shanghai');
-    const { getTimeZone, setBusinessTimeZone } = await freshWithShanghai();
-    setBusinessTimeZone('Asia/Tokyo');
+    const { getTimeZone, syncBusinessTimeZone } = await freshWithShanghai();
+    syncBusinessTimeZone('Asia/Tokyo');
     expect(getTimeZone()).toBe('Asia/Shanghai');
   });
 
   it('follows the business time zone when the browser zone is not recognised, and adds it to the dropdown', async () => {
     browserIn('America/Sao_Paulo');
-    const { getTimeZone, setBusinessTimeZone, listTimeZones } = await fresh();
+    const {
+      getTimeZone,
+      acceptBusinessTimeZone,
+      syncBusinessTimeZone,
+      listTimeZones,
+    } = await fresh();
     expect(getTimeZone()).toBe('UTC'); // before sign-in: the business time zone has not arrived yet
-    setBusinessTimeZone('Asia/Tokyo');
+    // As the shell does: the context module accepts the zone, then the shell syncs it.
+    syncBusinessTimeZone(acceptBusinessTimeZone('Asia/Tokyo'));
     expect(getTimeZone()).toBe('Asia/Tokyo');
     expect(listTimeZones().map((z) => z.id)).toContain('Asia/Tokyo');
   });
 
   it('a registered business time zone keeps the display name and abbreviation the derived repo gave it', async () => {
-    const { setBusinessTimeZone, listTimeZones } = await freshWithShanghai();
-    setBusinessTimeZone('Asia/Shanghai');
+    const { syncBusinessTimeZone, listTimeZones } = await freshWithShanghai();
+    syncBusinessTimeZone('Asia/Shanghai');
     expect(listTimeZones().find((z) => z.id === 'Asia/Shanghai')).toEqual(
       SHANGHAI,
     );
@@ -118,8 +124,8 @@ describe('display time zone when nobody has chosen', () => {
 
   it('a business time zone Intl rejects is not adopted', async () => {
     browserIn('America/Sao_Paulo');
-    const { getTimeZone, setBusinessTimeZone } = await fresh();
-    setBusinessTimeZone('Nowhere/Nothing');
+    const { getTimeZone, acceptBusinessTimeZone } = await fresh();
+    expect(acceptBusinessTimeZone('Nowhere/Nothing')).toBeUndefined();
     expect(getTimeZone()).toBe('UTC');
   });
 });
@@ -133,44 +139,38 @@ describe('reading the business time zone', () => {
   });
 
   it('one Intl rejects is not adopted; it stays UTC', async () => {
-    const {
-      getBusinessTimeZone,
-      setBusinessTimeZone,
-      setDefaultBusinessTimeZone,
-    } = await fresh();
+    const { getBusinessTimeZone, setDefaultBusinessTimeZone } = await fresh();
     setDefaultBusinessTimeZone('Nowhere/Nothing');
-    expect(getBusinessTimeZone()).toBe('UTC');
-    setBusinessTimeZone('Nowhere/Nothing');
     expect(getBusinessTimeZone()).toBe('UTC');
   });
 
-  it('a runtime override beats the server default and survives repeated default seeding', async () => {
+  it('the context zone beats the server default and survives repeated default seeding', async () => {
     const {
       getBusinessTimeZone,
-      setBusinessTimeZone,
+      syncBusinessTimeZone,
       setDefaultBusinessTimeZone,
     } = await fresh();
     setDefaultBusinessTimeZone('Asia/Kolkata');
-    setBusinessTimeZone('Asia/Karachi');
+    syncBusinessTimeZone('Asia/Karachi');
     expect(getBusinessTimeZone()).toBe('Asia/Karachi');
-    // Subsequent route navigations / preloads call setDefaultBusinessTimeZone again; the override stays intact.
+    // Subsequent route navigations / preloads call setDefaultBusinessTimeZone again; the context's zone stays.
     setDefaultBusinessTimeZone('Asia/Kolkata');
     expect(getBusinessTimeZone()).toBe('Asia/Karachi');
-    // Clearing the override falls back to the server default.
-    setBusinessTimeZone(undefined);
+    // A URL without the context falls back to the server default.
+    syncBusinessTimeZone(undefined);
     expect(getBusinessTimeZone()).toBe('Asia/Kolkata');
   });
 
-  it('a runtime override written before the server default arrives is not overwritten by it', async () => {
+  it('the context zone set before the server default arrives is not overwritten by it', async () => {
     const {
       getBusinessTimeZone,
-      setBusinessTimeZone,
+      syncBusinessTimeZone,
       setDefaultBusinessTimeZone,
     } = await fresh();
-    setBusinessTimeZone('Asia/Karachi');
+    syncBusinessTimeZone('Asia/Karachi');
     setDefaultBusinessTimeZone('Asia/Kolkata');
     expect(getBusinessTimeZone()).toBe('Asia/Karachi');
-    setBusinessTimeZone(undefined);
+    syncBusinessTimeZone(undefined);
     expect(getBusinessTimeZone()).toBe('Asia/Kolkata');
   });
 });
