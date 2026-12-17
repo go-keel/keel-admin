@@ -21,7 +21,7 @@ import { getAvailableFeatures } from '@/lib/availability';
 import type { Profile } from '@/lib/perm';
 import { profileQueryOptions, systemInfoQueryOptions } from '@/lib/query';
 import { gateTarget } from '@/lib/route-meta';
-import { setBusinessTimeZone } from '@/lib/timezone';
+import { setDefaultBusinessTimeZone } from '@/lib/timezone';
 import { reloadIfUpdatePending } from '@/lib/update';
 import { cn } from '@/lib/utils';
 import { shell } from '@/shell';
@@ -54,10 +54,10 @@ export const Route = createFileRoute('/_app')({
         context.queryClient.ensureQueryData(systemInfoQueryOptions),
       ]);
       profile = p;
-      // The business time zone doubles as the last-resort default for the display time zone; calling it again is
-      // harmless.
+      // Seed the server default business time zone; calling it again is a no-op and never overwrites a runtime value
+      // set by a derived repo via setBusinessTimeZone.
       if (systemInfo.businessTimeZone) {
-        setBusinessTimeZone(systemInfo.businessTimeZone);
+        setDefaultBusinessTimeZone(systemInfo.businessTimeZone);
       }
     } catch (error) {
       toLoginOrRethrow(error);

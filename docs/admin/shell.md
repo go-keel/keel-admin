@@ -33,8 +33,11 @@ must not be mixed up: **deploy time** (`sys.*` in `configs/app.yaml`, effective 
 `sys.business_time_zone` (an IANA name) is the time zone a business day is counted in, and it is **required**. The
 server converts business days to instants with it and, after login, sends it to the frontend through
 `/v1/sys/meta/system-info` to label pinned filters. It is also the last fallback for the display time zone, so
-deploying for another region changes only this one value, with no frontend rebuild. The three meanings of time are in
-`GLOSSARY.md` and `docs/adr/admin-0003-three-meanings-of-time-and-how-to-pass-them.md`.
+deploying for another region changes only this one value, with no frontend rebuild. Derived repos with a runtime
+context switcher (country, site, tenant) may update the active business time zone via `setBusinessTimeZone(zone)` in
+`web/src/lib/timezone.ts` (and pass `undefined` to fall back to the server default); route navigations and preloads
+seed only the server default and never overwrite a runtime value set by the derived repo. The three meanings of time
+are in `GLOSSARY.md` and `docs/adr/admin-0003-three-meanings-of-time-and-how-to-pass-them.md`.
 
 ## Shell switches: four tri-state axes (build time, `web/src/shell.ts`)
 

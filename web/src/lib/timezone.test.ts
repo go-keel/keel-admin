@@ -126,16 +126,52 @@ describe('display time zone when nobody has chosen', () => {
 
 describe('reading the business time zone', () => {
   it('is UTC before the shell writes it and that zone afterwards', async () => {
-    const { getBusinessTimeZone, setBusinessTimeZone } = await fresh();
+    const { getBusinessTimeZone, setDefaultBusinessTimeZone } = await fresh();
     expect(getBusinessTimeZone()).toBe('UTC');
-    setBusinessTimeZone('Asia/Tokyo');
+    setDefaultBusinessTimeZone('Asia/Tokyo');
     expect(getBusinessTimeZone()).toBe('Asia/Tokyo');
   });
 
   it('one Intl rejects is not adopted; it stays UTC', async () => {
-    const { getBusinessTimeZone, setBusinessTimeZone } = await fresh();
+    const {
+      getBusinessTimeZone,
+      setBusinessTimeZone,
+      setDefaultBusinessTimeZone,
+    } = await fresh();
+    setDefaultBusinessTimeZone('Nowhere/Nothing');
+    expect(getBusinessTimeZone()).toBe('UTC');
     setBusinessTimeZone('Nowhere/Nothing');
     expect(getBusinessTimeZone()).toBe('UTC');
+  });
+
+  it('a runtime override beats the server default and survives repeated default seeding', async () => {
+    const {
+      getBusinessTimeZone,
+      setBusinessTimeZone,
+      setDefaultBusinessTimeZone,
+    } = await fresh();
+    setDefaultBusinessTimeZone('Asia/Kolkata');
+    setBusinessTimeZone('Asia/Karachi');
+    expect(getBusinessTimeZone()).toBe('Asia/Karachi');
+    // Subsequent route navigations / preloads call setDefaultBusinessTimeZone again; the override stays intact.
+    setDefaultBusinessTimeZone('Asia/Kolkata');
+    expect(getBusinessTimeZone()).toBe('Asia/Karachi');
+    // Clearing the override falls back to the server default.
+    setBusinessTimeZone(undefined);
+    expect(getBusinessTimeZone()).toBe('Asia/Kolkata');
+  });
+
+  it('a runtime override written before the server default arrives is not overwritten by it', async () => {
+    const {
+      getBusinessTimeZone,
+      setBusinessTimeZone,
+      setDefaultBusinessTimeZone,
+    } = await fresh();
+    setBusinessTimeZone('Asia/Karachi');
+    setDefaultBusinessTimeZone('Asia/Kolkata');
+    expect(getBusinessTimeZone()).toBe('Asia/Karachi');
+    setBusinessTimeZone(undefined);
+    expect(getBusinessTimeZone()).toBe('Asia/Kolkata');
   });
 });
 

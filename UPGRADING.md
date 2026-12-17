@@ -3,6 +3,21 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-17 · 1
+
+**What changed.** Split the server-supplied business time zone default from runtime overrides in
+`web/src/lib/timezone.ts` (`setDefaultBusinessTimeZone` vs `setBusinessTimeZone(zone | undefined)`), updated
+`web/src/routes/_app.tsx` to seed only the server default in `beforeLoad`, and documented dynamic runtime updates in
+`docs/admin/shell.md`.
+
+**Why.** `routes/_app.tsx` previously called `setBusinessTimeZone(systemInfo.businessTimeZone)` on every route
+navigation and link hover preload, silently clobbering any business time zone set at runtime by a multi-country or
+multi-site derived repo.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/shell.md` with `make sync-upstream`.
+
 ## 2026-12-14 · 2
 
 **What changed.** Removed the top-left `1.5rem` (`24px`) rounded corner and top hairline border from the desktop

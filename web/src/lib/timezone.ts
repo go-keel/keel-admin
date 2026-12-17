@@ -31,11 +31,30 @@ const listeners = new Set<() => void>();
 // The user's explicit choice (a localStorage hit or a setTimeZone call), cached for good.
 let selectedTimeZone: TimeZoneId | undefined;
 // Cache of the derived value (browser derivation or fixed-value check). formatDateTime calls getTimeZone per row
-// and cannot rerun Intl each time; registerTimeZones and setBusinessTimeZone clear it, otherwise a first
+// and cannot rerun Intl each time; registerTimeZones and business time zone updates clear it, otherwise a first
 // derivation that happens before them (the login page can trigger one) stays pinned to UTC.
 let derivedTimeZone: TimeZoneId | undefined;
-// The business time zone sent by the server; only available after sign-in (see setBusinessTimeZone).
-let businessTimeZone: TimeZoneId | undefined;
+// The server-supplied business time zone (configs/app.yaml sys.business_time_zone); written by routes/_app.tsx.
+let defaultBusinessTimeZone: TimeZoneId | undefined;
+// Optional runtime override written by a derived repo (e.g. when switching country, site or tenant).
+let businessTimeZoneOverride: TimeZoneId | undefined;
+
+const effectiveBusinessTimeZone = (): TimeZoneId | undefined =>
+  businessTimeZoneOverride ?? defaultBusinessTimeZone;
+
+const adoptBusinessTimeZone = (zone: TimeZoneId): boolean => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+  } catch {
+    console.warn(
+      `[timezone] business time zone ${zone} is not accepted by Intl; the display time zone does not follow it`,
+    );
+    return false;
+  }
+  if (!registry.has(zone))
+    registry.set(zone, { id: zone, fallbackLabel: zone });
+  return true;
+};
 
 // Registers extra IANA time zones; id must be a time zone the browser's Intl supports. Derived repos call this in
 // web/src/timezones.ts only.
@@ -49,35 +68,49 @@ export const registerTimeZones = (...definitions: TimeZoneDefinition[]) => {
 };
 
 /**
- * Called once by the authenticated shell (routes/_app.tsx) when the business time zone arrives: when nobody has chosen
- * and the browser time zone is not recognised, the display time zone falls to it instead of UTC. If it is not in the
- * dropdown it is added, otherwise the current value shows blank in the dropdown; a registered one is not
- * overwritten, so the display name and abbreviation the derived repo gave it are kept.
+ * Called by the authenticated shell (routes/_app.tsx) when the server's `sys.business_time_zone` arrives. Sets the
+ * fallback business time zone without overwriting a runtime value set by a derived repo via `setBusinessTimeZone`.
+ * If the zone is not in the dropdown it is added, otherwise the current value shows blank in the dropdown; a
+ * registered one is not overwritten, so the display name and abbreviation the derived repo gave it are kept.
  */
-export const setBusinessTimeZone = (zone: TimeZoneId) => {
-  if (zone === businessTimeZone) return;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-  } catch {
-    console.warn(
-      `[timezone] business time zone ${zone} is not accepted by Intl; the display time zone does not follow it`,
-    );
-    return;
-  }
-  businessTimeZone = zone;
-  if (!registry.has(zone))
-    registry.set(zone, { id: zone, fallbackLabel: zone });
+export const setDefaultBusinessTimeZone = (zone: TimeZoneId) => {
+  if (zone === defaultBusinessTimeZone) return;
+  if (!adoptBusinessTimeZone(zone)) return;
+  defaultBusinessTimeZone = zone;
   derivedTimeZone = undefined;
   for (const listener of listeners) listener();
 };
 
 /**
- * Business time zone: the value the authenticated shell writes on entry (`setBusinessTimeZone`); UTC when never
- * written or not accepted by Intl.
+ * Sets or clears the runtime business time zone. Derived repos with a context switcher (country, site, tenant) call
+ * this when the active context changes so `zone="business"` components follow it; passing `undefined` clears the
+ * override and falls back to the server's `sys.business_time_zone`. When nobody has chosen a display time zone and
+ * the browser time zone is not recognised, the display time zone falls back to the active business time zone instead
+ * of UTC. If the zone is not in the dropdown it is added without overwriting a registered entry.
+ */
+export const setBusinessTimeZone = (zone: TimeZoneId | undefined) => {
+  if (zone === undefined) {
+    if (businessTimeZoneOverride === undefined) return;
+    businessTimeZoneOverride = undefined;
+    derivedTimeZone = undefined;
+    for (const listener of listeners) listener();
+    return;
+  }
+  if (zone === businessTimeZoneOverride) return;
+  if (!adoptBusinessTimeZone(zone)) return;
+  businessTimeZoneOverride = zone;
+  derivedTimeZone = undefined;
+  for (const listener of listeners) listener();
+};
+
+/**
+ * Active business time zone: the derived repo's runtime override (`setBusinessTimeZone`), falling back to the
+ * server-supplied default (`setDefaultBusinessTimeZone`), or UTC when neither has been written or accepted by Intl.
  * Components read it through `useBusinessTimeZone`: a synchronous read that never suspends. It is not read from the
  * query cache; that copy only serves the shell's own fetching.
  */
-export const getBusinessTimeZone = (): TimeZoneId => businessTimeZone ?? 'UTC';
+export const getBusinessTimeZone = (): TimeZoneId =>
+  effectiveBusinessTimeZone() ?? 'UTC';
 
 export const listTimeZones = (): TimeZoneDefinition[] => [...registry.values()];
 
@@ -141,7 +174,7 @@ export const getTimeZone = (): TimeZoneId => {
   }
   // If the browser zone is not recognised, follow the business time zone; it arrives after sign-in, and until then
   // the fallback is UTC (the login page shows no times).
-  derivedTimeZone = browserTimeZone() ?? businessTimeZone ?? 'UTC';
+  derivedTimeZone = browserTimeZone() ?? effectiveBusinessTimeZone() ?? 'UTC';
   return derivedTimeZone;
 };
 

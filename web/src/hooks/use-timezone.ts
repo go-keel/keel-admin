@@ -10,10 +10,10 @@ export const useTimeZone = (): TimeZoneId =>
   useSyncExternalStore(subscribeTimeZone, getTimeZone, getTimeZone);
 
 /**
- * Business time zone: one value for the whole system, written into the time zone module when entering the auth shell
- * (see routes/_app.tsx). Read synchronously from the module, not by suspending on the query cache: components that show
- * times often appear only in tooltips and dialogs, so the cached copy is rarely read, and once evicted while idle, the
- * next read would suspend the whole page.
+ * Business time zone: seeded from the server when entering the auth shell (routes/_app.tsx) and optionally updated at
+ * runtime by a derived repo via `setBusinessTimeZone`. Read synchronously from the module, not by suspending on the
+ * query cache: components that show times often appear only in tooltips and dialogs, so the cached copy is rarely
+ * read, and once evicted while idle, the next read would suspend the whole page.
  */
 export const useBusinessTimeZone = (): TimeZoneId =>
   useSyncExternalStore(
