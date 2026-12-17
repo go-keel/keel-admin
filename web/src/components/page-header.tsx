@@ -11,11 +11,15 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex flex-wrap items-start justify-between gap-4">
       {description ? (
-        <p className="text-muted-foreground text-sm">{description}</p>
+        <p className="min-w-64 flex-1 text-muted-foreground text-sm">
+          {description}
+        </p>
       ) : null}
-      {actions ? <div className="ml-auto flex gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="ml-auto flex flex-wrap gap-2">{actions}</div>
+      ) : null}
     </div>
   );
 }

@@ -233,8 +233,9 @@ export function resolveTableColumnLayout(input: {
 }
 
 /**
- * Resolves rendered column widths (distributing extra viewport space only across non-fixed columns) and innermost
- * pinned start/end columns that should show scroll-edge borders/shadows.
+ * Resolves rendered column widths and innermost pinned start/end columns that should show scroll-edge borders/shadows.
+ * Extra viewport space goes to the unpinned columns, or to the pinned ones when there are none; never to fit-content
+ * columns, which the browser would stretch if the space were left undistributed.
  */
 export function resolveRenderedColumnWidths(
   leafColumns: readonly {
@@ -250,10 +251,11 @@ export function resolveRenderedColumnWidths(
   startEdgeId: string | undefined;
   endEdgeId: string | undefined;
 } {
+  const hasUnpinned = leafColumns.some((c) => !c.pinned && !c.fitContent);
   const isFixed = (c: {
     pinned: false | 'start' | 'end';
     fitContent: boolean;
-  }) => c.pinned !== false || c.fitContent;
+  }) => c.fitContent || (hasUnpinned && c.pinned !== false);
   const total = leafColumns.reduce((sum, c) => sum + c.size, 0);
   const flexible = leafColumns.reduce(
     (sum, c) => (isFixed(c) ? sum : sum + c.size),

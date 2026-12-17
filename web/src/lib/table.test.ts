@@ -45,6 +45,15 @@ describe('resolveRenderedColumnWidths', () => {
     });
   });
 
+  it('gives extra width to pinned columns, not fit-content ones, when no other column can take it', () => {
+    const { widths } = resolveRenderedColumnWidths(
+      leafCols.filter((c) => c.pinned !== false),
+      400,
+      { start: false, end: false },
+    );
+    expect(widths).toEqual({ __select: 40, id: 240, actions: 120 });
+  });
+
   it('keeps declared widths when container is narrower and selects innermost pinned scroll-edge columns', () => {
     const res = resolveRenderedColumnWidths(leafCols, 400, {
       start: true,

@@ -3,6 +3,28 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-17 · 2
+
+**What changed.** Three fixes in the frontend kernel:
+
+- From `768px` up, a long `DataTable` scrolls inside the viewport with a sticky header; below `768px` the whole page
+  still scrolls. At every width its scrollbar is more visible, and a new page or result set starts at the first row
+  (`web/src/components/data-table.tsx`, `docs/admin/tables.md`).
+- When every column of a `DataTable` is pinned or fit-content, the extra viewport width goes to the pinned columns
+  instead of stretching the fit-content ones; the selection column never takes any (`web/src/lib/table.ts`).
+- `PageHeader` wraps its description and actions on narrow screens.
+
+**Why.** The horizontal scrollbar of a long table sat below the screen in a color close to the background, so mouse
+users could not tell that the table scrolls sideways. Without an unpinned column the browser spread the extra width
+over all columns, so an `actions` column came out wider than its content. On a phone, `PageHeader` squeezed a long
+description into a thin column and pushed the actions off the page.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/tables.md` with `make sync-upstream`.
+2. Remove local workarounds: CSS that limits the table's height or restyles its scrollbar, columns left unpinned only
+   to absorb the extra width, and hand-written wrapping page headers.
+
 ## 2026-12-17 · 1
 
 **What changed.** Split the server-supplied business time zone default from runtime overrides in

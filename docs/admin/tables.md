@@ -51,6 +51,10 @@ part does not infer it.
   to the language active at the time, and after switching language the widths dragged in that language, or the
   defaults, are used. Double-clicking the handle or pressing `Enter` / `0` while focused restores that column's default
   width for the current language.
+- **From `768px` up a long table scrolls inside the viewport** (at most `max(20rem, 100dvh - 12rem)` high, its header
+  stuck to the top), so the horizontal scrollbar and the pager stay in view; a new page or result set starts at the
+  first row. Below `768px` the whole page scrolls. The shared part does this; pages add no height or scroll container
+  of their own.
 - **When you place a table inside your own flex layout, give every flex level `min-w-0`**, or a wide table pushes out
   a page-level scrollbar.
 

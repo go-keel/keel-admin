@@ -422,7 +422,9 @@ export function DataTable<T extends RowData>({
       id: c.id,
       size: c.getSize(),
       pinned: c.getIsPinned(),
-      fitContent: c.columnDef.meta?.fitContent === true,
+      // The selection column never takes extra width either: a checkbox needs no more than its declared size.
+      fitContent:
+        c.columnDef.meta?.fitContent === true || c.id === SELECT_COLUMN_ID,
     })),
     viewport,
     scrollEdge,
@@ -448,6 +450,15 @@ export function DataTable<T extends RowData>({
     setPrevSelectionSignature(selectionSignature);
     setRowSelection({});
   }
+
+  // A new page or result set starts at its first row: the pager stays in view, so the table may be scrolled anywhere.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the signature is the trigger, not an input
+  useEffect(() => {
+    const scroller = scrollRef.current?.querySelector(
+      '[data-slot="table-container"]',
+    );
+    if (scroller) scroller.scrollTop = 0;
+  }, [selectionSignature]);
 
   const fullBleed = shell.layout.contentFullWidth;
   const toolbarBar =
@@ -514,12 +525,18 @@ export function DataTable<T extends RowData>({
               <div className="h-full w-1/3 animate-[keel-progress-slide_1.1s_ease-in-out_infinite] bg-primary motion-reduce:w-full motion-reduce:animate-pulse" />
             </div>
           ) : null}
-          <div ref={scrollRef} className="min-w-0 overflow-x-auto">
+          {/* From 768px up the table scrolls inside the viewport, so its horizontal scrollbar is always in reach. 12rem =
+              app header + one toolbar row + footer + gaps. The variants target ui/table.tsx's own scroll container,
+              which takes no className. */}
+          <div
+            ref={scrollRef}
+            className="min-w-0 *:data-[slot=table-container]:[scrollbar-color:color-mix(in_oklab,var(--muted-foreground)_45%,transparent)_transparent] md:*:data-[slot=table-container]:max-h-[max(20rem,calc(100dvh-12rem))] md:*:data-[slot=table-container]:overflow-auto"
+          >
             {/* When the column widths sum to less than the container, the table fills it; otherwise a white strip
                 remains on the right, and the actions column pinned at the end stops left of it, looking "not pinned".
-                spreadWidths gives the extra width only to unpinned columns; `minWidth: 100%` covers only the moment
-                before the container width is measured. When filled there is no horizontal scroll anyway, so pinning not
-                taking effect does no harm. */}
+                resolveRenderedColumnWidths decides which columns take the extra width; `minWidth: 100%` covers only the
+                moment before the container width is measured. When filled there is no horizontal scroll anyway, so
+                pinning not taking effect does no harm. */}
             <Table
               aria-busy={
                 (state === 'ready' && query.fetchStatus === 'fetching') ||
@@ -533,7 +550,9 @@ export function DataTable<T extends RowData>({
                 tableLayout: 'fixed',
               }}
             >
-              <TableHeader>
+              {/* Above the pinned cells (z-10), below the progress bar (z-20); opaque, since rows scroll behind it. The
+                  shadow is the bottom line: collapsed cell borders do not stick with the header. */}
+              <TableHeader className="bg-card md:sticky md:top-0 md:z-15 md:shadow-[0_1px_0_var(--border)]">
                 {table.getHeaderGroups().map((group) => (
                   <TableRow
                     key={group.id}
@@ -1274,7 +1293,8 @@ function useTableDomMeasurements({
       );
     };
     const updateLayout = () => {
-      setViewport(el.clientWidth);
+      // The inner scroller, not el: a classic vertical scrollbar takes width from it.
+      setViewport(scroller.clientWidth);
       updateScroll();
       const ids = fitColumnIdsRef.current;
       if (ids.length > 0) {
