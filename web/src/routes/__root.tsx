@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import '@/components/containers/portal.css';
 import { NotFound, ServerError } from '@/components/exception';
 import { OfflineBanner } from '@/components/offline-banner';
 import { Toaster } from '@/components/ui/sonner';

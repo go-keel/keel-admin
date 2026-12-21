@@ -3,6 +3,25 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-21 · 1
+
+**What changed.** Added kernel stylesheet `web/src/components/containers/portal.css` (imported by
+`web/src/routes/__root.tsx`) to set `z-index: 50` on Base UI's modal `InternalBackdrop`, and added `NESTED_SHEET`
+dimming (`data-nested-dialog-open`) to `ResourceSheet` (`web/src/components/containers/resource-sheet.tsx`,
+`shared.tsx`). `web/src/components/ui/` is unchanged.
+
+**Why.** Base UI omits the visible `Backdrop` on nested dialogs and sheets by design and relies on `InternalBackdrop`
+to detect outside clicks and trap pointer events. Because shadcn/ui sets `z-50` on overlays and popups while
+`InternalBackdrop` had `z-index: auto`, a nested `Sheet` or `Dialog` (including kernel nested dialogs such as
+`ProfileDialog` -> `PasswordForm` and `FormDialog` -> `OtpPrompt`) could not be dismissed by clicking outside.
+
+**How to apply.**
+
+1. Take the frontend kernel with `make sync-upstream` (no edit to `web/src/styles/index.css` or
+   `web/src/components/ui/` is needed).
+2. If you added a local workaround such as `forceRender` in `web/src/components/ui/sheet.tsx` or `dialog.tsx`, revert
+   those files to their unmodified shadcn/ui output.
+
 ## 2026-12-17 · 5
 
 **What changed.** `web/src/features.ts` gains context data: `loadContextData` (and its type `ContextData`), fetched by

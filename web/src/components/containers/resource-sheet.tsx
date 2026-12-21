@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { KeepLastOpen } from './keep-last-open';
+import { NESTED_SHEET } from './shared';
 
 /**
  * Resource drawer: views one row's details plus related summaries that fit on one screen (a related list that needs
@@ -68,6 +69,7 @@ export function ResourceSheet({
         className={cn(
           'flex flex-col gap-0 p-0 data-[side=right]:w-full',
           widthClass,
+          NESTED_SHEET,
         )}
       >
         <KeepLastOpen open={open}>

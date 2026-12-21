@@ -1,0 +1,11 @@
+/* Base UI renders an invisible InternalBackdrop (position: fixed; inset: 0; no z-index; see @base-ui/react 1.9.0
+ * utils/InternalBackdrop.mjs) inside every modal portal to trap pointer events and detect outside clicks on nested
+ * dialogs and sheets, where DialogBackdrop is intentionally omitted. Because shadcn/ui assigns z-50 to overlays and
+ * popups (components/ui/ is CLI output and never hand-edited), a nested InternalBackdrop with z-index: auto falls
+ * behind the parent's z-50 layer and outside-press dismissal never matches it. Raising InternalBackdrop to z-50
+ * restores DOM-order stacking across nested dialogs, sheets, alert dialogs, and modal popups inside them without
+ * doubling backdrops over NESTED_DIALOG. Re-verify these attributes when upgrading @base-ui/react. */
+[data-base-ui-portal]
+  > [role="presentation"][data-base-ui-inert]:not([data-slot]) {
+  z-index: 50;
+}

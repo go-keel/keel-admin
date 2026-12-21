@@ -72,6 +72,11 @@ export const INVALID = '[aria-invalid="true"], [data-invalid="true"]';
 export const NESTED_DIALOG =
   'translate-y-[calc(-50%+1.25rem*var(--nested-dialogs))] scale-[calc(1-0.1*var(--nested-dialogs))] transition-[translate,scale] ease-out after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-black/5 after:opacity-0 after:transition-opacity data-nested-dialog-open:after:opacity-100';
 
+// Drawers stay docked to the viewport edge rather than scaling like centered dialogs, so they separate from a nested
+// dialog or sheet above them by dimming alone. z-30 keeps the veil above sticky table headers/columns inside the body.
+export const NESTED_SHEET =
+  'after:pointer-events-none after:absolute after:inset-0 after:z-30 after:bg-black/5 after:opacity-0 after:transition-opacity data-nested-dialog-open:after:opacity-100';
+
 // Fill the screen on narrow screens: a long form scrolling in a small padded box is harder to fill in.
 export const FULL_SCREEN_ON_MOBILE =
   'max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none';
