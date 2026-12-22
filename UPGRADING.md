@@ -3,6 +3,23 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-22 · 2
+
+**What changed.** `DataTable` no longer caps its height or scrolls vertically internally from `768px` up, and
+`TableHeader` is no longer vertically sticky (`web/src/components/data-table.tsx`, `docs/admin/tables.md`). Tables grow
+vertically with their rows under a single page-level vertical scrollbar, while keeping horizontal `overflow-x-auto`
+with the higher-contrast scrollbar on `[data-slot="table-container"]`. When the page, page size or result set changes
+and the table card's top edge has scrolled above its nearest vertical scroll ancestor, the card scrolls back into view
+at the top.
+
+**Why.** The fixed `calc(100dvh - 12rem)` height subtraction assumed a single toolbar row with nothing else on the
+page; whenever a filter bar wrapped, active filter chips or the bulk action bar appeared, or a page placed cards above
+the table, the page also overflowed and produced nested vertical scrollbars.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/tables.md` with `make sync-upstream`.
+
 ## 2026-12-22 · 1
 
 > Follows keel-layout a3325eb

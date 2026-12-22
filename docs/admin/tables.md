@@ -51,10 +51,10 @@ part does not infer it.
   to the language active at the time, and after switching language the widths dragged in that language, or the
   defaults, are used. Double-clicking the handle or pressing `Enter` / `0` while focused restores that column's default
   width for the current language.
-- **From `768px` up a long table scrolls inside the viewport** (at most `max(20rem, 100dvh - 12rem)` high, its header
-  stuck to the top), so the horizontal scrollbar and the pager stay in view; a new page or result set starts at the
-  first row. Below `768px` the whole page scrolls. The shared part does this; pages add no height or scroll container
-  of their own.
+- **Tables grow vertically with their rows; only the page scrolls vertically, and wide tables scroll horizontally
+  inside the table container** (with a higher-contrast scrollbar). When the page, page size or result set changes and
+  the table card's top edge has scrolled above the viewport, the shared component brings the table top back into view.
+  Pages add no height cap or vertical scroll container of their own.
 - **When you place a table inside your own flex layout, give every flex level `min-w-0`**, or a wide table pushes out
   a page-level scrollbar.
 
@@ -83,6 +83,12 @@ Why these rules:
   default does not override a value the user dragged. The handle also takes the keyboard (`ArrowLeft`/`ArrowRight`,
   `Shift` for larger steps, and `Enter` / `0` to reset to the default width), since auto-fit is left out in favour of
   dragging.
+- **Tables do not cap their height or scroll vertically internally** because the authenticated shell already scrolls
+  the page vertically; any fixed viewport-height subtraction overflows as soon as a filter bar wraps, active filter
+  chips or the bulk bar appear, or a page adds cards above the table, producing nested vertical scrollbars. Under
+  `overflow-x: auto`, CSS also computes `overflow-y` to `auto`, trapping a sticky `thead` inside the table wrapper
+  instead of sticking to the page; keeping a single page vertical scrollbar avoids double scrollbars and fragile
+  per-route height chains.
 
 ## What goes in a column
 

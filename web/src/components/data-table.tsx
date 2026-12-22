@@ -451,13 +451,14 @@ export function DataTable<T extends RowData>({
     setRowSelection({});
   }
 
-  // A new page or result set starts at its first row: the pager stays in view, so the table may be scrolled anywhere.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the signature is the trigger, not an input
+  const cardRef = useRef<HTMLDivElement>(null);
+  const prevScrollSignatureRef = useRef(selectionSignature);
+  // Bring the table card back to the top only when a new page or result set occurs while its top edge is scrolled
+  // above the scroll container.
   useEffect(() => {
-    const scroller = scrollRef.current?.querySelector(
-      '[data-slot="table-container"]',
-    );
-    if (scroller) scroller.scrollTop = 0;
+    if (prevScrollSignatureRef.current === selectionSignature) return;
+    prevScrollSignatureRef.current = selectionSignature;
+    scrollTableTopIntoViewIfAbove(cardRef.current);
   }, [selectionSignature]);
 
   const fullBleed = shell.layout.contentFullWidth;
@@ -494,7 +495,7 @@ export function DataTable<T extends RowData>({
     >
       {fullBleed ? toolbarBar : null}
 
-      <Card className="min-w-0 gap-0 py-0">
+      <Card ref={cardRef} className="min-w-0 scroll-mt-4 gap-0 py-0">
         {!fullBleed ? toolbarBar : null}
 
         {bulkActions && selectedIds.length > 0 ? (
@@ -525,12 +526,12 @@ export function DataTable<T extends RowData>({
               <div className="h-full w-1/3 animate-[keel-progress-slide_1.1s_ease-in-out_infinite] bg-primary motion-reduce:w-full motion-reduce:animate-pulse" />
             </div>
           ) : null}
-          {/* From 768px up the table scrolls inside the viewport, so its horizontal scrollbar is always in reach. 12rem =
-              app header + one toolbar row + footer + gaps. The variants target ui/table.tsx's own scroll container,
-              which takes no className. */}
+          {/* The table grows vertically with its rows so the page has a single vertical scrollbar. Horizontal scrolling
+              lives on ui/table.tsx's own [data-slot="table-container"] (overflow-x-auto), which takes no className;
+              this wrapper only raises its scrollbar contrast without editing the CLI-generated file. */}
           <div
             ref={scrollRef}
-            className="min-w-0 *:data-[slot=table-container]:[scrollbar-color:color-mix(in_oklab,var(--muted-foreground)_45%,transparent)_transparent] md:*:data-[slot=table-container]:max-h-[max(20rem,calc(100dvh-12rem))] md:*:data-[slot=table-container]:overflow-auto"
+            className="min-w-0 *:data-[slot=table-container]:[scrollbar-color:color-mix(in_oklab,var(--muted-foreground)_45%,transparent)_transparent]"
           >
             {/* When the column widths sum to less than the container, the table fills it; otherwise a white strip
                 remains on the right, and the actions column pinned at the end stops left of it, looking "not pinned".
@@ -542,17 +543,13 @@ export function DataTable<T extends RowData>({
                 (state === 'ready' && query.fetchStatus === 'fetching') ||
                 undefined
               }
-              // Cells use horizontal `px-3` (12px) × vertical `py-2` (8px) proportions with outer card edges `px-4` (16px).
-              className="**:data-[slot=table-head]:px-3 **:data-[slot=table-cell]:px-3 **:data-[slot=table-cell]:py-2 **:data-[slot=table-cell]:first:ps-4 **:data-[slot=table-head]:first:ps-4 **:data-[slot=table-cell]:last:pe-4 **:data-[slot=table-head]:last:pe-4"
               style={{
                 width: canvasWidth,
                 minWidth: '100%',
                 tableLayout: 'fixed',
               }}
             >
-              {/* Above the pinned cells (z-10), below the progress bar (z-20); opaque, since rows scroll behind it. The
-                  shadow is the bottom line: collapsed cell borders do not stick with the header. */}
-              <TableHeader className="bg-card md:sticky md:top-0 md:z-15 md:shadow-[0_1px_0_var(--border)]">
+              <TableHeader>
                 {table.getHeaderGroups().map((group) => (
                   <TableRow
                     key={group.id}
@@ -576,7 +573,7 @@ export function DataTable<T extends RowData>({
                           // weight stays the component's default medium, so headers in narrow columns stay easy to read (as
                           // in the reference shadcn admin).
                           className={cn(
-                            'relative border-r border-border/60 font-medium text-muted-foreground text-xs last:border-r-0',
+                            'relative border-r border-border/60 px-3 first:ps-4 last:pe-4 font-medium text-muted-foreground text-xs last:border-r-0',
                             header.column.getIsPinned() && PINNED_HEAD,
                             header.column.id === startEdgeId &&
                               PINNED_START_EDGE,
@@ -821,7 +818,7 @@ function DataRow<T extends RowData>({
               }),
             }}
             className={cn(
-              'border-r border-border/60 last:border-r-0',
+              'border-r border-border/60 px-3 py-2 first:ps-4 last:pe-4 last:border-r-0',
               !fit && 'truncate',
               cell.column.getIsPinned() && PINNED_CELL,
               cell.column.id === startEdgeId && PINNED_START_EDGE,
@@ -934,7 +931,7 @@ function SkeletonRows({
         <TableRow key={i} className="h-11">
           {Array.from({ length: columns }, (_, j) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: as above
-            <TableCell key={j}>
+            <TableCell key={j} className="px-3 py-2 first:ps-4 last:pe-4">
               <Skeleton className="h-4 w-full" />
             </TableCell>
           ))}
@@ -1255,6 +1252,21 @@ function applyMeasuredFitWidths(
   setMeasuredWidths((prev) => (sameColumnWidths(prev, next) ? prev : next));
 }
 
+/** Scrolls the table card's top edge into view only when it has scrolled above its nearest vertical scroll ancestor. */
+function scrollTableTopIntoViewIfAbove(el: HTMLElement | null): void {
+  if (!el) return;
+  let ancestor: HTMLElement | null = el.parentElement;
+  while (ancestor) {
+    const overflowY = getComputedStyle(ancestor).overflowY;
+    if (overflowY === 'auto' || overflowY === 'scroll') break;
+    ancestor = ancestor.parentElement;
+  }
+  const topEdge = ancestor ? ancestor.getBoundingClientRect().top : 0;
+  if (el.getBoundingClientRect().top < topEdge) {
+    el.scrollIntoView({ block: 'start', inline: 'nearest' });
+  }
+}
+
 /** Observes viewport width, horizontal scroll edges, font load, and content changes affecting fit-content columns. */
 function useTableDomMeasurements({
   fitColumnIds,
@@ -1293,7 +1305,7 @@ function useTableDomMeasurements({
       );
     };
     const updateLayout = () => {
-      // The inner scroller, not el: a classic vertical scrollbar takes width from it.
+      // Measure the inner table scroll container directly.
       setViewport(scroller.clientWidth);
       updateScroll();
       const ids = fitColumnIdsRef.current;
