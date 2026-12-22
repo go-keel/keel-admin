@@ -196,5 +196,4 @@ kernel upgrade can overwrite whole directories without touching the derived repo
 - **Before adding a component, changing `components.json` or writing a preset, read the official shadcn skill**, since
   it holds the CLI's current rules that this page does not repeat. It is not in the repository: if it is not installed,
   run `pnpm dlx skills add shadcn/ui -s shadcn -y` at the repository root, which installs it into
-  `.agents/skills/shadcn/` (Claude Code discovers it through the `.claude/skills/` link), then read its `SKILL.md`. All
-  three outputs are in `.gitignore`.
+  `.agents/skills/shadcn/`, then read its `SKILL.md`. Both outputs are in `.gitignore`.

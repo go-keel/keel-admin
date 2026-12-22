@@ -438,7 +438,7 @@ columns, and cascading `targetType` → `action` filtering avoids invalid audit 
 ## 2026-12-03 · 2
 
 **What changed.**
-- Synced `scripts/check-doc-links.sh` from keel-layout (`git ls-files` instead of hardcoding `.claude/`) and added `make check-fast` to `Makefile`.
+- Synced `scripts/check-doc-links.sh` from keel-layout (`git ls-files` instead of hardcoding a tool-specific directory) and added `make check-fast` to `Makefile`.
 - Backend kernel fixes: audit `target_id` and `reason` now truncate by UTF-8 rune count instead of bytes (avoiding invalid UTF-8 inserts on PostgreSQL); SPA fallback checks `/v1` on a segment boundary and falls back on directories instead of serving directory listings; removed the package-level `passwordVerify` test hook in `internal/core/sys/biz/auth.go`.
 - Frontend kernel fixes and split: post-login `redirect` validates a same-origin relative path and navigates via `href` (preserving query strings); session invalidation clears `queryClient` and root preview state and deduplicates concurrent logout calls; `reloadIfUpdatePending` runs in `useEffect`; `OtpBindPanel` supports retry on initial bind failure and catches clipboard rejections; `web/src/components/containers.tsx` is split into `web/src/components/containers/` (`KeepLastOpen` no longer calls `setState` during render; `@/components/containers` imports are unchanged).
 

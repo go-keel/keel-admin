@@ -144,7 +144,7 @@ lint-strict:
 	done; \
 	segs=$$(awk '/^#?keel-(layout|admin)[ \t]/ { for (i = 3; i <= NF; i++) if ($$i == "seg") print $$2 }' $$list); \
 	start='^<!-- shared segment begin [A-Za-z0-9_-]*: '; \
-	for f in $$(grep -rlE "$$start" --include='*.md' --exclude-dir=.git --exclude-dir=.claude --exclude-dir=node_modules . | sed 's#^\./##'); do \
+	for f in $$(grep -rlE "$$start" --include='*.md' --exclude-dir=.git --exclude-dir=node_modules . | sed 's#^\./##'); do \
 		printf '%s\n' "$$segs" | grep -qxF "$$f" || { echo "  has shared segments but is not registered as seg: $$f"; miss=1; }; \
 	done; \
 	for f in $$segs; do \
