@@ -359,6 +359,9 @@ export const pageCount = (total: number, pageSize: number): number =>
 
 export const PAGE_WINDOW_SIZE = 5;
 
+/** Window on screens below `sm`, where five page numbers push the next-page button out of the card. */
+export const NARROW_PAGE_WINDOW_SIZE = 3;
+
 /**
  * Which page numbers the pager shows. All of them when there are fewer pages than the window; otherwise the current
  * page is centred as far as possible and clamped at both ends: an edge window like `[8,9,10]` is more intuitive than

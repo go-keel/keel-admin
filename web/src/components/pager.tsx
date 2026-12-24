@@ -12,6 +12,7 @@ import {
   PaginationPrevious,
 } from '@/components/ui/pagination';
 import {
+  NARROW_PAGE_WINDOW_SIZE,
   PAGE_WINDOW_SIZE,
   pageCount,
   pageWindow,
@@ -47,8 +48,9 @@ export type PagerProps = {
  * It holds no page state, so the `href="#"` only gives shadcn's Pagination the `<a>` it wants; every click calls
  * preventDefault and invokes `onPageChange`.
  *
- * The first-page and last-page buttons hide on narrow screens: a row of seven or eight controls does not fit on a small
- * screen, and what they save is "a few more clicks", not "unreachable".
+ * Narrow screens drop what does not fit, so that previous and next always stay in view: first page and last page hide
+ * below `lg`; below `sm` the page jump and the ellipses hide too, and three page numbers remain instead of five. What
+ * these save is "a few more clicks", not "unreachable".
  */
 export function Pager({
   page,
@@ -168,18 +170,22 @@ function PageNumbers({
   onPageChange: (page: number) => void;
 }) {
   const win = pageWindow(current, pages);
+  const narrow = pageWindow(current, pages, NARROW_PAGE_WINDOW_SIZE);
   // pageWindow guarantees non-empty, but noUncheckedIndexedAccess does not accept the guarantee.
   const firstShown = win[0] ?? 1;
   const lastShown = win[win.length - 1] ?? pages;
   return (
     <>
       {firstShown > 1 ? (
-        <PaginationItem>
+        <PaginationItem className="hidden sm:block">
           <PaginationEllipsis />
         </PaginationItem>
       ) : null}
       {win.map((n) => (
-        <PaginationItem key={n}>
+        <PaginationItem
+          key={n}
+          className={cn(!narrow.includes(n) && 'hidden sm:block')}
+        >
           <PaginationLink
             isActive={n === current}
             {...linkProps(true, () => onPageChange(n))}
@@ -189,7 +195,7 @@ function PageNumbers({
         </PaginationItem>
       ))}
       {lastShown < pages ? (
-        <PaginationItem>
+        <PaginationItem className="hidden sm:block">
           <PaginationEllipsis />
         </PaginationItem>
       ) : null}

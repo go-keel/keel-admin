@@ -3,6 +3,18 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-25 · 2
+
+**What changed.** Below `640px` the paginator (`web/src/components/pager.tsx`) shows three page numbers instead of five
+and no ellipses. Wider screens look as before.
+
+**Why.** On a phone, a list of five or more pages pushed the next-page button and part of the page size selector out of
+the table card, where they were cut off.
+
+**How to apply.**
+
+1. Take the frontend kernel and `docs/admin/tables.md` with `make sync-upstream`.
+
 ## 2026-12-25 · 1
 
 **What changed.** The paginator inside `DataTable` is now a kernel component of its own, `Pager`

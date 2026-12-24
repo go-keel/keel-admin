@@ -219,7 +219,8 @@ page can customise them with `pageSizes`; **the largest option must equal the se
 `limit`** (the proto's `lte`). The two are a pair, and a mismatch breaks silently: the UI offers the option and
 parameter validation rejects the request with a 400. Change both sides together. When total pages exceed the 5-page
 window (`pages > 5`), `DataTable` also renders a direct page-jump input beside the pager (submitting on `Enter` and
-clamping to `1..pages`).
+clamping to `1..pages`). Below `640px` the paginator shows three page numbers and no ellipses or page jump, so that the
+previous and next buttons fit.
 
 **Paging outside `DataTable` uses the same paginator, `Pager` (`web/src/components/pager.tsx`)**, so it looks and behaves
 as it does in a table; do not assemble one from `components/ui/pagination.tsx`. Two cases need it:
