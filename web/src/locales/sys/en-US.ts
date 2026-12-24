@@ -283,6 +283,7 @@ export default {
     nextPage: 'Next page',
     firstPage: 'First page',
     lastPage: 'Last page',
+    pageN: 'Page {{page}}',
     jumpTo: 'Go to {{input}}',
     jumpToPage: 'Go to page',
     selectedCount: '{{count}} selected',

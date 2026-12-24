@@ -272,6 +272,7 @@ const zhCN: Translations<typeof sysEnUS> = {
     nextPage: '下一页',
     firstPage: '首页',
     lastPage: '末页',
+    pageN: '第 {{page}} 页',
     jumpTo: '跳至 {{input}} 页',
     jumpToPage: '跳转页码',
     selectedCount: '已选 {{count}} 项',

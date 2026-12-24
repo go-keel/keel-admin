@@ -3,6 +3,22 @@
 This file holds entries only, one per change that actually happened; how to write entries and how to follow
 upstream: `docs/upgrading-protocol.md`.
 
+## 2026-12-25 · 1
+
+**What changed.** The paginator inside `DataTable` is now a kernel component of its own, `Pager`
+(`web/src/components/pager.tsx`), and `DataTable` renders it; the table footer looks and behaves as before. `Pager` also
+takes `more` in place of `total` and `pageSize`, for endpoints that return no total. New copy key `table.pageN` in
+`web/src/locales/sys/`; the rule is in `docs/admin/tables.md` "Pagination".
+
+**Why.** A card list in a sheet, or a table whose endpoint returns no total, could not reach the table's paginator, so
+pages wrote their own and drifted from it.
+
+**How to apply.**
+
+1. Take the frontend kernel, `web/src/locales/sys/` and `docs/admin/tables.md` with `make sync-upstream`.
+2. Replace paginators your pages wrote themselves with `Pager`:
+   `grep -rln "components/ui/pagination" web/src/routes` finds those built on the shadcn parts.
+
 ## 2026-12-24 · 2
 
 > Follows keel-layout e2dd937

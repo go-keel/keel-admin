@@ -221,6 +221,17 @@ parameter validation rejects the request with a 400. Change both sides together.
 window (`pages > 5`), `DataTable` also renders a direct page-jump input beside the pager (submitting on `Enter` and
 clamping to `1..pages`).
 
+**Paging outside `DataTable` uses the same paginator, `Pager` (`web/src/components/pager.tsx`)**, so it looks and behaves
+as it does in a table; do not assemble one from `components/ui/pagination.tsx`. Two cases need it:
+
+- **A list that is not a table**, such as cards in a sheet: `<Pager page={page} pageSize={size} total={total}
+  onPageChange={setPage} />`.
+- **An endpoint that returns no total**, only whether a next page exists: pass `more` instead of `total` and `pageSize`,
+  and "Page N" replaces the page numbers. For a table, leave `total` off `DataTable` and render `Pager` below it.
+
+`Pager` renders nothing while there is only one page. A table whose endpoint returns a total passes `total` to
+`DataTable` and does not render `Pager` itself.
+
 ## Filter bar
 
 - **Instant filtering with no "Search" button**: dropdowns, trees, searchable selects, date/time ranges, and custom controls

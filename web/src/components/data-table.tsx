@@ -19,15 +19,9 @@ import {
   useTable,
 } from '@tanstack/react-table';
 import type { TFunction } from 'i18next';
-import {
-  ChevronsLeftIcon,
-  ChevronsRightIcon,
-  InboxIcon,
-  SearchXIcon,
-} from 'lucide-react';
+import { InboxIcon, SearchXIcon } from 'lucide-react';
 import {
   type Dispatch,
-  type FormEvent,
   type ReactNode,
   type SetStateAction,
   useEffect,
@@ -39,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { LoadFailed } from '@/components/data-region';
 import { INDETERMINATE_CHECKBOX } from '@/components/fields';
+import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -49,16 +44,6 @@ import {
   EmptyHeader,
   EmptyMedia,
 } from '@/components/ui/empty';
-import { Input } from '@/components/ui/input';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination';
 import {
   Select,
   SelectContent,
@@ -86,10 +71,6 @@ import {
   intersectSelection,
   isFitContentColumn,
   PAGE_SIZES,
-  PAGE_WINDOW_SIZE,
-  pageCount,
-  pageWindow,
-  parsePageJump,
   resolveRenderedColumnWidths,
   resolveTableColumnLayout,
   sameColumnWidths,
@@ -965,7 +946,6 @@ function TableFooterBar({
   onPageSizeChange: (pageSize: number) => void;
 }) {
   const { t } = useTranslation();
-  const pages = pageCount(total, pageSize);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs">
       <span className="text-muted-foreground tabular-nums">
@@ -996,193 +976,15 @@ function TableFooterBar({
             </SelectGroup>
           </SelectContent>
         </Select>
-        {pages > 1 ? (
-          <Pager page={page} pages={pages} onPageChange={onPageChange} />
-        ) : null}
-        {pages > PAGE_WINDOW_SIZE ? (
-          <PageJump page={page} pages={pages} onPageChange={onPageChange} />
-        ) : null}
+        <Pager
+          className="contents"
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={onPageChange}
+        />
       </div>
     </div>
-  );
-}
-
-/**
- * Paginator. Page state lives in `useList` (not the URL search), so the `href="#"` here only gives shadcn's
- * Pagination the `<a>` it wants; every click calls preventDefault and invokes `onPageChange`.
- *
- * The first-page and last-page buttons hide on narrow screens: a row of seven or eight controls does not fit on a small
- * screen, and what they save is "a few more clicks", not "unreachable".
- */
-function Pager({
-  page,
-  pages,
-  onPageChange,
-}: {
-  page: number;
-  pages: number;
-  onPageChange: (page: number) => void;
-}) {
-  const { t } = useTranslation();
-  const current = Math.min(Math.max(1, page), pages);
-  const win = pageWindow(current, pages);
-  // pageWindow guarantees non-empty, but noUncheckedIndexedAccess does not accept the guarantee.
-  const firstShown = win[0] ?? 1;
-  const lastShown = win[win.length - 1] ?? pages;
-  const canPrev = current > 1;
-  const canNext = current < pages;
-  const stop = (e: React.MouseEvent) => e.preventDefault();
-  const disabled = 'pointer-events-none opacity-50';
-
-  return (
-    <Pagination className="mx-0 w-auto justify-end">
-      <PaginationContent className="gap-1">
-        <PaginationItem className="hidden lg:block">
-          <PaginationLink
-            href="#"
-            aria-label={t('table.firstPage')}
-            aria-disabled={!canPrev}
-            tabIndex={canPrev ? undefined : -1}
-            className={cn(!canPrev && disabled)}
-            onClick={(e) => {
-              stop(e);
-              if (canPrev) onPageChange(1);
-            }}
-          >
-            <ChevronsLeftIcon />
-          </PaginationLink>
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationPrevious
-            href="#"
-            text={t('table.prev')}
-            aria-label={t('table.prevPage')}
-            aria-disabled={!canPrev}
-            tabIndex={canPrev ? undefined : -1}
-            className={cn(!canPrev && disabled)}
-            onClick={(e) => {
-              stop(e);
-              if (canPrev) onPageChange(current - 1);
-            }}
-          />
-        </PaginationItem>
-        {firstShown > 1 ? (
-          <PaginationItem>
-            <PaginationEllipsis />
-          </PaginationItem>
-        ) : null}
-        {win.map((n) => (
-          <PaginationItem key={n}>
-            <PaginationLink
-              href="#"
-              isActive={n === current}
-              onClick={(e) => {
-                stop(e);
-                onPageChange(n);
-              }}
-            >
-              {n}
-            </PaginationLink>
-          </PaginationItem>
-        ))}
-        {lastShown < pages ? (
-          <PaginationItem>
-            <PaginationEllipsis />
-          </PaginationItem>
-        ) : null}
-        <PaginationItem>
-          <PaginationNext
-            href="#"
-            text={t('table.next')}
-            aria-label={t('table.nextPage')}
-            aria-disabled={!canNext}
-            tabIndex={canNext ? undefined : -1}
-            className={cn(!canNext && disabled)}
-            onClick={(e) => {
-              stop(e);
-              if (canNext) onPageChange(current + 1);
-            }}
-          />
-        </PaginationItem>
-        <PaginationItem className="hidden lg:block">
-          <PaginationLink
-            href="#"
-            aria-label={t('table.lastPage')}
-            aria-disabled={!canNext}
-            tabIndex={canNext ? undefined : -1}
-            className={cn(!canNext && disabled)}
-            onClick={(e) => {
-              stop(e);
-              if (canNext) onPageChange(pages);
-            }}
-          >
-            <ChevronsRightIcon />
-          </PaginationLink>
-        </PaginationItem>
-      </PaginationContent>
-    </Pagination>
-  );
-}
-
-/**
- * Direct page-jump input rendered alongside `Pager` when total pages exceed the 5-page window. Pressing Enter submits
- * the parsed page clamped to `1..pages`; unsubmitted drafts clear on blur, Escape, or page change.
- */
-function PageJump({
-  page,
-  pages,
-  onPageChange,
-}: {
-  page: number;
-  pages: number;
-  onPageChange: (page: number) => void;
-}) {
-  const { t } = useTranslation();
-  const current = Math.min(Math.max(1, page), pages);
-  const [draft, setDraft] = useState('');
-  const [seenPage, setSeenPage] = useState(current);
-  if (current !== seenPage) {
-    setSeenPage(current);
-    setDraft('');
-  }
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [prefix = '', suffix = ''] = t('table.jumpTo', { input: '\0' })
-    .split('\0')
-    .map((s) => s.trim());
-
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const target = parsePageJump(draft, pages);
-    setDraft('');
-    inputRef.current?.blur();
-    if (target !== undefined && target !== current) onPageChange(target);
-  };
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="hidden items-center gap-1.5 text-muted-foreground sm:flex"
-    >
-      {prefix ? <span className="whitespace-nowrap">{prefix}</span> : null}
-      <Input
-        ref={inputRef}
-        type="text"
-        inputMode="numeric"
-        value={draft}
-        placeholder={String(current)}
-        aria-label={t('table.jumpToPage')}
-        className="h-8 w-14 px-2 text-center tabular-nums"
-        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            setDraft('');
-            inputRef.current?.blur();
-          }
-        }}
-        onBlur={() => setDraft('')}
-      />
-      {suffix ? <span className="whitespace-nowrap">{suffix}</span> : null}
-    </form>
   );
 }
 
